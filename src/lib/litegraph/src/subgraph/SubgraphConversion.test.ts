@@ -1,6 +1,7 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
@@ -33,9 +34,11 @@ import {
   bindMountedNodeSize,
   onceNodeSizesMounted,
 } from '@/renderer/core/layout/store/mountedNodeSizes'
+import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { graphToPrompt } from '@/utils/executionUtil'
 
 import {
   createTestRootGraph,
@@ -1137,6 +1140,132 @@ describe('SubgraphConversion', () => {
         linkRefCount += reroute.linkIds.size
       }
       expect(linkRefCount).toBe(4)
+    })
+
+    describe('Prompt preservation across unpack', () => {
+      async function addPromptNode(
+        graph: LGraph,
+        name: string,
+        required: ComfyInputsSpec['required'],
+      ) {
+        await useApp().registerNodeDef(name, {
+          name,
+          display_name: name,
+          category: 'test',
+          python_module: 'test',
+          description: '',
+          input: { required },
+          output: [],
+          output_name: [],
+          output_node: false,
+        })
+        const node = LiteGraph.createNode(name)
+        assert.exists(node)
+        graph.add(node)
+        return node
+      }
+
+      async function createQwenGraph(text: string) {
+        const subgraph = createTestSubgraph({
+          inputs: [
+            { name: 'think', type: 'BOOLEAN' },
+            { name: 'template', type: 'BOOLEAN' },
+            { name: 'text', type: 'STRING' },
+          ],
+        })
+        const graph = subgraph.rootGraph
+        const host = createTestSubgraphNode(subgraph)
+        graph.add(host)
+        const qwen = await addPromptNode(subgraph, 'TestQwen', {
+          thinking: ['BOOLEAN', { default: true }],
+          use_default_template: ['BOOLEAN', { default: false }],
+          prompt: ['STRING', { default: 'original' }],
+        })
+        const branch = await addPromptNode(subgraph, 'TestSwitch', {
+          on_true: ['STRING', { forceInput: true }],
+          on_false: ['STRING', { forceInput: true }],
+        })
+        const [thinking, template, prompt] = qwen.inputs
+        qwen.inputs = [template, thinking, prompt]
+        const [onTrue, onFalse] = branch.inputs
+        branch.inputs = [onFalse, onTrue]
+        const [thinkSlot, templateSlot, textSlot] = subgraph.inputNode.slots
+        thinkSlot.connect(thinking, qwen)
+        templateSlot.connect(template, qwen)
+        textSlot.connect(prompt, qwen)
+        textSlot.connect(onFalse, branch)
+        for (const [name, value] of Object.entries({
+          think: false,
+          template: true,
+          text,
+        })) {
+          const { widgetId } = host.findInputSlot(name, true)
+          assert.exists(widgetId)
+          useWidgetValueStore().setValue(widgetId, value)
+        }
+        return { graph, host }
+      }
+
+      async function readPrompt(graph: LGraph) {
+        const { output, workflow } = await graphToPrompt(graph)
+        const nodes = Object.values(output)
+        return {
+          workflow,
+          inputs: {
+            qwen: nodes.find((n) => n.class_type === 'TestQwen')?.inputs,
+            branch: nodes.find((n) => n.class_type === 'TestSwitch')?.inputs,
+          },
+        }
+      }
+
+      async function expectPreservedPrompt(
+        graph: LGraph,
+        host: SubgraphNode,
+        text: string | [string, number],
+      ) {
+        const before = await readPrompt(graph)
+        expect(before.inputs).toEqual({
+          qwen: { thinking: false, use_default_template: true, prompt: text },
+          branch: { on_false: text },
+        })
+        expect(graph.unpackSubgraph(host)).toBe(true)
+        const after = await readPrompt(graph)
+        expect(after.inputs).toEqual(before.inputs)
+        graph.configure(JSON.parse(JSON.stringify(after.workflow)))
+        expect((await readPrompt(graph)).inputs).toEqual(before.inputs)
+      }
+
+      it.for(['line one\nline two', ''])(
+        'preserves reordered toggles and text %j on a widgetless input after reload',
+        async (text) => {
+          const { graph, host } = await createQwenGraph(text)
+          await expectPreservedPrompt(graph, host, text)
+        },
+      )
+
+      it('preserves an external link in place of the promoted text', async () => {
+        const { graph, host } = await createQwenGraph('unused')
+        const source = createTestNode(graph, [], ['STRING'])
+        source.connect(0, host, host.findInputSlot('text'))
+        await expectPreservedPrompt(graph, host, [String(source.id), 0])
+      })
+
+      it('uses a new link while connected to a previously unpacked input', async () => {
+        const { graph, host } = await createQwenGraph('saved')
+        expect(graph.unpackSubgraph(host)).toBe(true)
+        const branch = graph.nodes.find((node) => node.type === 'TestSwitch')
+        assert.exists(branch)
+        const source = createTestNode(graph, [], ['STRING'])
+        const onFalse = branch.findInputSlot('on_false')
+        source.connect(0, branch, onFalse)
+        expect((await readPrompt(graph)).inputs.branch).toEqual({
+          on_false: [String(source.id), 0],
+        })
+        branch.disconnectInput(onFalse)
+        expect((await readPrompt(graph)).inputs.branch).toEqual({
+          on_false: 'saved',
+        })
+      })
     })
 
     describe('Unconnected boundary inputs', () => {

@@ -79,7 +79,10 @@ import type {
   SerializedGraphDocument,
   SerializedSubgraphDocument,
 } from '@/core/graph/serialization/graphSerializer'
-import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
+import {
+  adoptPromotedWidgetValue,
+  copyPromptOnlyInputs,
+} from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import {
   getAgreedLinkPresentation,
   transferLinkPresentation,
@@ -2507,6 +2510,11 @@ export class LGraph
       nodes: subgraphNode.subgraph.nodes,
       offset: [offsetX, offsetY],
     })
+    for (const [oldId, newId] of nodeIdMap) {
+      const source = subgraphNode.subgraph.getNodeById(oldId)
+      const target = this.getNodeById(newId)
+      if (source && target) copyPromptOnlyInputs(source, target)
+    }
     toSelect.push(...materializedNodes)
     const groups = structuredClone(
       [...subgraphNode.subgraph.groups].map((g) => g.serialize()),
@@ -2552,10 +2560,26 @@ export class LGraph
         link.origin_id === SUBGRAPH_INPUT_ID
           ? this.getLink(hostInput?.link)
           : undefined
+      const targetId =
+        link.target_id === UNASSIGNED_NODE_ID
+          ? undefined
+          : nodeIdMap.get(link.target_id)
+      const targetSlot = targetId
+        ? captureUnpackedTargetInput(
+            subgraphNode.subgraph.getNodeById(link.target_id),
+            link.target_slot,
+            configuredInputSlots.get(targetId)?.get(link.target_slot) ?? null,
+          )
+        : undefined
       if (link.origin_id === SUBGRAPH_INPUT_ID && !outerLink) {
-        const interiorNode = this.getNodeById(nodeIdMap.get(link.target_id))
-        if (hostInput && interiorNode) {
-          adoptPromotedWidgetValue(hostInput, interiorNode, link.target_slot)
+        const interiorNode = this.getNodeById(targetId)
+        if (hostInput && interiorNode && targetSlot) {
+          const index = resolveUnpackedTargetInput(
+            interiorNode,
+            targetSlot,
+            link.target_slot,
+          )
+          adoptPromotedWidgetValue(subgraphNode, hostInput, interiorNode, index)
         }
         continue
       }
@@ -2605,10 +2629,6 @@ export class LGraph
         }
         continue
       }
-      const targetId =
-        link.target_id === UNASSIGNED_NODE_ID
-          ? undefined
-          : nodeIdMap.get(link.target_id)
       if (!targetId) {
         console.error('Missing Link ID when unpacking')
         continue
@@ -2629,11 +2649,7 @@ export class LGraph
         iparent: link.parentId,
         eparent: externalParentId,
         externalFirst: false,
-        targetSlot: captureUnpackedTargetInput(
-          subgraphNode.subgraph.getNodeById(link.target_id),
-          link.target_slot,
-          configuredInputSlots.get(targetId)?.get(link.target_slot) ?? null,
-        ),
+        targetSlot,
         ...restoredPresentation,
       })
     }

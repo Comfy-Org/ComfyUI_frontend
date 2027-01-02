@@ -479,6 +479,7 @@ describe('Subgraph output whose inner link has no origin node', () => {
   })
   it('returns the promoted widget value for an unlinked pass-through input', () => {
     const subgraphNode = subgraphNodeWithInnerLink(SUBGRAPH_INPUT_ID)
+    subgraphNode.properties.unpackedInputValues = { in: 3 }
     const id = widgetId(subgraphNode.rootGraph.id, subgraphNode.id, 'in')
     useWidgetValueStore().registerWidget(id, {
       type: 'number',
@@ -499,6 +500,31 @@ describe('Subgraph output whose inner link has no origin node', () => {
       origin_slot: -1,
       widgetInfo: { value: 7 },
     })
+  })
+
+  it('passes a retained value through a host without a widget', () => {
+    const host = subgraphNodeWithInnerLink(SUBGRAPH_INPUT_ID)
+    host.properties.unpackedInputValues = { in: false }
+    const dto = new ExecutableNodeDTO(host, [], new Map(), undefined)
+
+    expect(dto.resolveOutput(0, 'IMAGE', new Set())?.widgetInfo).toEqual({
+      value: false,
+    })
+  })
+
+  it('does not export a retained value behind a non-serializing widget', () => {
+    const host = subgraphNodeWithInnerLink(SUBGRAPH_INPUT_ID)
+    host.properties.unpackedInputValues = { in: 3 }
+    const id = widgetId(host.rootGraph.id, host.id, 'in')
+    useWidgetValueStore().registerWidget(id, {
+      type: 'number',
+      value: 7,
+      options: { serialize: false },
+    })
+    host.inputs[0].widgetId = id
+    const dto = new ExecutableNodeDTO(host, [], new Map(), undefined)
+
+    expect(dto.resolveOutput(0, 'IMAGE', new Set())).toBeUndefined()
   })
 
   it('resolves to nothing for an unlinked pass-through input with no widget', () => {
