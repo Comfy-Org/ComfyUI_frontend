@@ -19,8 +19,8 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
@@ -93,7 +93,7 @@ vi.mock(
   },
 )
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -2912,29 +2912,56 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
   })
 
-  it('opens a new deployment at its nodes from Create a Custom Build', async () => {
-    Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: true,
-    })
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
-      ...listing,
-      items: [],
-    })
-    const user = renderSwitcher()
-    await openList(user)
+  it.for([
+    { canvas: 'empty', types: [], expected: null },
+    {
+      canvas: 'workflow',
+      types: ['KSampler'],
+      expected: {
+        filename: 'portrait.json',
+        workflow: { nodes: [{ id: 1, type: 'KSampler' }] },
+      },
+    },
+  ])(
+    'opens Create a custom build at import with canvas=$canvas',
+    async ({ canvas, types, expected }) => {
+      Object.assign(useFeatureFlags().flags, {
+        customDeploymentsEditorEnabled: true,
+      })
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: [],
+      })
+      hoisted.rootGraph = workflowWith(...types)
+      const nodes = types.map((type) => ({ id: 1, type }))
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'portrait.json',
+        activeState: { nodes },
+        changeTracker: { prepareForSave: () => true },
+      })
+      const user = renderSwitcher()
+      await openList(user)
 
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Create a custom build' }),
-    )
+      await user.click(
+        screen.getByRole('menuitem', { name: 'Create a custom build' }),
+      )
 
-    expect(framedAt()).toMatchObject({ step: 'new', start: 'nodes' })
-    expect(
-      useDialogStore().isDialogOpen('global-create-custom-deployment'),
-    ).toBe(false)
-    expect(usePlatformFrameStore().session?.url).toMatch(
-      new RegExp(`^${escapeRegExp(getComfyPlatformBaseUrl())}/embed/`),
-    )
-  })
+      expect(framedAt()).toMatchObject({ step: 'new', canvas })
+      expect(framedAt()).not.toHaveProperty('start')
+      const session = usePlatformFrameStore().session
+      expect(session?.workflow).toEqual(expected)
+      expect(useTelemetry()!.trackCustomDeploymentEvent).toHaveBeenCalledWith({
+        name: 'platform:editor_deploy_opened',
+        properties: expect.objectContaining({ entry: 'run_on_row' }),
+      })
+      expect(
+        useDialogStore().isDialogOpen('global-create-custom-deployment'),
+      ).toBe(false)
+      expect(session?.url).toMatch(
+        new RegExp(`^${escapeRegExp(getComfyPlatformBaseUrl())}/embed/`),
+      )
+    },
+  )
 
   function following(
     stage: BuildStage,

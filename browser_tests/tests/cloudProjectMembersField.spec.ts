@@ -67,11 +67,8 @@ test.describe('Cloud project members field', { tag: '@cloud' }, () => {
     await page.goto(APP_URL)
     await waitForCloudApp(page)
 
-    await page.getByRole('button', { name: 'Current user' }).click()
-    await page
-      .getByTestId('current-user-popover')
-      .getByRole('button', { name: 'New project', exact: true })
-      .click()
+    await page.getByTestId('project-switcher-trigger').click()
+    await page.getByTestId('project-switcher-create').click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()

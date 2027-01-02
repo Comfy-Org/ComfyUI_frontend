@@ -7,6 +7,8 @@ import type {
 } from '@comfyorg/account-core/webSession'
 import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
 
+import { throwIfAborted } from './abortSignal'
+
 /** A workspace-token mint failure whose message is localized user-facing copy. */
 export class WebSessionTokenError extends SessionTokenError {
   override readonly cause: SessionTokenError
@@ -27,6 +29,7 @@ export interface WebSessionRequestScope {
   readonly workspaceId?: string
   /** Background workspace selection leaves SSO reporting to the caller. */
   readonly suppressSsoPrompt?: boolean
+  readonly dispatchSignal?: AbortSignal
 }
 
 export interface WebSessionFetchPorts {
@@ -76,6 +79,7 @@ export async function fetchOnWebSession(
     )
     const merged = new Headers(init.headers)
     for (const [name, value] of Object.entries(headers)) merged.set(name, value)
+    throwIfAborted(scope.dispatchSignal)
     return fetch(url, {
       ...init,
       headers: merged,
@@ -174,11 +178,15 @@ export type WebSessionSend = (
 ) => Promise<Response>
 
 /** Sends on the signed-in session, or undefined when this tab is not on it. */
-export async function webSessionSend(): Promise<WebSessionSend | undefined> {
+export async function webSessionSend(
+  dispatchSignal?: AbortSignal,
+): Promise<WebSessionSend | undefined> {
   const requests = webSessionRequests()
   if (!requests) return undefined
   const scope = await requests.scope()
-  return scope && ((url, init) => requests.send(url, init, scope))
+  if (!scope) return undefined
+  const requestScope = dispatchSignal ? { ...scope, dispatchSignal } : scope
+  return (url, init) => requests.send(url, init, requestScope)
 }
 
 /** Undefined unless the session is on and this tab is signed in on it. */

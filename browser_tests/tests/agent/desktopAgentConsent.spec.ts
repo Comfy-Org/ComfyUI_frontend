@@ -1,6 +1,8 @@
-import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConsentFixture'
 import {
-  AGENT_COACH_SEEN_KEY,
+  DESKTOP_AGENT_COACH_SEEN_KEY,
+  desktopAgentConsentTest as test,
+} from '@e2e/fixtures/desktopAgentConsentFixture'
+import {
   MESSAGE_DONE_EVENT,
   agentMessageDeltaEvent,
   pushAgentEvent,
@@ -13,7 +15,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
   test.use({
     agentConsentAccepted: false,
-    initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' },
+    initialLocalStorage: { [DESKTOP_AGENT_COACH_SEEN_KEY]: 'true' },
   })
 
   test('remembers Skip, asks on Send and the Agent button, and keeps the panel closed once the user closes it', async ({
@@ -84,6 +86,48 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
       expect(agentConsentWrites).toEqual([])
     })
   })
+
+  for (const { name, autoOpenAgent } of [
+    { name: 'says no', autoOpenAgent: false },
+    { name: 'has no auto-open hook', autoOpenAgent: null },
+  ]) {
+    test.describe(`when Desktop ${name}`, () => {
+      test.use({ desktopAutoOpenAgent: autoOpenAgent, desktopSignedIn: true })
+
+      test('startup opens neither the panel nor the card, and the Agent button still opens the panel', async ({
+        comfyPage,
+        agentPanel,
+        agentConsentWrites,
+      }) => {
+        await test.step('Startup asks Desktop and stays closed', async () => {
+          await expect
+            .poll(() =>
+              comfyPage.page.evaluate(() => window.__desktopAutoOpenAgentAsks),
+            )
+            .toBeGreaterThanOrEqual(2)
+          await expect(agentPanel.openButton).toHaveAttribute(
+            'aria-pressed',
+            'false',
+          )
+          await expect(agentPanel.root).toHaveCount(0)
+          await expect(agentPanel.consentDialog).toHaveCount(0)
+        })
+
+        await test.step('The Agent button asks for consent, then opens the panel', async () => {
+          await agentPanel.openButton.click()
+          await expect(agentPanel.consentDialog).toBeVisible()
+          await agentPanel.consentDialog
+            .getByRole('button', {
+              name: enMessages.agent.consent.accept,
+            })
+            .click()
+          await expect(agentPanel.consentDialog).toHaveCount(0)
+          await expect(agentPanel.root).toBeVisible()
+          await expect.poll(() => agentConsentWrites).toEqual([true])
+        })
+      })
+    })
+  }
 
   for (const { name, whileSignInPending } of [
     {

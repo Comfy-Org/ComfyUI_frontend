@@ -74,6 +74,7 @@ function deliverFlag(enabled: boolean, context = { errorsLoading: false }) {
 
 describe('useCatalogTemplateSource', () => {
   beforeEach(() => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     mocks.isCloud = true
     mocks.serverFeatures = {}
     mocks.isFeatureEnabled.mockReturnValue(undefined)

@@ -7,8 +7,8 @@ import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
@@ -16,7 +16,7 @@ import { api } from '@/scripts/api'
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/base/common/downloadUtil'), () => ({
   downloadBlob: vi.fn(),
 }))

@@ -19,4 +19,11 @@ export interface PromptSnapshot {
 
 export type WorkflowReferenceOption =
   | { id: string; name: string }
-  | { id?: undefined; name: string; tabPath: string }
+  | {
+      id?: undefined
+      name: string
+      tabPath: string
+      saved?: true
+      /** Folder path shown when another option shares this name. */
+      location?: string
+    }

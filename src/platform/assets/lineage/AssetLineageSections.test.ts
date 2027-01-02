@@ -116,7 +116,7 @@ beforeEach(() => {
 
 function renderSections(props: { assetId?: string; isUpload?: boolean }) {
   return render(AssetLineageSections, {
-    props: { isUpload: false, ...props },
+    props: { fileName: 'opened.png', isUpload: false, ...props },
     global: { plugins: [i18n] },
   })
 }

@@ -13,6 +13,7 @@ import type {
 } from '@comfyorg/object-info-parser'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { partition } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 
@@ -24,9 +25,13 @@ import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type {
+  UserFile,
+  UserFileSaveOptions,
+} from '@/platform/workflow/management/stores/userFile'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
@@ -36,7 +41,6 @@ import { ChangeTracker } from '@/scripts/changeTracker'
 import { useDialogService } from '@/services/dialogService'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 
 interface HasProperties {
@@ -132,6 +136,14 @@ async function confirmOverwrite(name: string): Promise<boolean | null> {
     message: t('subgraphStore.overwriteBlueprint'),
     itemList: [name],
   })
+}
+
+const BLUEPRINT_PUBLISH_INTERVAL_MS = 250
+
+interface LoadedBlueprint {
+  name: string
+  workflow: LoadedComfyWorkflow
+  nodeDef: ComfyNodeDefImpl
 }
 
 export const useSubgraphStore = defineStore('subgraph', () => {
@@ -237,18 +249,31 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         if (!(await confirmOverwrite(this.filename))) return this
         this.hasPromptedSave = true
       }
-      // Extract metadata from subgraph.extra to workflow.extra before saving
-      this.extractMetadataToWorkflowExtra()
-      const live = this.changeTracker?.activeState
-      const ret = await this.persistingWithoutHiddenInputs(() =>
-        super.save(options),
-      )
-      // Force reload to update initialState with saved metadata
-      registerNodeDef(await this.load({ force: true }), {
-        category: 'Subgraph Blueprints/User',
+      return await this.persistAndRegister(() => super.save(options))
+    }
+
+    private persistAndRegister(
+      persist: () => Promise<UserFile>,
+    ): Promise<UserFile> {
+      return holdingStagedLoads(this.filename, async () => {
+        this.extractMetadataToWorkflowExtra()
+        const live = this.changeTracker?.activeState
+        const persisted = await this.persistingWithoutHiddenInputs(persist)
+        revisionByName.set(this.filename, ++latestRevision)
+        registerNodeDef(await this.load({ force: true }), {
+          category: 'Subgraph Blueprints/User',
+        })
+        this.rebaseOntoLiveState(live)
+        return persisted
       })
-      this.rebaseOntoLiveState(live)
-      return ret
+    }
+
+    override async delete(): Promise<void> {
+      const name = this.filename
+      await holdingStagedLoads(name, async () => {
+        await super.delete()
+        revisionByName.set(name, ++latestRevision)
+      })
     }
 
     /**
@@ -276,18 +301,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     override async saveAs(path: string) {
       this.validateSubgraph()
       this.hasPromptedSave = true
-      // Extract metadata from subgraph.extra to workflow.extra before saving
-      this.extractMetadataToWorkflowExtra()
-      const live = this.changeTracker?.activeState
-      const ret = await this.persistingWithoutHiddenInputs(() =>
-        super.saveAs(path),
-      )
-      // Force reload to update initialState with saved metadata
-      registerNodeDef(await this.load({ force: true }), {
-        category: 'Subgraph Blueprints/User',
-      })
-      this.rebaseOntoLiveState(live)
-      return ret
+      return await this.persistAndRegister(() => super.saveAs(path))
     }
     override async load({ force = false }: { force?: boolean } = {}): Promise<
       this & LoadedComfyWorkflow
@@ -328,7 +342,70 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   const subgraphCache: Record<string, LoadedComfyWorkflow> = {}
   const nodeDefStore = useNodeDefStore()
   const canvasStore = useCanvasStore()
+  const revisionByName = new Map<string, number>()
+  let latestRevision = 0
+  const mutationsInFlight = new Set<{ name: string }>()
+
+  async function holdingStagedLoads<T>(
+    name: string,
+    mutate: () => Promise<T>,
+  ): Promise<T> {
+    const mutation = { name }
+    mutationsInFlight.add(mutation)
+    try {
+      return await mutate()
+    } finally {
+      mutationsInFlight.delete(mutation)
+    }
+  }
+
+  function isMutating({ name }: LoadedBlueprint) {
+    return [...mutationsInFlight].some((mutation) => mutation.name === name)
+  }
+
+  function commitBlueprint(
+    { name, workflow, nodeDef }: LoadedBlueprint,
+    revision: number,
+  ) {
+    revisionByName.set(name, revision)
+    subgraphCache[name] = workflow
+    nodeDefStore.registerBlueprintNodeDef(nodeDef)
+  }
+
+  function createCoalescedPublisher() {
+    const fetchRevision = ++latestRevision
+    let staged: LoadedBlueprint[] = []
+    let publishTimer: ReturnType<typeof setTimeout> | undefined
+
+    function isSuperseded({ name }: LoadedBlueprint) {
+      return (revisionByName.get(name) ?? 0) > fetchRevision
+    }
+    function schedulePublish() {
+      publishTimer ??= setTimeout(publishStaged, BLUEPRINT_PUBLISH_INTERVAL_MS)
+    }
+    function publishStaged() {
+      clearTimeout(publishTimer)
+      publishTimer = undefined
+      const [held, ready] = partition(
+        staged.filter((blueprint) => !isSuperseded(blueprint)),
+        isMutating,
+      )
+      staged = held
+      if (held.length > 0) schedulePublish()
+      for (const blueprint of ready) {
+        useWorkflowStore().attachWorkflow(blueprint.workflow)
+        commitBlueprint(blueprint, fetchRevision)
+      }
+    }
+    function stage(blueprint: LoadedBlueprint) {
+      staged.push(blueprint)
+      schedulePublish()
+    }
+    return { stage, publishStaged }
+  }
+
   async function fetchSubgraphs() {
+    const { stage, publishStaged } = createCoalescedPublisher()
     async function loadBlueprint(options: {
       path: string
       modified: number
@@ -336,8 +413,11 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     }): Promise<void> {
       options.path = SubgraphBlueprint.basePath + options.path
       const bp = await new SubgraphBlueprint(options, true).load()
-      useWorkflowStore().attachWorkflow(bp)
-      registerNodeDef(bp, { category: 'Subgraph Blueprints/User' })
+      stage({
+        name: bp.filename,
+        workflow: bp,
+        nodeDef: buildNodeDef(bp, { category: 'Subgraph Blueprints/User' }),
+      })
     }
     async function loadInstalledBlueprints() {
       async function loadGlobalBlueprint([k, v]: [string, GlobalSubgraphData]) {
@@ -355,24 +435,27 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         })
         blueprint.originalContent = blueprint.content = data
         blueprint.filename = v.name
-        useWorkflowStore().attachWorkflow(blueprint)
         const loaded = await blueprint.load()
         const category = v.info.category
           ? `Subgraph Blueprints/${v.info.category}`
           : undefined
-        registerNodeDef(
-          loaded,
-          {
-            display_name: v.name,
-            ...(category && { category }),
-            ...(v.essentials_category && {
-              essentials_category: v.essentials_category,
-            }),
-            search_aliases: v.info.search_aliases,
-            isGlobal: true,
-          },
-          k,
-        )
+        stage({
+          name: k,
+          workflow: loaded,
+          nodeDef: buildNodeDef(
+            loaded,
+            {
+              display_name: v.name,
+              ...(category && { category }),
+              ...(v.essentials_category && {
+                essentials_category: v.essentials_category,
+              }),
+              search_aliases: v.info.search_aliases,
+              isGlobal: true,
+            },
+            k,
+          ),
+        })
       }
       const subgraphs = await api.getGlobalSubgraphs()
       const currentDistribution: TemplateIncludeOnDistributionEnum = isCloud
@@ -410,6 +493,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       loadInstalledBlueprints(),
       loadUserBlueprints(),
     ])
+    publishStaged()
     const settled = results.flatMap((result) =>
       result.status === 'fulfilled' ? result.value : [result],
     )
@@ -429,9 +513,22 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   }
   function registerNodeDef(
     workflow: LoadedComfyWorkflow,
-    overrides: Partial<ComfyNodeDefV1> = {},
-    name: string = workflow.filename,
+    overrides: Partial<ComfyNodeDefV1>,
   ) {
+    commitBlueprint(
+      {
+        name: workflow.filename,
+        workflow,
+        nodeDef: buildNodeDef(workflow, overrides),
+      },
+      ++latestRevision,
+    )
+  }
+  function buildNodeDef(
+    workflow: LoadedComfyWorkflow,
+    overrides: Partial<ComfyNodeDefV1>,
+    name: string = workflow.filename,
+  ): ComfyNodeDefImpl {
     const subgraphNode = workflow.changeTracker.initialState.nodes[0]
     subgraphNode.inputs ??= []
     subgraphNode.outputs ??= []
@@ -468,10 +565,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       essentials_category: subgraphDefEssentialsCategory,
       ...overrides,
     }
-    nodeDefStore.registerBlueprintNodeDef(
-      new ComfyNodeDefImpl(nodedefv1, { validateInputs: true }),
-    )
-    subgraphCache[name] = workflow
+    return new ComfyNodeDefImpl(nodedefv1, { validateInputs: true })
   }
   async function publishSubgraph(providedName?: string) {
     const canvas = canvasStore.getCanvas()

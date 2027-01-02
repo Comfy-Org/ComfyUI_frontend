@@ -20,6 +20,7 @@ while IFS= read -r -d '' file; do
     src/platform/workspace/stores/teamWorkspaceStore.ts|src/platform/workspace/api/workspaceApi.ts|src/platform/workspace/api/workspaceApiAuth.ts) required=true ;;
     src/platform/remote/ingest/ingestApi.ts|src/platform/remote/ingest/ingestApiUrl.ts|src/platform/remote/ingest/webSessionAdapter.ts) required=true ;;
     src/extensions/core/index.ts|src/extensions/core/cloudRemoteConfig.ts|src/platform/remoteConfig/refreshRemoteConfig.ts|src/platform/remoteConfig/remoteConfigStore.ts) required=true ;;
+    src/platform/customNodes/customNodeScripts.ts|src/platform/extensions/services/*|src/platform/extensions/stores/*|src/platform/settings/constants/coreSettings.ts|src/platform/settings/utils/extensionPath.ts) required=true ;;
     src/platform/auth/*|src/platform/account/auth/*|src/platform/account/*WorkspaceMenu*|src/platform/account/*WorkspaceSwitcher*|src/platform/account/*WorkspaceHeader*) required=true ;;
     src/platform/cloud/onboarding/*|src/platform/cloud/oauth/*|src/platform/billing/sdk/webSession*) required=true ;;
     src/composables/useFeatureFlags.ts|src/router.ts|src/bootstrap.ts|src/main.ts|src/App.vue|src/views/layouts/LayoutDefault.vue|src/scripts/api.ts|src/extensions/core/cloudSessionCookie*|src/composables/useCoreCommands.ts|src/platform/bootstrap/bootstrapStore.ts|src/platform/localUsers/userStore.ts) required=true ;;

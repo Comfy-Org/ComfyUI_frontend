@@ -6,6 +6,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 
 import { draftKeyForOrigin, useAgentChatDrafts } from './useAgentChatDrafts'
 import { pendingAssetOwnerKey } from './useAgentDraftSubmission'
@@ -35,6 +36,7 @@ export function useAgentDraftReconciliation({
 }: AgentDraftReconciliationOptions) {
   const composerStore = useAgentComposerStore()
   const conversationStore = useAgentConversationStore()
+  const promptQueueStore = useAgentPromptQueueStore()
   const history = useAgentChatHistoryStore()
   const workflowStore = useWorkflowStore()
   const workspaceStore = useTeamWorkspaceStore()
@@ -143,11 +145,17 @@ export function useAgentDraftReconciliation({
     }
   }
 
-  function discardBlankComposerBeforeNewChat(): void {
+  function discardBlankComposerBeforeNewChat(
+    options: { keepUploads?: boolean } = {},
+  ): void {
     const targetBlankOrigin = activeTabBlankOrigin()
+    const holdsBlankQueue = promptQueueStore.hasHeldFor(
+      draftKeyForOrigin(targetBlankOrigin),
+    )
     if (
-      threadId.value !== null ||
-      conversationStore.activeBlankChatId !== targetBlankOrigin.blankChatId
+      !holdsBlankQueue &&
+      (threadId.value !== null ||
+        conversationStore.activeBlankChatId !== targetBlankOrigin.blankChatId)
     )
       return
     for (const discardedId of conversationStore.discardFailedPendingSends(
@@ -155,6 +163,7 @@ export function useAgentDraftReconciliation({
       workspaceStore.activeWorkspaceId ?? null,
     ))
       releasePendingSend(discardedId)
+    if (options.keepUploads || holdsBlankQueue) return
     for (const { id } of composerStore.attachments) cancelUpload(id)
     chatDrafts.resetUploadScope(targetBlankOrigin.blankChatId)
   }

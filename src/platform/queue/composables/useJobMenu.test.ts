@@ -9,11 +9,12 @@ import type { Ref } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -42,6 +43,7 @@ vi.mock(import('@/base/common/downloadUtil'), () => ({
 const copyToClipboardMock = vi.fn()
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
+    copied: ref(false),
     copyToClipboard: (text: string) => copyToClipboardMock(text),
   }),
 }))
@@ -58,7 +60,7 @@ vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
 
 let settingStoreMock: ReturnType<typeof useSettingStore>
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 let workflowStoreMock: ReturnType<typeof useWorkflowStore>
 
@@ -959,6 +961,67 @@ describe('useJobMenu', () => {
     expect(jobMenuEntries.value.some((entry) => entry.key === 'delete')).toBe(
       false,
     )
+  })
+
+  describe('How it was made', () => {
+    const COMPLETED_KEYS = [
+      'inspect-asset',
+      'add-to-current',
+      'download',
+      'd1',
+      'open-workflow',
+      'export-workflow',
+      'd2',
+      'copy-id',
+    ]
+    const previewed = { previewOutput: { filename: 'made.png' } }
+
+    const menuKeys = (item: Partial<TestJobListItem>) => {
+      const { jobMenuEntries } = mountJobMenu(vi.fn())
+      setCurrentItem(createJobItem(item))
+      return jobMenuEntries.value.map((entry) => entry.key)
+    }
+
+    it('sits under Inspect asset and opens the output the row previews', async () => {
+      vi.mocked(useFeatureFlags().flags).lineagePanelEnabled = true
+      const openJobPreview = vi
+        .spyOn(useNodeOutputDetailsStore(), 'openJobPreview')
+        .mockResolvedValue()
+      const { jobMenuEntries } = mountJobMenu(vi.fn())
+      setCurrentItem(createJobItem({ taskRef: previewed }))
+
+      expect(jobMenuEntries.value.map((entry) => entry.key)).toEqual(
+        COMPLETED_KEYS.toSpliced(1, 0, 'how-it-was-made'),
+      )
+      await runCommand(findActionEntry(jobMenuEntries.value, 'how-it-was-made'))
+
+      expect(openJobPreview).toHaveBeenCalledExactlyOnceWith(previewed)
+    })
+
+    it('leaves the menu as it was with the flag off', () => {
+      expect(menuKeys({ taskRef: previewed })).toEqual(COMPLETED_KEYS)
+    })
+
+    it.for([
+      { name: 'a run without an output', item: { taskRef: {} } },
+      {
+        name: 'a run that only made text',
+        item: { taskRef: { previewOutput: { filename: '' } } },
+      },
+      {
+        name: 'a running job',
+        item: { state: 'running', taskRef: previewed },
+      },
+      { name: 'a failed job', item: { state: 'failed', taskRef: previewed } },
+      {
+        name: 'a cancelled job',
+        item: { state: 'cancelled', taskRef: previewed },
+      },
+    ] as const)('is not offered for $name', ({ item }) => {
+      vi.mocked(useFeatureFlags().flags).lineagePanelEnabled = true
+
+      expect(menuKeys(item)).not.toContain('how-it-was-made')
+    })
   })
 
   it('returns failed menu entries with error actions', async () => {

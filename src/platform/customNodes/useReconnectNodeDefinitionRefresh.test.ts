@@ -12,7 +12,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
@@ -27,7 +27,7 @@ import { useReconnectNodeDefinitionRefresh as createReconnectRefresh } from './u
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
 vi.mock(import('@/platform/distribution/types'), () => distribution)
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 function nodeDef(name: string): ComfyNodeDef {

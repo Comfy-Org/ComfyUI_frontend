@@ -45,7 +45,9 @@ import {
   useAgentConsent,
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import type { ConsentOfferHooks } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { reconcileRetainedAgentFollowerGraphs } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import * as automaticPanelOpens from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
@@ -93,6 +95,10 @@ vi.mock(
   { spy: true },
 )
 
+vi.mock(import('@/workbench/extensions/agent/crdt/useAgentCrdtFollower'), {
+  spy: true,
+})
+
 const mockedConsent = fromPartial<ReturnType<typeof useAgentConsent>>({
   withConsent: vi.fn(
     async (
@@ -116,6 +122,11 @@ const mocks = vi.hoisted(() => ({
   isCloud: true,
   isDesktop: false,
 }))
+
+vi.mock(
+  import('@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'),
+  () => ({ hostAllowsAgentAutoOpen: vi.fn(() => true) }),
+)
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: __DISTRIBUTION__,
@@ -272,6 +283,7 @@ describe('AgentPanel extension flag gate', () => {
       instanceId: 'first-workflow-instance',
       path: 'workflows/first.json',
     })
+    vi.mocked(reconcileRetainedAgentFollowerGraphs).mockClear()
   })
 
   describe.for([
@@ -1595,6 +1607,42 @@ describe('AgentPanel extension flag gate', () => {
     expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
   })
 
+  describe('when the Desktop host says no to automatic opens', () => {
+    beforeEach(() => {
+      mocks.isCloud = false
+      mocks.isDesktop = true
+      vi.mocked(hostAllowsAgentAutoOpen).mockReturnValue(false)
+      setAgentReady(true)
+      Object.assign(consentStore, { accepted: false, isChecking: false })
+      agentStore.isOpen = false
+    })
+
+    it('neither opens the panel nor offers the card, and spends no visit', async () => {
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBeNull()
+      expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
+        exit: 'host_declined',
+        stage: 'startup',
+        retry_armed: false,
+      })
+    })
+
+    it('reports nothing once the introduction is already answered', async () => {
+      useAgentConsentIntroductionStore().markResponded()
+
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(await offerExited()).not.toHaveBeenCalled()
+    })
+  })
+
   describe('reports why the automatic offer stayed silent', () => {
     it.for([
       {
@@ -2562,6 +2610,25 @@ describe('AgentPanel extension flag gate', () => {
     await extension!.beforeLoadGraph!({} as never)
 
     expect(canvasStore.isPickingNodes).toBe(false)
+  })
+
+  it('reconciles the retained follower after graph configuration', async () => {
+    const { registerAgentPanelExtension } = await import('./agentPanel')
+    registerAgentPanelExtension()
+    const extension = mocks.capturedExtensions.find(
+      (item) => item.name === 'Comfy.AgentPanel',
+    )
+
+    const graph = new LGraph()
+    await extension!.afterConfigureGraph!(
+      [],
+      {} as never,
+      fromPartial({ graph, restoreHistory: false }),
+    )
+
+    expect(
+      reconcileRetainedAgentFollowerGraphs,
+    ).toHaveBeenCalledExactlyOnceWith({ graph, restoreHistory: false })
   })
 
   it('enables the panel when the flag turns true', async () => {

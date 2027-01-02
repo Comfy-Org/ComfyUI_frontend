@@ -29,6 +29,7 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { prepareTemplateInputs } from '@/platform/workflow/templates/services/templateInputService'
@@ -48,8 +49,28 @@ import { isLocalDesktopHost } from '@/utils/envUtil'
 
 export type TemplateActivationOptions = Pick<
   NonNullable<Parameters<ComfyApp['loadGraphData']>[4]>,
-  'isReady' | 'isCurrent' | 'beforeActivate' | 'onActivated'
+  | 'isReady'
+  | 'isCurrent'
+  | 'beforeActivate'
+  | 'onActivated'
+  | 'openSource'
+  | 'searchId'
+  | 'searchSessionId'
 >
+
+type TrackTemplateOpenOptions = {
+  id: string
+  sourceModule: string
+  activation: TemplateActivationOptions
+}
+
+type LoadTemplateGraphOptions = {
+  preparedData: Pick<PreparedWorkflowTemplate['data'], 'json' | 'template'>
+  templateId: string
+  workflowName: string
+  sourceModule: string
+  activation: TemplateActivationOptions
+}
 
 type TemplateLoadResult = 'loaded' | 'graph-failed' | 'not-started'
 
@@ -302,22 +323,57 @@ export function useTemplateWorkflows() {
     return { ...fetched, template }
   }
 
-  async function loadTemplateGraph(
-    {
-      json,
-      template,
-    }: Pick<PreparedWorkflowTemplate['data'], 'json' | 'template'>,
-    workflowName: string,
-    sourceModule: string,
+  function buildTemplateLoadOptions(
+    templateId: string,
     activation: TemplateActivationOptions,
-  ): Promise<TemplateLoadResult> {
+  ) {
+    const { searchId, searchSessionId } = normalizeSearchAttribution(activation)
+    const openSource =
+      activation.openSource ?? (searchId ? 'launcher_search' : 'template')
+    return {
+      ...activation,
+      openSource,
+      ...(searchId && { searchId }),
+      ...(searchSessionId && { searchSessionId }),
+      templateName: templateId,
+      initiator: 'user' as const,
+    }
+  }
+
+  function trackTemplateOpen({
+    id,
+    sourceModule,
+    activation,
+  }: TrackTemplateOpenOptions) {
+    const { searchId, searchSessionId } = normalizeSearchAttribution(activation)
+    const openSource =
+      activation.openSource ?? (searchId ? 'launcher_search' : undefined)
+
+    useTelemetry()?.trackTemplate({
+      workflow_name: id,
+      template_source: sourceModule,
+      ...(sourceModule === 'default' &&
+        workflowTemplatesStore.catalogTelemetry(id)),
+      ...(openSource && { open_source: openSource }),
+      ...(searchId && { search_id: searchId }),
+      ...(searchSessionId && { search_session_id: searchSessionId }),
+    })
+  }
+
+  async function loadTemplateGraph({
+    preparedData: { json, template },
+    templateId,
+    workflowName,
+    sourceModule,
+    activation,
+  }: LoadTemplateGraphOptions): Promise<TemplateLoadResult> {
     try {
       const loadedWorkflow = await useApp().loadGraphData(
         json as ComfyWorkflowJSON,
         true,
         true,
         workflowName,
-        { openSource: 'template', initiator: 'user', ...activation },
+        buildTemplateLoadOptions(templateId, activation),
       )
       if (loadedWorkflow === false) return 'graph-failed'
       if (loadedWorkflow === undefined) return 'not-started'
@@ -447,21 +503,17 @@ export function useTemplateWorkflows() {
       )
         return 'not-started'
 
-      useTelemetry()?.trackTemplate({
-        workflow_name: id,
-        template_source: sourceModule,
-        ...(sourceModule === 'default' &&
-          workflowTemplatesStore.catalogTelemetry(id)),
-      })
+      trackTemplateOpen({ id, sourceModule, activation })
 
       dialogStore.closeDialog()
       if (shouldDownloadAssets) startTemplateInputDownloads(id, sourceModule)
-      return await loadTemplateGraph(
+      return await loadTemplateGraph({
         preparedData,
+        templateId: id,
         workflowName,
         sourceModule,
         activation,
-      )
+      })
     } catch (error) {
       if (!controller.signal.aborted) reportTemplateError(error)
       return 'not-started'

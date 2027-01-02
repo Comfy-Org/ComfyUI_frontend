@@ -621,7 +621,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       )
 
       expect(openFrame).toHaveBeenCalledExactlyOnceWith(
-        expect.anything(),
+        { step: 'new', handsOverWorkflow: true },
         frameEntry,
       )
       expect(openTab).not.toHaveBeenCalled()

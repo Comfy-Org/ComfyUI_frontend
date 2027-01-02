@@ -17,19 +17,21 @@ import type {
   AgentWorkflowBindSource,
   AgentWorkflowSyncErrorCode,
 } from '@comfyorg/telemetry/types'
-import { useIntervalFn } from '@vueuse/core'
+import { until, useIntervalFn } from '@vueuse/core'
 import { delay, xor } from 'es-toolkit'
 import { computed, ref, shallowReactive, watch } from 'vue'
 import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import type { StorageWriteOutcome } from '@/base/storage/safeStorage'
 import { i18n } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
   getAccountStorageScope,
+  getAccountStorageSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { findLast } from '@/utils/arrayUtil'
@@ -89,6 +91,7 @@ import type { TranscriptRead } from '@/workbench/extensions/agent/services/agent
 import { createTranscriptCache } from '@/workbench/extensions/agent/services/agent/agentTranscriptCache'
 import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
 import type {
+  InterruptedTurn,
   LiveTurn,
   PendingSendFailure,
   PendingSendOrigin,
@@ -104,7 +107,37 @@ import { serializeWorkflowReferences } from '@/workbench/extensions/agent/utils/
 
 export interface AgentEventSource {
   subscribe(listener: (raw: unknown) => void): () => void
+  /** Receives every frame without holding the socket open. */
+  observe?(observer: (raw: unknown) => void): () => void
   onStatus?(listener: (live: boolean) => void): () => void
+}
+
+const releasingInterruptedTurns = new WeakSet<AgentEventSource>()
+
+type InterruptedTurnCancelOutcome =
+  | { confirm: true }
+  | { confirm: false; notice: string }
+
+const interruptedTurnCancels = new WeakMap<
+  InterruptedTurn,
+  Promise<InterruptedTurnCancelOutcome>
+>()
+
+function releaseInterruptedTurnsOnDone(
+  events: AgentEventSource,
+  conversationStore: ReturnType<typeof useAgentConversationStore>,
+): void {
+  if (!events.observe || releasingInterruptedTurns.has(events)) return
+  releasingInterruptedTurns.add(events)
+  events.observe((raw) => {
+    if (typeof raw !== 'object' || raw === null) return
+    if ((raw as { type?: unknown }).type !== 'agent_message_done') return
+    const parsed = parseAgentWsEvent(raw)
+    if (!parsed.success || parsed.data.type !== 'agent_message_done') return
+    conversationStore.forgetInterruptedTurn(parsed.data.data.thread_id, {
+      turnId: toTurnId(parsed.data.data.message_id),
+    })
+  })
 }
 
 interface SessionNotice {
@@ -192,9 +225,11 @@ export interface AgentSessionDeps {
    */
   refreshCredentialDuringTurns?: boolean
   workspaceId?: () => string | null
+  /** The serving account and workspace; null during a workspace switch. */
+  accountScope?: () => string | null
   workflow?: {
-    /** Resolve fresh versus restored startup before asynchronous hydration. */
-    initialize?(hasThread: boolean): void
+    /** Resolve fresh versus restored startup before asynchronous hydration; null follows provisionally until the persisted thread is known. */
+    initialize?(hasThread: boolean | null): void
     // origin, when given, pins resolution to the tab that initiated the send
     // instead of the target selected when this is called - it is read
     // after prepare() so cloud ids it resolves are fresh, but must still
@@ -242,6 +277,9 @@ export interface AgentSessionDeps {
 const PREPARE_TIMEOUT_MS = 3000
 const MAX_CANVAS_SELECTION_IDS = 20
 const RECONCILE_TIMEOUT_MS = 5000
+const INTERRUPTED_TURN_CONFIRM_ATTEMPTS = 3
+const INTERRUPTED_TURN_CONFIRM_BACKOFF_MS = 1000
+const INTERRUPTED_TURN_CANCEL_TIMEOUT_MS = 15_000
 
 interface BufferedHydrationEvent {
   event: AgentWsEvent
@@ -267,6 +305,7 @@ interface HydrationBuffer {
    */
   pending: boolean
   loadOwnerGeneration?: number
+  loadOrigin?: HydrationBuffer
   retirement?: ReturnType<typeof setTimeout>
   mailboxRetirement?: ReturnType<typeof setTimeout>
 }
@@ -325,6 +364,23 @@ function isTerminalTurnStatus(
     case 'streaming':
       return false
   }
+}
+
+function historyShowsTurnEnded(
+  history: AgentMessages,
+  turnId: string,
+): boolean {
+  const anchor = history.find(
+    (entry) => entry.role === 'assistant' && entry.id === turnId,
+  )
+  if (!anchor) return false
+  const latest = history
+    .filter(
+      (entry) => entry.role === 'assistant' && entry.turn_id === anchor.turn_id,
+    )
+    .sort((a, b) => a.seq - b.seq)
+    .at(-1)
+  return latest !== undefined && isTerminalTurnStatus(latest.status)
 }
 
 function pendingApprovalFromStreamingRows(
@@ -708,10 +764,71 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onModelUnavailable,
     refreshCredentialDuringTurns = false,
     workspaceId,
+    accountScope = () => '',
     workflow,
   } = deps
-  const threadStorageKey = (): string =>
-    StorageKeys.agentThread(getAccountStorageScope())
+  let loadGeneration = 0
+  let accountGeneration = 0
+  function resolvedAccount(): string | null {
+    if (!isCloud) return ''
+    const subject = getAccountStorageSubject()
+    return typeof subject === 'string' ? subject : null
+  }
+  const owner = ref(resolvedAccount())
+  let accountEverResolved = owner.value !== null
+  const pendingThread = ref<string | null>()
+
+  function ownedThreadKey(): string | null {
+    return owner.value !== null && resolvedAccount() === owner.value
+      ? StorageKeys.agentThread(getAccountStorageScope())
+      : null
+  }
+
+  function readStoredThread(): string | null {
+    if (pendingThread.value !== undefined) return pendingThread.value
+    const key = ownedThreadKey()
+    return key === null ? null : safeLocalStorage.getItem(key)
+  }
+
+  function writeStoredThread(
+    threadId: string | null,
+  ): StorageWriteOutcome | null {
+    if (owner.value === null) {
+      if (!accountEverResolved && getAccountStorageSubject() === undefined)
+        pendingThread.value = threadId
+      return null
+    }
+    const key = ownedThreadKey()
+    if (key === null) return null
+    if (threadId !== null) return safeLocalStorage.write(key, threadId)
+    safeLocalStorage.removeItem(key)
+    return null
+  }
+
+  watch(
+    getAccountStorageSubject,
+    (next, previous) => {
+      if (typeof previous === 'string' && next !== previous) {
+        owner.value = null
+        pendingThread.value = undefined
+        accountGeneration++
+        loadGeneration++
+      }
+      if (next === null) pendingThread.value = undefined
+      if (owner.value !== null) return
+      owner.value = resolvedAccount()
+      if (owner.value === null) return
+      accountEverResolved = true
+      if (pendingThread.value === undefined) return
+      writeStoredThread(pendingThread.value)
+      pendingThread.value = undefined
+    },
+    { flush: 'sync' },
+  )
+
+  function isScopeCurrent(scope: string | null): boolean {
+    return scope !== null && accountScope() === scope
+  }
   clearLegacyAgentStorage()
 
   const conversationStore = useAgentConversationStore()
@@ -1079,14 +1196,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     unadoptedMintBinding.clear()
   }
 
-  function initializeWorkflowContext(hasThread: boolean): void {
+  function initializeWorkflowContext(hasThread: boolean | null): void {
     workflow?.initialize?.(hasThread)
-    // The binding only outlives a remount together with its thread: a page
-    // with no surviving thread has no resumed turn the binding could serve.
-    if (
-      conversationStore.threadId === null &&
-      safeLocalStorage.getItem(threadStorageKey()) === null
-    ) {
+    if (conversationStore.threadId === null && readStoredThread() === null) {
       rememberedWorkflowId = null
       boundWorkflowId.value = null
     }
@@ -1132,25 +1244,38 @@ export function useAgentSession(deps: AgentSessionDeps) {
         },
       )
     }
-    const surviving = conversationStore.threadId
-    const stored =
-      conversationStore.messages.length === 0
-        ? safeLocalStorage.getItem(threadStorageKey())
-        : null
-    const initialThreadId = surviving ?? stored
-    if (surviving !== null) drainPendingAskNotices(surviving)
-    initializeWorkflowContext(initialThreadId !== null)
+    releaseInterruptedTurnsOnDone(events, conversationStore)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
     unsubscribeSnapshotSettled = conversationStore.onSnapshotTurnSettled(
       (turn) => void reconcileSettledSnapshotTurn(turn),
     ).off
+    void initializeThread(restore)
+  }
+
+  async function initializeThread(restore: boolean): Promise<void> {
+    const generation = advanceLoadGeneration()
+    const isCurrent = () =>
+      !stopped &&
+      generation === loadGeneration &&
+      ownedGeneration === sessionGeneration
+    if (owner.value === null) {
+      initializeWorkflowContext(null)
+      await until(owner).not.toBeNull()
+    }
+    if (!isCurrent()) return
+    const surviving = conversationStore.threadId
+    const stored =
+      conversationStore.messages.length === 0 ? readStoredThread() : null
+    const initialThreadId = surviving ?? stored
+    if (surviving !== null) drainPendingAskNotices(surviving)
+    initializeWorkflowContext(initialThreadId !== null)
     if (!restore) return
     if (initialThreadId === null) {
       onThreadActivated?.(null)
       return
     }
-    void restoreInitialThread(initialThreadId, surviving)
+    await restoreInitialThread(initialThreadId, surviving, isCurrent)
   }
 
   async function withHydrating<T>(
@@ -1184,10 +1309,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
   async function restoreInitialThread(
     initialThreadId: string,
     surviving: string | null,
+    isCurrent: () => boolean,
   ): Promise<void> {
-    const generation = advanceLoadGeneration()
-    const isCurrent = () =>
-      generation === loadGeneration && ownedGeneration === sessionGeneration
     return await withHydrating(
       initialThreadId,
       async () => {
@@ -1282,8 +1405,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       hydrationBuffers.get(threadId) ?? hydrationMailboxes.get(threadId)
     clearHydrationTimers(superseded)
     hydrationMailboxes.delete(threadId)
-    const carriedOwner = superseded?.pending
-      ? superseded.loadOwnerGeneration
+    const carriedOrigin = superseded?.pending
+      ? superseded.loadOrigin
       : undefined
     const buffer: HydrationBuffer = {
       threadId,
@@ -1292,8 +1415,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
       // into whatever is active by then.
       events: superseded?.events.splice(0) ?? [],
       pending: true,
-      loadOwnerGeneration: forThreadLoad ? ownedGeneration : carriedOwner,
+      loadOwnerGeneration: forThreadLoad
+        ? ownedGeneration
+        : carriedOrigin?.loadOwnerGeneration,
     }
+    buffer.loadOrigin = forThreadLoad ? buffer : carriedOrigin
     hydrationBuffers.set(threadId, buffer)
     buffer.retirement = setTimeout(
       () => retireHydrationCapture(buffer),
@@ -1458,9 +1584,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isCurrent: () => boolean,
     restoredWorkflow?: { workflowId: string | undefined },
     onRestoreFailed?: () => void,
+    heldAtRead?: { record: InterruptedTurn; scope: string | null },
   ): Promise<boolean> {
     if (conversationStore.threadId !== threadId || !isCurrent()) return false
+    if (heldAtRead !== undefined && !isScopeCurrent(heldAtRead.scope))
+      return false
     installHydration(threadId, history)
+    if (heldAtRead !== undefined)
+      conversationStore.forgetInterruptedTurn(threadId, {
+        record: heldAtRead.record,
+      })
     drainPendingAskNotices(threadId)
     drainHydration(buffer)
     if (
@@ -1524,12 +1657,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
     conversationStore.invalidateAllKnownChats()
   }
 
-  function readTranscript(threadId: string): TranscriptRead {
-    return transcripts.fetch(threadId, () => rest.getMessages(threadId))
+  function readTranscript(
+    threadId: string,
+    signal?: AbortSignal,
+  ): TranscriptRead {
+    return transcripts.fetch(threadId, () =>
+      signal === undefined
+        ? rest.getMessages(threadId)
+        : rest.getMessages(threadId, { signal }),
+    )
   }
 
-  function fetchTranscript(threadId: string): Promise<AgentMessages> {
-    return readTranscript(threadId).answer
+  function fetchTranscript(
+    threadId: string,
+    signal?: AbortSignal,
+  ): Promise<AgentMessages> {
+    return readTranscript(threadId, signal).answer
   }
 
   function settleReconciledTurns(
@@ -1665,8 +1808,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function forgetMissingThread(threadId: string, clearActive: boolean): void {
     invalidateChat(threadId)
     deletedThreads.add(threadId)
-    if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
-      safeLocalStorage.removeItem(threadStorageKey())
+    if (readStoredThread() === threadId) writeStoredThread(null)
     if (clearActive && conversationStore.threadId === threadId) {
       resetToBlankChat()
       onThreadActivated?.(null)
@@ -1678,7 +1820,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     fresh: AgentMessages,
     buffer: HydrationBuffer,
     onScreen: boolean,
-  ): void {
+  ): boolean {
     const result = conversationStore.reconcileKnownChat(
       threadId,
       fresh,
@@ -1686,16 +1828,29 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     if (result.status === 'applied') {
       settleReconciledTurns(result.settledLiveTurns)
-      return
+      return true
     }
-    if (!onScreen) return
+    if (!onScreen) return false
     invalidateChat(threadId)
-    if (result.status === 'ambiguous') return
+    if (result.status === 'ambiguous') return false
     if (conversationStore.activeTurnId !== null)
       conversationStore.stashActiveTurn()
     installHydration(threadId, fresh)
     conversationStore.resumeBackgroundTurn()
     drainHydration(buffer)
+    return true
+  }
+
+  function releaseHeldTurnAfterRecheck(
+    threadId: string,
+    fresh: AgentMessages,
+    heldAtRead: { record: InterruptedTurn; scope: string | null } | undefined,
+  ): void {
+    if (heldAtRead === undefined || !isScopeCurrent(heldAtRead.scope)) return
+    if (!historyShowsTurnEnded(fresh, heldAtRead.record.turnId)) return
+    conversationStore.forgetInterruptedTurn(threadId, {
+      record: heldAtRead.record,
+    })
   }
 
   function shouldRetryOutdatedRecheck(
@@ -1770,6 +1925,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     generation: number,
     buffer: HydrationBuffer,
     allowRemovedCache: boolean,
+    heldAtRead: { record: InterruptedTurn; scope: string | null } | undefined,
   ): void {
     if (hasRecheckSupersededSend(threadId, versionAtFetchStart)) return
     const onScreen = isRecheckOnScreen(threadId, generation)
@@ -1778,7 +1934,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       !(allowRemovedCache && onScreen)
     )
       return
-    applyRecheckResult(threadId, fresh, buffer, onScreen)
+    if (applyRecheckResult(threadId, fresh, buffer, onScreen))
+      releaseHeldTurnAfterRecheck(threadId, fresh, heldAtRead)
   }
 
   function finishRecheck(
@@ -1816,6 +1973,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<void> {
     const ownership = claimTranscriptRead(threadId)
     const buffer = armHydration(threadId)
+    const heldRecord = conversationStore.interruptedTurnFor(threadId)
+    const heldAtRead =
+      heldRecord === undefined
+        ? undefined
+        : { record: heldRecord, scope: accountScope() }
     let read: TranscriptRead | undefined
     let retryForRemoteActivity = false
     try {
@@ -1839,6 +2001,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         generation,
         buffer,
         allowRemovedCache,
+        heldAtRead,
       )
     } catch (error) {
       retryForRemoteActivity = handleRecheckError(
@@ -1874,6 +2037,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       restoredWorkflow,
       onRestoreFailed,
       rollbackOnFetchError = false,
+      signal,
     }: {
       stashedTurn?: boolean
       forThreadLoad?: boolean
@@ -1882,15 +2046,21 @@ export function useAgentSession(deps: AgentSessionDeps) {
       restoredWorkflow?: { workflowId: string | undefined }
       onRestoreFailed?: () => void
       rollbackOnFetchError?: boolean
+      signal?: AbortSignal
     } = {},
   ): Promise<boolean> {
     return await withHydrating(
       threadId,
       async () => {
         const buffer = armHydration(threadId, forThreadLoad)
+        const heldRecord = conversationStore.interruptedTurnFor(threadId)
+        const heldAtRead =
+          heldRecord === undefined
+            ? undefined
+            : { record: heldRecord, scope: accountScope() }
         let fetched = false
         try {
-          const history = await fetchTranscript(threadId)
+          const history = await fetchTranscript(threadId, signal)
           fetched = true
           if (openThread && isCurrent()) openThread()
           return await applyHydration(
@@ -1900,6 +2070,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
             isCurrent,
             restoredWorkflow,
             onRestoreFailed,
+            heldAtRead,
           )
         } catch (error) {
           if (fetched && conversationStore.threadId === threadId && isCurrent())
@@ -1930,12 +2101,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): false {
     if (!isCurrent()) return false
     if (error instanceof AgentApiError && error.status === 404) {
+      conversationStore.forgetInterruptedTurn(threadId)
       invalidateChat(threadId)
       deletedThreads.add(threadId)
       if (conversationStore.threadId === threadId)
         conversationStore.setThreadId(null)
-      if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
-        safeLocalStorage.removeItem(threadStorageKey())
+      if (readStoredThread() === threadId) writeStoredThread(null)
       return false
     }
     const diagnostics = describeAgentRequestFailure(error)
@@ -1962,6 +2133,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stopped = true
     settleReconnectWaiters(false)
     for (const controller of restartSendControllers) controller.abort()
+    for (const controller of confirmingReads) controller.abort()
     if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
@@ -1986,6 +2158,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       advanceLoadGeneration()
       turnStartedAt.clear()
       skillTurnUsage.clear()
+      conversationStore.rememberInterruptedTurns()
       conversationStore.abortActiveTurn('panel-teardown')
       conversationStore.dropBackgroundTurns('panel-teardown')
     })
@@ -2438,11 +2611,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       () => onThreadActivated?.(ack.thread_id),
       'agent_thread_activated_callback_failed',
     )
-    const threadPersistence = safeLocalStorage.write(
-      threadStorageKey(),
-      ack.thread_id,
-    )
-    if (threadPersistence.result !== 'ok')
+    const threadPersistence = writeStoredThread(ack.thread_id)
+    if (threadPersistence !== null && threadPersistence.result !== 'ok')
       reportAcceptedTurnSideEffectFailure(
         threadPersistence.error,
         'agent_thread_persistence_failed',
@@ -2979,6 +3149,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const activeBuffer = hydrationBuffers.get(threadId)
     return (
       activeBuffer?.pending === true &&
+      activeBuffer.loadOrigin?.pending === true &&
       activeBuffer.loadOwnerGeneration === ownedGeneration
     )
   }
@@ -3201,6 +3372,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     postedWorkflowId: string | undefined
     workspaceIdAtSend: string | null
     modelSelectionAtSend: AgentModelSelection | undefined
+    accountGenerationAtSend: number
   }
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
@@ -3214,9 +3386,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
       : dispatchPreparedTurn(params)
   }
 
+  function isDisownedSince(accountGenerationAtSend: number): boolean {
+    return (
+      accountGenerationAtSend !== accountGeneration ||
+      resolvedAccount() !== owner.value
+    )
+  }
+
+  function dropDisownedSend(sendId: string): null {
+    conversationStore.takePendingSend(sendId)
+    return null
+  }
+
   function dispatchPreparedTurn(
     params: PreparedSend,
   ): Promise<PostedTurn | null> {
+    if (isDisownedSince(params.accountGenerationAtSend))
+      return Promise.resolve(dropDisownedSend(params.sendId))
     conversationStore.capturePendingSendCanvasBaseline(params.sendId)
     onTurnDispatched?.(
       params.input.clientMessageId,
@@ -3308,6 +3494,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       ) {
         throw postError
       }
+      if (isDisownedSince(params.accountGenerationAtSend))
+        return dropDisownedSend(params.sendId)
       const { modelSelection: _omitted, ...defaultInput } = params.input
       const ack = await postTurn(
         params.threadAtSend,
@@ -3352,6 +3540,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     if (!resolved) return false
     const generation = loadGeneration
+    const accountGenerationAtSend = accountGeneration
     const skillScopeAtSend = skillPacks.scope
     const threadAtSend = origin.kind === 'thread' ? origin.threadId : 'new'
     const workspaceIdAtSend = currentWorkspaceId()
@@ -3370,6 +3559,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         clientMessageId,
         resolved.turnOrigin,
       )
+      if (isDisownedSince(accountGenerationAtSend)) {
+        dropDisownedSend(sendId)
+        return false
+      }
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext,
@@ -3426,8 +3619,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
         postedWorkflowId: wfContext?.id,
         workspaceIdAtSend,
         modelSelectionAtSend,
+        accountGenerationAtSend,
       })
       if (!posted) return false
+      if (isDisownedSince(accountGenerationAtSend)) {
+        dropDisownedSend(sendId)
+        return false
+      }
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -3449,6 +3647,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend,
       })
     } catch (error) {
+      if (isDisownedSince(accountGenerationAtSend)) {
+        dropDisownedSend(sendId)
+        return false
+      }
       return recoverFailedSend({
         sendId,
         origin,
@@ -3668,14 +3870,21 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function reportStopFailure(error: unknown, retryable: boolean): void {
+    pushError(reportStopFailureTelemetry(error, retryable))
+  }
+
+  function reportStopFailureTelemetry(
+    error: unknown,
+    retryable: boolean,
+  ): string {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_cancel_turn_failed',
     })
-    pushError(error instanceof Error ? error.message : String(error))
     trackAgentError('cancel_failed', 'post_acceptance', 'error_overlay', {
       retryable,
     })
+    return error instanceof Error ? error.message : String(error)
   }
 
   async function handleStopFailure(
@@ -3713,9 +3922,168 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
+  const stoppingInterruptedTurns = new WeakSet<InterruptedTurn>()
+  const confirmingReads = new Set<AbortController>()
+  const interruptedTurnConfirmations = new WeakMap<
+    InterruptedTurn,
+    Promise<void>
+  >()
+  const reconnectsAwaitingRead = new WeakSet<InterruptedTurn>()
+
+  function stillHoldsInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+  ): boolean {
+    return (
+      !stopped &&
+      conversationStore.interruptedTurnFor(threadId) === held &&
+      conversationStore.activeTurnId === null
+    )
+  }
+
+  function isConfirmationCurrent(
+    threadId: string,
+    held: InterruptedTurn,
+    scope: string | null,
+  ): boolean {
+    if (stopped || conversationStore.threadId !== threadId) return false
+    if (!isScopeCurrent(scope)) return false
+    const activeTurnId = conversationStore.activeTurnId
+    if (conversationStore.interruptedTurnFor(threadId) === held)
+      return activeTurnId === null
+    return activeTurnId === null || activeTurnId === held.turnId
+  }
+
+  function confirmInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+  ): Promise<void> {
+    const previous = interruptedTurnConfirmations.get(held)
+    const next = (previous ?? Promise.resolve()).then(() =>
+      runInterruptedTurnConfirmation(threadId, held),
+    )
+    interruptedTurnConfirmations.set(held, next)
+    void next.finally(() => {
+      if (interruptedTurnConfirmations.get(held) === next)
+        interruptedTurnConfirmations.delete(held)
+    })
+    return next
+  }
+
+  async function runInterruptedTurnConfirmation(
+    threadId: string,
+    held: InterruptedTurn,
+  ): Promise<void> {
+    for (
+      let attempt = 0;
+      attempt < INTERRUPTED_TURN_CONFIRM_ATTEMPTS;
+      attempt += 1
+    ) {
+      if (attempt > 0)
+        await new Promise<void>((resolve) =>
+          setTimeout(resolve, INTERRUPTED_TURN_CONFIRM_BACKOFF_MS * attempt),
+        )
+      if (!stillHoldsInterruptedTurn(threadId, held)) return
+      const scope = accountScope()
+      if (scope === null) return
+      reconnectsAwaitingRead.delete(held)
+      let attemptLive = true
+      let deadline: ReturnType<typeof setTimeout> | undefined
+      const reading = new AbortController()
+      confirmingReads.add(reading)
+      try {
+        await Promise.race([
+          hydrateFromServer(
+            threadId,
+            () => attemptLive && isConfirmationCurrent(threadId, held, scope),
+            { failureNotice: 'inline_notice', signal: reading.signal },
+          ),
+          new Promise<void>((resolve) => {
+            deadline = setTimeout(resolve, RECONCILE_TIMEOUT_MS)
+          }),
+        ])
+      } finally {
+        attemptLive = false
+        clearTimeout(deadline)
+        confirmingReads.delete(reading)
+        reading.abort()
+      }
+      if (!stillHoldsInterruptedTurn(threadId, held)) return
+    }
+    if (reconnectsAwaitingRead.has(held))
+      void confirmInterruptedTurn(threadId, held)
+  }
+
+  async function stopInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+    method: AgentStopMethod | undefined,
+  ): Promise<void> {
+    if (stoppingInterruptedTurns.has(held)) return
+    stoppingInterruptedTurns.add(held)
+    try {
+      const cancel =
+        interruptedTurnCancels.get(held) ??
+        cancelInterruptedTurn(threadId, held, method)
+      const outcome = await cancel
+      if (outcome.confirm) await confirmInterruptedTurn(threadId, held)
+      else pushError(outcome.notice)
+    } finally {
+      stoppingInterruptedTurns.delete(held)
+    }
+  }
+
+  function cancelInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+    method: AgentStopMethod | undefined,
+  ): Promise<InterruptedTurnCancelOutcome> {
+    const stopMetadata = captureStopMetadata(held.turnId, method)
+    const controller = new AbortController()
+    const deadline = setTimeout(
+      () =>
+        controller.abort(
+          new DOMException('Agent cancel timeout', 'TimeoutError'),
+        ),
+      INTERRUPTED_TURN_CANCEL_TIMEOUT_MS,
+    )
+    const cancel = rest
+      .cancelMessage(threadId, held.turnId, { signal: controller.signal })
+      .then(
+        (): InterruptedTurnCancelOutcome => {
+          trackCommittedStop(stopMetadata)
+          return { confirm: true }
+        },
+        (error: unknown): InterruptedTurnCancelOutcome => {
+          const status =
+            error instanceof AgentApiError ? error.status : undefined
+          if (status === 404 || status === 409) return { confirm: true }
+          const notice = reportStopFailureTelemetry(
+            error,
+            status === undefined
+              ? true
+              : isRetryableRequestFailure(error, false),
+          )
+          return { confirm: false, notice }
+        },
+      )
+      .finally(() => clearTimeout(deadline))
+    interruptedTurnCancels.set(held, cancel)
+    void cancel.finally(() => {
+      if (interruptedTurnCancels.get(held) === cancel)
+        interruptedTurnCancels.delete(held)
+    })
+    return cancel
+  }
+
   async function stopTurn(method?: AgentStopMethod): Promise<void> {
     const threadId = conversationStore.threadId
     const turnId = conversationStore.activeTurnId
+    const interrupted = conversationStore.interruptedTurnFor(threadId)
+    if (threadId !== null && turnId === null && interrupted !== undefined) {
+      await stopInterruptedTurn(threadId, interrupted, method)
+      return
+    }
     if (threadId === null || turnId === null) {
       conversationStore.markPendingSendStopped(
         conversationStore.currentOrigin(),
@@ -4215,7 +4583,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
-  let loadGeneration = 0
   let refusedTurnReattachGeneration = 0
 
   function clearUnactivatedThread(blankChatId?: string): void {
@@ -4233,7 +4600,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function resetToBlankChat(blankChatId?: string): void {
     clearUnactivatedThread(blankChatId)
     onThreadActivated?.(null)
-    safeLocalStorage.removeItem(threadStorageKey())
+    writeStoredThread(null)
   }
 
   function newChat(
@@ -4254,7 +4621,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function activateLoadedThread(threadId: string): void {
     drainPendingAskNotices(threadId)
-    safeLocalStorage.setItem(threadStorageKey(), threadId)
+    writeStoredThread(threadId)
     onThreadActivated?.(threadId)
   }
 
@@ -5014,6 +5381,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function forgetInterruptedTurnOnDone(event: AgentWsEvent): void {
+    if (event.type !== 'agent_message_done') return
+    conversationStore.forgetInterruptedTurn(event.data.thread_id, {
+      turnId: toTurnId(event.data.message_id),
+    })
+  }
+
   function onRaw(raw: unknown): void {
     if (typeof raw !== 'object' || raw === null) return
     const type = (raw as { type?: unknown }).type
@@ -5025,6 +5399,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return
     }
     noteTranscriptActivity(type, parsed.data.data.thread_id)
+    forgetInterruptedTurnOnDone(parsed.data)
     onAgentEvent?.(parsed.data)
     handleAgentEvent(parsed.data)
   }
@@ -5045,6 +5420,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.markActiveTurnMissedFrames()
       invalidateAllChats()
       reconcileLiveTurns('reconnect')
+      reconfirmInterruptedTurn()
       settleReconnectWaiters(true)
     } else if (firstLive) {
       reconcileLiveTurns('hydrate')
@@ -5097,6 +5473,18 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const state of inFlightSends.values()) state.missedCause = 'reconnect'
     resolutionChannelEpoch += 1
     settleAnswersAfterChannelLoss()
+  }
+
+  function reconfirmInterruptedTurn(): void {
+    const threadId = conversationStore.threadId
+    const held = conversationStore.interruptedTurnFor(threadId)
+    if (threadId === null || held === undefined) return
+    if (conversationStore.activeTurnId !== null) return
+    if (interruptedTurnConfirmations.has(held)) {
+      reconnectsAwaitingRead.add(held)
+      return
+    }
+    void confirmInterruptedTurn(threadId, held)
   }
 
   function reconcileLiveTurns(cause: RecoveryCause): void {
@@ -5935,7 +6323,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()
-    safeLocalStorage.removeItem(threadStorageKey())
+    writeStoredThread(null)
   }
 
   const isSending = computed(() => conversationStore.hasSendingPendingSend)
@@ -5989,6 +6377,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     entries: computed(() => conversationStore.entries),
     status: computed(() => conversationStore.status),
     isStreaming: computed(() => conversationStore.isStreaming),
+    /** A turn interrupted by teardown that no read has confirmed ended. */
+    isTurnUnconfirmed: computed(
+      () =>
+        conversationStore.activeTurnId === null &&
+        conversationStore.interruptedTurnFor(conversationStore.threadId) !==
+          undefined,
+    ),
     notices: computed(() => notices.value),
     threadId: computed(() => conversationStore.threadId),
   }

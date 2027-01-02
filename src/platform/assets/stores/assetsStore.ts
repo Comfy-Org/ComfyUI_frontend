@@ -2,6 +2,7 @@ import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/execution
 import {
   getAssetCategories,
   getAssetFilename,
+  isReservedCategoryTag,
 } from '@comfyorg/assets-core/metadata'
 import type {
   AssetItem,
@@ -828,18 +829,30 @@ export const useAssetsStore = defineStore('assets', () => {
      * @param newTags The desired tags array
      * @param cacheKey Optional cache key to target for optimistic update
      */
+    /** The newest tag edit per asset; an older edit's late responses are dropped. */
+    const latestTagEditByAsset = new Map<string, symbol>()
+
     async function updateAssetTags(
       asset: AssetItem,
       newTags: string[],
       cacheKey?: string,
     ) {
+      const edit = Symbol(asset.id)
+      const isLatestEdit = () => latestTagEditByAsset.get(asset.id) === edit
       const originalTags = asset.tags
       const tagsToAdd = difference(newTags, originalTags)
-      const tagsToRemove = difference(originalTags, newTags)
+      const tagsToRemove = difference(originalTags, newTags).filter(
+        (tag) => !isReservedCategoryTag(tag),
+      )
 
       if (tagsToAdd.length === 0 && tagsToRemove.length === 0) return
 
-      updateAssetInCache(asset.id, { tags: newTags }, cacheKey)
+      latestTagEditByAsset.set(asset.id, edit)
+      updateAssetInCache(
+        asset.id,
+        { tags: difference(originalTags, tagsToRemove).concat(tagsToAdd) },
+        cacheKey,
+      )
 
       let removedTagsOnServer: string[] = []
       try {
@@ -858,7 +871,7 @@ export const useAssetsStore = defineStore('assets', () => {
             : undefined
 
         const finalTags = (addResult ?? removeResult)?.total_tags
-        if (finalTags) {
+        if (finalTags && isLatestEdit()) {
           updateAssetInCache(asset.id, { tags: finalTags }, cacheKey)
         }
       } catch (error) {
@@ -867,33 +880,54 @@ export const useAssetsStore = defineStore('assets', () => {
           errorType: 'error_updating_asset_tags',
         })
         toast.error(t('assetBrowser.modelInfo.saveFailed'))
-        updateAssetInCache(asset.id, { tags: originalTags }, cacheKey)
+        if (isLatestEdit()) {
+          updateAssetInCache(asset.id, { tags: originalTags }, cacheKey)
+        }
 
         if (removedTagsOnServer.length > 0) {
-          try {
-            await assetService.addAssetTags(asset.id, removedTagsOnServer)
-          } catch (compensationError) {
-            console.error(
-              'Failed to restore tags after partial failure; invalidating cache to force refetch:',
-              compensationError,
-            )
-            const categoriesToInvalidate = new Set<string>()
-            const resolved = cacheKey ? resolveCategory(cacheKey) : undefined
-            if (resolved) {
-              categoriesToInvalidate.add(resolved)
-            }
-            for (const [
-              category,
-              state,
-            ] of modelStateByCategory.value.entries()) {
-              if (state.assets.has(asset.id)) {
-                categoriesToInvalidate.add(category)
-              }
-            }
-            for (const category of categoriesToInvalidate) {
-              invalidateCategory(category)
-            }
+          await restoreRemovedTags(
+            asset.id,
+            removedTagsOnServer,
+            cacheKey,
+            isLatestEdit,
+          )
+        }
+      }
+    }
+
+    /**
+     * Re-adds tags a partly failed edit already removed on the server, so the
+     * cache and server converge. Falls back to invalidating every cache that
+     * holds the asset when the restore fails too.
+     */
+    async function restoreRemovedTags(
+      assetId: string,
+      removedTags: string[],
+      cacheKey: string | undefined,
+      isLatestEdit: () => boolean,
+    ) {
+      try {
+        const restored = await assetService.addAssetTags(assetId, removedTags)
+        if (isLatestEdit()) {
+          updateAssetInCache(assetId, { tags: restored.total_tags }, cacheKey)
+        }
+      } catch (compensationError) {
+        console.error(
+          'Failed to restore tags after partial failure; invalidating cache to force refetch:',
+          compensationError,
+        )
+        const categoriesToInvalidate = new Set<string>()
+        const resolved = cacheKey ? resolveCategory(cacheKey) : undefined
+        if (resolved) {
+          categoriesToInvalidate.add(resolved)
+        }
+        for (const [category, state] of modelStateByCategory.value.entries()) {
+          if (state.assets.has(assetId)) {
+            categoriesToInvalidate.add(category)
           }
+        }
+        for (const category of categoriesToInvalidate) {
+          invalidateCategory(category)
         }
       }
     }

@@ -15,6 +15,10 @@ export const checkoutCopy: CheckoutCopy = {
   totalDueToday: 'Total due today',
   renewsAt: (amount, date) => `Renews at ${amount} on ${date}.`,
   renewsAtAmount: (amount) => `Renews at ${amount}.`,
+  renewalTaxTerms: (date) =>
+    date
+      ? `Renews on ${date}. Tax is calculated at renewal. Cancel anytime.`
+      : 'Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.',
   discount: { plan: 'Plan discount', promotion: 'Promo code' },
   promoCodePlaceholder: 'Promo code',
   applyPromoCode: 'Apply',

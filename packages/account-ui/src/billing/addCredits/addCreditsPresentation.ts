@@ -129,6 +129,10 @@ const REFUSAL_COPY: Record<
   not_allowed: ['notAllowed.title', 'notAllowed.body'],
   rate_limited: ['rateLimited.title', 'rateLimited.body'],
   purchases_paused: ['purchasesPaused.title', 'purchasesPaused.body'],
+  tax_classification_required: [
+    'taxClassification.title',
+    'taxClassification.body',
+  ],
 }
 
 const PENDING_COPY: Record<
@@ -171,7 +175,7 @@ function refusalBody(
     : translate(bodyKey, { wait: waitCopy(wait, translate), support })
 }
 
-function refusalCopy(
+export function refusalCopy(
   refusal: AddCreditsRefusal,
   translate: AddCreditsTranslate,
 ): AddCreditsNoticeCopy {
@@ -256,6 +260,11 @@ export function footerCopyFor(
   context: AddCreditsCopyContext,
 ): AddCreditsFooterCopy {
   const { notice, amountCents } = view
+  if (
+    notice?.kind === 'refusal' &&
+    notice.refusal.kind === 'tax_classification_required'
+  )
+    return { credits: '', loading: false, detail: '' }
   if (notice?.kind === 'not_verified') {
     return notVerifiedFooter(amountCents, context)
   }

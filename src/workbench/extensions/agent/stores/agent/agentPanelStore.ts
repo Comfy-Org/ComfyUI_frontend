@@ -21,6 +21,7 @@ import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -29,6 +30,7 @@ import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/us
 import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import type {
   CreditTransitionNoticeEvent,
@@ -40,8 +42,6 @@ const PANEL_MIN_WIDTH = 420
 const PANEL_MAX_WIDTH = 960
 const FUNDS_RECHECK_TIMEOUT_MS = 10_000
 const ACCEPTANCE_BILLING_REFRESH_WINDOW_MS = 5_000
-const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
-const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
 
 type WorkspaceReservation =
   | { kind: 'graph'; sideWidth: number }
@@ -49,7 +49,7 @@ type WorkspaceReservation =
 
 type TargetTracking =
   | { mode: 'uninitialized' }
-  | { mode: 'following' }
+  | { mode: 'following'; provisional?: true }
   | { mode: 'restoring' }
   | { mode: 'retained'; workflow: ComfyWorkflow }
   | {
@@ -91,13 +91,15 @@ export type AgentPanelView =
 export const useAgentPanelStore = defineStore('agentPanel', () => {
   const enabled = ref(false)
   const consentAccepted = ref(false)
-  const isOpen = useSafeLocalStorage(OPEN_STORAGE_KEY, false, {
+  const isOpen = useSafeLocalStorage(StorageKeys.agentPanelOpen, false, {
     writeDefaults: false,
   })
   /** Whether the panel has ever been shown to this user, on any visit. */
-  const hasEverOpened = useSafeLocalStorage(DISCOVERED_STORAGE_KEY, false, {
-    writeDefaults: false,
-  })
+  const hasEverOpened = useSafeLocalStorage(
+    () => StorageKeys.agentPanelDiscovered(agentStorageScope()),
+    false,
+    { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
+  )
   const gateSettled = ref(false)
   const heldSendGate = ref<HeldGate | null>(null)
   const view = shallowRef<AgentPanelView>({ screen: 'chat' })
@@ -197,9 +199,18 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       }
   }
 
-  function initializeTargetTracking(hasThread: boolean): void {
-    if (targetTracking.value.mode !== 'uninitialized') return
-    targetTracking.value = { mode: hasThread ? 'restoring' : 'following' }
+  function initializeTargetTracking(hasThread: boolean | null): void {
+    const target = targetTracking.value
+    if (
+      target.mode === 'following'
+        ? !target.provisional
+        : target.mode !== 'uninitialized'
+    )
+      return
+    targetTracking.value =
+      hasThread === null
+        ? { mode: 'following', provisional: true }
+        : { mode: hasThread ? 'restoring' : 'following' }
   }
 
   function retainWorkflowTarget(): void {
@@ -314,12 +325,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     () => enabled.value && isOpen.value && !restoredOpenHeld.value,
   )
 
+  watch([isVisible, hasEverOpened], ([visible, seen]) => {
+    if (visible && !seen) hasEverOpened.value = true
+  })
+
   watch(isVisible, (visible) => {
     if (!visible) {
       openedAt = null
       return
     }
-    hasEverOpened.value = true
     if (openedAt !== null) return
     startOpenEpoch()
     useTelemetry()?.trackAgentPanelOpened({

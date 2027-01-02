@@ -13,6 +13,7 @@ import {
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import {
+  expectPlansLinkDialog,
   keepPricingTableInApp,
   PLATFORM_PLANS_PATH,
 } from '@e2e/fixtures/utils/platformPlans'
@@ -260,7 +261,7 @@ test.describe('Cloud subscribe deep link', { tag: '@cloud' }, () => {
     })
   })
 
-  test('dismisses the splash loader and opens the unified personal checkout', async ({
+  test('dismisses the splash loader and links a first subscription to the Plans page', async ({
     page,
   }) => {
     await keepPricingTableInApp(page)
@@ -288,13 +289,7 @@ test.describe('Cloud subscribe deep link', { tag: '@cloud' }, () => {
 
     await page.goto(`${APP_URL}/cloud/subscribe?tier=creator&cycle=monthly`)
 
-    await expect(
-      page.getByRole('heading', { name: 'Confirm your payment' }),
-    ).toBeVisible({ timeout: 45_000 })
-    await expect(page.getByText('$20.00', { exact: true })).toBeVisible()
-    await expect(
-      page.getByText('Renews at $20.00. Cancel anytime.'),
-    ).toBeVisible()
+    await expectPlansLinkDialog(page, "Plans page didn't open")
     await expect(page.locator('#splash-loader')).toHaveCount(0)
     expect(legacyCheckoutRequests).toEqual([])
   })
