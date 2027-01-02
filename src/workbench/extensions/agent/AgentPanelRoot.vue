@@ -293,11 +293,8 @@ const { messages: conversationMessages } = storeToRefs(conversationStore)
 /**
  * The standing credit-exhaustion surface.
  *
- * The inline card above needs a typed refusal: a turn POST that came back
- * 402/`no_funds` (`recordSendError` -> `recordPaywall`), or a local turn whose
- * `agent_message_done` carries a `refusal` that credit clears. Every other way
- * a user meets the ceiling — including a Cloud LLM hop refusal, and a reloaded
- * thread, where the refusal is not stored — needs a durable upgrade path.
+ * The inline card above needs a typed refusal. A Cloud LLM hop refusal and a
+ * reloaded thread have none, so they need a durable upgrade path.
  *
  * So this reads the funds signal the client already holds rather than waiting
  * for a refusal to carry it. It is deliberately the symmetric half of the

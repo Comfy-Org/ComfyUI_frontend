@@ -24,6 +24,7 @@ import {
   zAgentToolCallData as zGeneratedAgentToolCallData,
   zAgentThinkingEntry,
   zAgentTurnAccepted as zGeneratedAgentTurnAccepted,
+  zAgentTurnRefusal as zGeneratedAgentTurnRefusal,
   zAgentTurnUsage as zGeneratedAgentTurnUsage,
   zToolCallSummary,
   zWorkflowListResponse,
@@ -361,10 +362,8 @@ const zAgentUsage = z
   })
   .passthrough()
 
-const zAgentTurnRefusal = z.object({
-  // Open on purpose: a kind this panel does not know must not drop the frame.
+const zAgentTurnRefusal = zGeneratedAgentTurnRefusal.extend({
   kind: z.string(),
-  can_add_credit: z.boolean(),
 })
 
 const zAgentMessageDoneData = z

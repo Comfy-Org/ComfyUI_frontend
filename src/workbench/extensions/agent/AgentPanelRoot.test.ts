@@ -2846,7 +2846,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   })
 
   it.for([
-    { name: 'billing is not read yet', type: 'unknown', funds: undefined },
+    { name: 'billing is not read yet', type: 'unknown', funds: null },
     { name: 'the last read still shows funds', type: 'workspace', funds: true },
   ] as const)(
     'offers Add credits on a turn the model service refused for credit while $name',
@@ -2857,7 +2857,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
           : json(202, { thread_id: 'th-1', message_id: 'm-1' }),
       )
       paywallBilling.type = type
-      paywallAgentHasFunds.value = funds
+      paywallHasFunds.value = funds
       workflowStore.activeWorkflow = addTab('workflows/current.json')
       renderWithSelectedTarget()
       await sendFromComposer('build me a workflow')
