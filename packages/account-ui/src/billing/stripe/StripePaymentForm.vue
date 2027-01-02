@@ -69,6 +69,8 @@
 </template>
 
 <script setup lang="ts">
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+import { cn } from '@comfyorg/tailwind-utils'
 import type {
   Appearance,
   Stripe,
@@ -87,9 +89,6 @@ import {
   ref,
   watch,
 } from 'vue'
-
-import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import BillingAddressReview from './BillingAddressReview.vue'
 import type {

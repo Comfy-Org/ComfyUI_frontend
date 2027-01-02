@@ -1,7 +1,8 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 import Dialog from './Dialog.vue'
 import DialogClose from './DialogClose.vue'
 import DialogContent from './DialogContent.vue'
@@ -11,7 +12,6 @@ import DialogHeader from './DialogHeader.vue'
 import DialogOverlay from './DialogOverlay.vue'
 import DialogPortal from './DialogPortal.vue'
 import DialogTitle from './DialogTitle.vue'
-import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 
 const sizes = [
   'sm',

@@ -1,8 +1,3 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import {
   agentThreadPage,
   agentThreadSummary,
@@ -10,6 +5,10 @@ import {
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest as base } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const proactiveFeatures = {
   enable_telemetry: true,

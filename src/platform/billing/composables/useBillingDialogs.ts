@@ -1,36 +1,36 @@
+import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { watch } from 'vue'
 
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { PlanProjectChange } from '@comfyorg/ingest-types'
-import { hasProjectChange } from '@/platform/billing/utils/projectChange'
-import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
+import InsufficientCreditsMemberDialog from '@/platform/billing/components/InsufficientCreditsMemberDialog.vue'
+import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
 import type {
   DowngradeToPersonalResult,
   SubscriptionDialogOptions,
   TopUpCreditsDialogOptions,
 } from '@/platform/billing/composables/types'
-import { t } from '@/i18n'
-import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
-import type { CancellationFlowDialogOptions } from '@/platform/billing/subscription/launchCancellationFlow'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import InsufficientCreditsMemberDialog from '@/platform/billing/components/InsufficientCreditsMemberDialog.vue'
-import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
-import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
+import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import type { CancellationFlowDialogOptions } from '@/platform/billing/subscription/launchCancellationFlow'
+import { hasProjectChange } from '@/platform/billing/utils/projectChange'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const DENIED_TOP_UP_OUTCOME: Record<
   BillingTopUpDenial | 'unresolved',

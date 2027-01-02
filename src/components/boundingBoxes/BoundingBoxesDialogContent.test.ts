@@ -1,3 +1,7 @@
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   fireEvent,
   render,
@@ -16,19 +20,16 @@ import {
 } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { openBoundingBoxesDialog } from './boundingBoxesDialog'
-import messages from '@/locales/en/main.json'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import messages from '@/locales/en/main.json'
 import { app } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
+import { openBoundingBoxesDialog } from './boundingBoxesDialog'
+import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'
 
 vi.mock(import('@/scripts/app'))
 

@@ -1,11 +1,11 @@
+import type { ModelDownloadData } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { omit } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import type { ModelDownloadData } from '@comfyorg/ingest-types'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })

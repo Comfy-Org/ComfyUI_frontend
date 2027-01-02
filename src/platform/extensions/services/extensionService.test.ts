@@ -1,3 +1,4 @@
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import {
   afterEach,
   beforeEach,
@@ -10,23 +11,22 @@ import {
 import type { WatchHandle } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useApp } from '@/scripts/appInstance'
+import { ComfySettingsDialog } from '@/scripts/ui/settings'
+import { applyLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 import { useAboutPanelStore } from '@/stores/aboutPanelStore'
 import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
-import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useApp } from '@/scripts/appInstance'
-import { applyLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
-import { ComfySettingsDialog } from '@/scripts/ui/settings'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyExtension } from '@/types/comfy'
 

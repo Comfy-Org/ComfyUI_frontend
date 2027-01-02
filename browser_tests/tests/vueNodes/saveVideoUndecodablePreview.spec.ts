@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
   comfyPageFixture,
@@ -14,6 +12,7 @@ import {
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 

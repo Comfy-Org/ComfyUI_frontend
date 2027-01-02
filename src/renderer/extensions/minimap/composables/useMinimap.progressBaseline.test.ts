@@ -1,15 +1,14 @@
+import type { NodeProgressState } from '@comfyorg/api-client/executionTypes'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
-import type { NodeProgressState } from '@comfyorg/api-client/executionTypes'
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
@@ -20,6 +19,7 @@ import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
 } from '@/utils/__tests__/canvasTestUtils'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useMinimap } from './useMinimap'
 

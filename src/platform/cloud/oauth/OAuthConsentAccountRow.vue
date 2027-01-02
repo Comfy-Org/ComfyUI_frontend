@@ -32,10 +32,9 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
+import { useI18n } from 'vue-i18n'
 
 export type OAuthConsentAccount = {
   email: string

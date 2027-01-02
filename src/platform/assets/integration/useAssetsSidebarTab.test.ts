@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAssetsSidebarBadgeStore } from '@/platform/assets/stores/assetsSidebarBadgeStore'
 
 import { useAssetsSidebarTab } from '@/platform/assets/integration/useAssetsSidebarTab'
+import { useAssetsSidebarBadgeStore } from '@/platform/assets/stores/assetsSidebarBadgeStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock<unknown>(
   import('@/platform/assets/components/sidebar/AssetsSidebarTab.vue'),

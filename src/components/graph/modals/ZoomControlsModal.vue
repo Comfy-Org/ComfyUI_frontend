@@ -63,8 +63,8 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import FormNumberField from '@/components/common/FormNumberField.vue'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 const commandStore = useCommandStore()
 const canvasStore = useCanvasStore()

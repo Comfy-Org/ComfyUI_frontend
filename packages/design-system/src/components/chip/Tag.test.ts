@@ -1,7 +1,6 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import type { ComponentProps } from 'vue-component-type-helpers'
 
 import Tag from './Tag.vue'

@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 

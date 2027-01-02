@@ -1,9 +1,8 @@
-import type { WebSocketRoute } from '@playwright/test'
-
 import {
   comfyPageFixture as base,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
+import type { WebSocketRoute } from '@playwright/test'
 
 const test = base.extend<{
   reloadWithNewClientIdLikeCloud: (sid: string) => Promise<void>

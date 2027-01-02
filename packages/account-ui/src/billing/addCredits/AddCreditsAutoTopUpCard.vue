@@ -106,8 +106,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
 import type {
   AddCreditsTranslate,
   AutoTopUpDefaultCard,
@@ -121,6 +119,7 @@ import { eachTopUpAtLeastCents } from '@comfyorg/account-core/billing'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import Switch from '@comfyorg/design-system/switch/Switch'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
 
 import AddCreditsAmountField from './AddCreditsAmountField.vue'
 import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
@@ -129,12 +128,12 @@ import type {
   AddCreditsFormat,
   AddCreditsUi,
 } from './addCreditsPresentation'
-import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import {
   BILLING_TOKEN,
   autoTopUpConsentParts,
   autoTopUpFieldMessage,
 } from './addCreditsPresentation'
+import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 
 const {
   rules,

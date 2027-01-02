@@ -1,7 +1,7 @@
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -12,8 +12,8 @@ import * as appInstance from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { graphToPrompt } from '@/utils/executionUtil'
 
-import { chatTurn, connectChat } from './chatGraph'
 import { chatExtension } from './chatExtension'
+import { chatTurn, connectChat } from './chatGraph'
 import { useChatSessionStore } from './chatSessionStore'
 
 class ChatInputNode extends LGraphNode {

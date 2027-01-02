@@ -11,6 +11,7 @@ import {
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+
 import { useAgentComposerStore } from './agentComposerStore'
 
 describe('composer reference ownership', () => {

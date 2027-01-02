@@ -1,13 +1,11 @@
+import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePricing'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePricing'
-
-import { api } from '@/scripts/api'
 import { useNodePricing } from '@/composables/node/useNodePricing'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
 export type RunCostEstimateState =

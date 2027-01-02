@@ -6,9 +6,9 @@ import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
 import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useLocalBillingWebFlagStore } from '@/platform/billing/stores/localBillingWebFlagStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'

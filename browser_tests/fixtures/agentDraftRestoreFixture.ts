@@ -1,8 +1,7 @@
+import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Page } from '@playwright/test'
 
 import type { DraftPayloadV2 } from '@/platform/workflow/persistence/base/draftTypes'
-
-import type { WorkspaceStore } from '@e2e/types/globals'
 
 export async function seedAgentDraftLineage(
   page: Page,

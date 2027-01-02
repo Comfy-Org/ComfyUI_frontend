@@ -1,7 +1,6 @@
 #!/usr/bin/env tsx
 
 import './vite-define-shim'
-
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -13,6 +12,10 @@ import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { z } from 'zod'
 
 import {
+  zAgentTurnAccepted,
+  zAgentWsEvent,
+} from '../src/workbench/extensions/agent/schemas/agentApiSchema'
+import {
   RecordRefusal,
   assembleConversation,
   parseOrRefuse,
@@ -22,11 +25,6 @@ import {
   zRowsDump,
   zSeedFixture,
 } from './agentConversationAssemble'
-import { splitCommandLine } from './dev-agent-options'
-import {
-  zAgentTurnAccepted,
-  zAgentWsEvent,
-} from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   NormalizedRows,
   RawCapture,
@@ -35,6 +33,7 @@ import type {
   TurnAck,
   TurnIds,
 } from './agentConversationAssemble'
+import { splitCommandLine } from './dev-agent-options'
 
 const USAGE =
   'usage: pnpm exec tsx scripts/agentConversationRecord.ts <caseId> <seedFixture.json> --prompt "<turn 1>" [--prompt "<turn 2>" ...] --out <fixture.json> [--work <dir>] [--cancel-turn <k> --cancel-after-ms <n>]'

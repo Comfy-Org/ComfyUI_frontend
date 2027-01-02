@@ -58,11 +58,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { HTMLAttributes } from 'vue'
-
 import type { CreditsFlyoutState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import type { HTMLAttributes } from 'vue'
 
 import {
   centsToCredits,

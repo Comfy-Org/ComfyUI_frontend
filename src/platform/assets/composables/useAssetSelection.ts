@@ -1,7 +1,7 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useKeyModifier } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import {
   getAssetOutputCount,

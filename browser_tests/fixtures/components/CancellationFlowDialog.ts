@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
+import type { Locator, Page } from '@playwright/test'
 
 export class CancellationFlowDialog extends BaseDialog {
   readonly surveyHeading: Locator

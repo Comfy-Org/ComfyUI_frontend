@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   NEWEST_PAGED_ASSET_ID,
   pagedAssetPosition,
   pagedAssetsFixture as test,
 } from '@e2e/fixtures/pagedAssetsFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Assets sidebar - sort while paging', { tag: '@cloud' }, () => {
   test('Changing sort while scrolled partway down re-sorts the list and keeps paging', async ({

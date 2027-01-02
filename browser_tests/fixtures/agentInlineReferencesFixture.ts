@@ -1,12 +1,11 @@
-import type { UploadImageResponse } from '@comfyorg/ingest-types'
-import { mergeTests } from '@playwright/test'
-
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { UploadImageResponse } from '@comfyorg/ingest-types'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { agentTest } from '@e2e/fixtures/agentPanelFixture'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 export const referenceNode: ComfyNodeDef = {
   name: 'ColorBalance',

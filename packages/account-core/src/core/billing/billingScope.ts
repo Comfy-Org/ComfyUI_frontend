@@ -1,5 +1,6 @@
-import type { BillingSession } from './billingContracts'
 import type { AccountCredential } from '#/core/sessionContracts'
+
+import type { BillingSession } from './billingContracts'
 
 export interface BillingScope {
   readonly userId: string

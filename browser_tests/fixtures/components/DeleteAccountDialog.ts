@@ -1,8 +1,7 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
 import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
+import type { Locator, Page } from '@playwright/test'
 
 export class DeleteAccountDialog extends BaseDialog {
   readonly emailInput: Locator

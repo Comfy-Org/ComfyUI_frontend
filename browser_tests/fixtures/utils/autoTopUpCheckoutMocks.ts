@@ -1,8 +1,4 @@
-import type { Page, Request } from '@playwright/test'
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import {
   AUTO_TOP_UP_CHECKOUT,
   AUTO_TOP_UP_CHECKOUT_SESSION_ID,
@@ -13,6 +9,9 @@ import {
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import type { Page, Request } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const PERSONAL_WORKSPACE = workspace('personal', 'owner')
 

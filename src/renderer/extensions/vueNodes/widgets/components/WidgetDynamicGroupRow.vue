@@ -16,15 +16,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import {
   widgetLabel,
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const { widgetId } = defineProps<{ widgetId: WidgetId }>()
 const { t } = useI18n()

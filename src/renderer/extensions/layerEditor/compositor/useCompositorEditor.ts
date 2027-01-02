@@ -1,17 +1,17 @@
 import { useI18n } from 'vue-i18n'
 
-import {
-  getCompositorInputsFingerprint,
-  hasCompositorLayers,
-} from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   LayerEditorDialogContent,
   LayerEditorDialogHeader,
   layerEditorDialogProps,
 } from '@/renderer/extensions/layerEditor/composables/layerEditorDialog'
+import {
+  getCompositorInputsFingerprint,
+  hasCompositorLayers,
+} from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 export function useCompositorEditor() {

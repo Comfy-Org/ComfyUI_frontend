@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position } from '@e2e/fixtures/types'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 export class SelectionResizeHandles {
   public readonly all: Locator

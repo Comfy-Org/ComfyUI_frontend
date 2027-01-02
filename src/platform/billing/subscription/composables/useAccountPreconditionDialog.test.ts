@@ -1,14 +1,14 @@
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
-import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useDialogStore } from '@/stores/dialogStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
+import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import { useAccountPreconditionDialog } from './useAccountPreconditionDialog'
 

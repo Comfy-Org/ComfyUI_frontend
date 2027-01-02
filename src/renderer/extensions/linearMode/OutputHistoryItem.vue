@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
 import {
   getMediaType,
   mediaTypes,
 } from '@/renderer/extensions/linearMode/mediaTypes'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 
 const { output } = defineProps<{
   output: AugmentedResultItem

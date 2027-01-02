@@ -1,7 +1,6 @@
+import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-
-import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'

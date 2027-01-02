@@ -1,8 +1,8 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it } from 'vitest'
 
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 
 const VIEWED = toRootGraphId('11111111-1111-4111-8111-111111111111')
 const BACKGROUND = toRootGraphId('22222222-2222-4222-8222-222222222222')

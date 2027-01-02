@@ -1,13 +1,8 @@
 import type {
-  ComfyDesktop2Bridge,
-  ComfyDownloadProgress,
-} from '@comfyorg/comfyui-desktop-bridge-types'
-
-import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
-import type {
-  GetEmbeddingsResponse as EmbeddingsResponse,
-  GetExtensionsResponse as ExtensionsResponse,
-} from '@comfyorg/ingest-types'
+  LogEntry,
+  LogsRawResponse,
+  TerminalSize,
+} from '@comfyorg/api-client/executionTypes'
 import type {
   DeviceStats,
   NodeError,
@@ -19,12 +14,15 @@ import type {
   UserDataFullInfo,
 } from '@comfyorg/api-client/types'
 import type {
-  LogEntry,
-  LogsRawResponse,
-  TerminalSize,
-} from '@comfyorg/api-client/executionTypes'
+  ComfyDesktop2Bridge,
+  ComfyDownloadProgress,
+} from '@comfyorg/comfyui-desktop-bridge-types'
+import type {
+  GetEmbeddingsResponse as EmbeddingsResponse,
+  GetExtensionsResponse as ExtensionsResponse,
+} from '@comfyorg/ingest-types'
 import type { Settings } from '@comfyorg/settings-core/types'
-import type { ComfyApp } from '@/types/comfy'
+
 import type { ContextMenu } from '@/lib/litegraph/src/ContextMenu'
 import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -32,8 +30,10 @@ import type { LGraphBadge } from '@/lib/litegraph/src/LGraphBadge'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { LiteGraphGlobal } from '@/lib/litegraph/src/LiteGraphGlobal'
+import type { LLink } from '@/lib/litegraph/src/LLink'
+import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import type { ComfyApp } from '@/types/comfy'
 
 import type {
   BottomPanelExtension,

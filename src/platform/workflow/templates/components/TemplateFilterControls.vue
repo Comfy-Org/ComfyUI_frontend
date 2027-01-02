@@ -50,10 +50,11 @@
 </template>
 
 <script setup lang="ts">
-import AppMultiSelect from '@/components/common/AppMultiSelect.vue'
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
+
+import AppMultiSelect from '@/components/common/AppMultiSelect.vue'
+import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 
 const {
   modelOptions,

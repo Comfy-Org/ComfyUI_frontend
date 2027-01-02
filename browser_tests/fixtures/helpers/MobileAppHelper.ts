@@ -1,8 +1,7 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 export class MobileAppHelper {
   private readonly page: Page

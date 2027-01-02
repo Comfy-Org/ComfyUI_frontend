@@ -1,11 +1,9 @@
-import type { BrowserContext, Page } from '@playwright/test'
-
 import type {
   CreateSessionResponse,
   DeleteSessionResponse,
 } from '@comfyorg/ingest-types'
-
 import { NO_WEB_SESSION, WEB_SESSION } from '@e2e/fixtures/data/webSession'
+import type { BrowserContext, Page } from '@playwright/test'
 
 export async function mockWebSessionServer(
   routeTarget: Page | BrowserContext,

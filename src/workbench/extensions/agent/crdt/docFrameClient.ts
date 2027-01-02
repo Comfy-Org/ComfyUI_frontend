@@ -1,7 +1,6 @@
 import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
 import type { DocOpsResultData, DocResetData } from '@comfyorg/ingest-types'
 import { zDocSubscribedData, zDocUpdateData } from '@comfyorg/ingest-types/zod'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { CatalogRefusalDetail } from './docFrameCodes'

@@ -1,3 +1,4 @@
+import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
@@ -29,7 +30,6 @@ import {
   observeRerouteId,
 } from './idAllocation'
 import type { LGraphState } from './idAllocation'
-import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
 import { LGraphNode } from './LGraphNode'
 import { LiteGraph } from './litegraphInstance'
 import { LLink } from './LLink'

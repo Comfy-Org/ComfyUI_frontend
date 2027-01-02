@@ -1,6 +1,4 @@
-import { expect, mergeTests } from '@playwright/test'
-
-import { webSocketFixture } from '@e2e/fixtures/ws'
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import {
   agentTest,
   bootAgentApp,
@@ -8,7 +6,6 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { pushHostFrames } from '@e2e/tests/agent/agentPanelMocks'
 import {
   AGENT_STALE_ROOT_SOURCE_ID,
   AGENT_SUBGRAPH_HOST_ID,
@@ -19,7 +16,9 @@ import {
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { pushHostFrames } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 const DEFINITION_ID = subgraphWorkflow.definitions.subgraphs[0].id

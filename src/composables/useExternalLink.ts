@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 
+import { i18n } from '@/i18n'
 import { isDesktop } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
 import { electronAPI } from '@/utils/envUtil'
-import { i18n } from '@/i18n'
 
 export function useExternalLink() {
   const locale = computed(() => i18n.global.locale.value)

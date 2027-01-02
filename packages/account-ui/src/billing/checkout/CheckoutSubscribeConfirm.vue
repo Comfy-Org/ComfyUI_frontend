@@ -77,26 +77,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-
 import type {
   BillingAuthenticationState,
   SavedPaymentMethod,
   SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, watch } from 'vue'
 
 import type {
   BillingAddressChange,
   StripePaymentPhase,
 } from '#/billing/stripe/stripePaymentPhase'
+
 import CheckoutButton from './CheckoutButton.vue'
-import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
-import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
-import CheckoutSubscribeActions from './CheckoutSubscribeActions.vue'
-import CheckoutSubscribeSummary from './CheckoutSubscribeSummary.vue'
-import CheckoutTitle from './CheckoutTitle.vue'
 import type { CheckoutCopy } from './checkoutCopy'
+import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
 import type {
   CheckoutBillingCycle,
   CheckoutPlan,
@@ -107,6 +103,10 @@ import {
   isVerificationOffered,
   isVerificationRecoveryActive,
 } from './checkoutRecovery'
+import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
+import CheckoutSubscribeActions from './CheckoutSubscribeActions.vue'
+import CheckoutSubscribeSummary from './CheckoutSubscribeSummary.vue'
+import CheckoutTitle from './CheckoutTitle.vue'
 
 const {
   plan,

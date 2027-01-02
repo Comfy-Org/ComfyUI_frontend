@@ -1,24 +1,26 @@
-import type { AxiosAdapter, AxiosInstance } from 'axios'
-import axios from 'axios'
 import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import {
   webSessionRequests,
   webSessionSend,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { AxiosAdapter, AxiosInstance } from 'axios'
+import axios from 'axios'
+
 import {
   UNKNOWN_ERROR_CODE,
   errorResponseFromBody,
 } from '@/platform/remote/comfyui/errors'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
-import { createWebSessionAdapter } from './webSessionAdapter'
+
 import { attachCapabilityRevisionInterceptor } from './capabilityRevision'
-import { currentProjectScope, notifyProjectNotFound } from './selectedProject'
-import type { ProjectScope } from './selectedProject'
 import {
   NO_WORKSPACE_ACCESS,
   NoWorkspaceAccessError,
   WorkspaceApiError,
 } from './ingestApiError'
+import { currentProjectScope, notifyProjectNotFound } from './selectedProject'
+import type { ProjectScope } from './selectedProject'
+import { createWebSessionAdapter } from './webSessionAdapter'
 export interface IngestApiAuth {
   getWorkspaceAuthHeader(): Promise<AuthHeader>
   getFirebaseAuthHeader(): Promise<AuthHeader>

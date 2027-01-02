@@ -16,9 +16,8 @@
 </template>
 
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
+import type { HTMLAttributes } from 'vue'
 
 import TableHead from './TableHead.vue'
 import type { TableSortDirection } from './tableUtils'

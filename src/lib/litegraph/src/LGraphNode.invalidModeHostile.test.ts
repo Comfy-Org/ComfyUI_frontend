@@ -1,6 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { expect, it, vi } from 'vitest'
 
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { LGraph, LGraphNode } from './litegraph'
 
 const reportError = vi.hoisted(() => vi.fn())

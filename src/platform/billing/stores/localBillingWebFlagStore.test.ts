@@ -10,6 +10,7 @@ import {
 } from 'vitest'
 
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
+import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import type {
   DesktopHostAuthBridge,
   DesktopHostAuthState,
@@ -19,6 +20,8 @@ import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   offersAutoTopUpAtLocalCheckout,
   showsCloudBillingNewUxOnLocal,
@@ -26,9 +29,6 @@ import {
 import { useLocalBillingWebFlagStore as defineFlagStore } from '@/platform/billing/stores/localBillingWebFlagStore'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 

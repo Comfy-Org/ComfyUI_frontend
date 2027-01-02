@@ -1,6 +1,5 @@
-import { t } from '@/i18n'
-
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type { ComfyExtension } from '@/types/comfy'
 

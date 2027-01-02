@@ -3,9 +3,9 @@ import type {
   LGraphNode,
   LLink,
 } from '@comfyorg/graph-model/entityRegistry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 export type GraphIntentSource = 'local' | 'agent-remote' | 'load'
 

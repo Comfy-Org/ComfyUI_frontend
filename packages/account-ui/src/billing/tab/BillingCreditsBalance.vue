@@ -55,10 +55,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { CreditsCardState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
 import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'

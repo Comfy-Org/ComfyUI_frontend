@@ -1,10 +1,8 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
-import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 
 const NODE_TYPE = 'AgentWidgetFormDriftProbe'
 

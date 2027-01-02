@@ -1,8 +1,10 @@
 import { crc32, deflateSync } from 'node:zlib'
-import { assert, describe, expect, it } from 'vitest'
 
 import { createWorkflowBearingPng } from '@e2e/fixtures/data/agent/workflowBearingPng'
+import { assert, describe, expect, it } from 'vitest'
+
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+
 import { deriveWorkflowFile } from './derivedWorkflowAttachment'
 
 const WORKFLOW = {

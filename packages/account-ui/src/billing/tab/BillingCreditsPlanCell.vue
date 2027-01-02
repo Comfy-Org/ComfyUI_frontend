@@ -63,11 +63,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { PlanCreditsState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
+import BillingInfoTip from './BillingInfoTip.vue'
 import {
   centsToCredits,
   formatWholeCredits,
@@ -75,7 +75,6 @@ import {
   planUsedPercent,
   splitPlanOfPool,
 } from './creditsCardCopy'
-import BillingInfoTip from './BillingInfoTip.vue'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
 const { plan, copy, locale, classes } = defineProps<{

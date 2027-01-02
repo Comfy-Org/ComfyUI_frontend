@@ -1,9 +1,8 @@
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 import type { Page } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
-
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
-import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 
 const test = mergeTests(agentTest, hostTelemetryFixture)
 

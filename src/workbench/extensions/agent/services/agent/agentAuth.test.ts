@@ -7,24 +7,23 @@ vi.mock(import('./agentPartnerNodeToken'), () => ({
   PARTNER_NODE_TOKEN_HEADER: 'X-Comfy-Partner-Node-Token' as const,
   agentPartnerNodeToken: vi.fn(),
 }))
-import { fromPartial } from '@total-typescript/shoehorn'
-import type { User } from 'firebase/auth'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
-import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   AuthCredential,
   AuthHeader,
   AuthScheme,
 } from '@comfyorg/api-client/authTypes'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 
 import {
   agentSocketAuthParams,

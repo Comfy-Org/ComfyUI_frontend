@@ -1,12 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
+
+import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   convertRerouteNodes,

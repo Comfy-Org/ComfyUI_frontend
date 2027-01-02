@@ -1,90 +1,88 @@
-import {
-  copyToCanvasClipboard,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
-import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
-import { useExternalLink } from '@/composables/useExternalLink'
-import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
+import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
+import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   DEFAULT_DARK_THEME_PRESET,
   DEFAULT_LIGHT_THEME_PRESET,
 } from '@comfyorg/theme-core/builtInThemePresets'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import {
   cycleLinkVisibilityMode,
   getLinkVisibilityMode,
   setLinkVisibilityMode,
 } from '@/composables/graph/linkVisibilityMode'
+import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
+import { useExternalLink } from '@/composables/useExternalLink'
+import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
+import {
+  copyToCanvasClipboard,
+  pasteFromCanvasClipboard,
+} from '@/core/graph/clipboard/canvasClipboard'
 import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { convertSetGetNodesToNamedLinks } from '@/core/graph/namedOutputs/setGetMigration'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
-import {
-  LGraphEventMode,
-  LGraphGroup,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
 import {
   deleteSelectedLinks,
   hideSelectedLinks,
   showSelectedLinks,
   toggleNodeLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import {
+  LGraphEventMode,
+  LGraphGroup,
+  LGraphNode,
+} from '@/lib/litegraph/src/litegraph'
 import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import {
+  ManagerUIState,
+  useManagerState,
+} from '@/platform/customNodes/manager/composables/useManagerState'
+import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { isCloud } from '@/platform/distribution/types'
-import { useQueueCommands } from '@/platform/queue/commands/useQueueCommands'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
+import { useQueueCommands } from '@/platform/queue/commands/useQueueCommands'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { openSupportForm } from '@/platform/support/openSupportForm'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { focusStartScreenSearch } from '@/renderer/extensions/newTabStart/startScreenShell'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import {
   useCanvasStore,
   useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
 import { renderWorkflowImage } from '@/renderer/core/canvas/workflowImage/renderWorkflowImage'
+import { focusStartScreenSearch } from '@/renderer/extensions/newTabStart/startScreenShell'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useDialogService } from '@/services/dialogService'
 import { useLitegraphService } from '@/services/litegraphService'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
-import { useModelStore } from '@/stores/modelStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useHelpCenterStore } from '@/stores/helpCenterStore'
+import { useModelStore } from '@/stores/modelStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
 import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
-import {
-  ManagerUIState,
-  useManagerState,
-} from '@/platform/customNodes/manager/composables/useManagerState'
-import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
-import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-
-import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
-
-import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
-import { useDialogStore } from '@/stores/dialogStore'
 
 const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined

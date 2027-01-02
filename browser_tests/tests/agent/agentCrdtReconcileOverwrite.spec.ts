@@ -1,11 +1,10 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { ComfyActionbar } from '@e2e/fixtures/components/Actionbar'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const UNTOUCHED_CASE = 'agent-rec-set-widget-existing'
 const UNTOUCHED_NODE_ID = '6'

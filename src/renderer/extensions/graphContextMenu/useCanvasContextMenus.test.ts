@@ -1,3 +1,5 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -10,7 +12,6 @@ import {
 } from 'vitest'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
 import type { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { CanvasPointerEvent, Reroute } from '@/lib/litegraph/src/litegraph'
@@ -21,15 +22,14 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 import { createMockLLink } from '@/utils/__tests__/litegraphTestUtils'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 const { mockShowNodeOptions, mockGetCanvasContextMenuTarget } = vi.hoisted(
   () => ({

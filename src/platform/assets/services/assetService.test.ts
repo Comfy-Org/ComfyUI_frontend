@@ -1,9 +1,8 @@
+import { MISSING_TAG } from '@comfyorg/assets-core/metadata'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import type { AssetUpdated } from '@comfyorg/ingest-types'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -15,11 +14,11 @@ import {
 } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
-import { MISSING_TAG } from '@comfyorg/assets-core/metadata'
 import { assetService } from '@/platform/assets/services/assetService'
-import { api } from '@/scripts/api'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 

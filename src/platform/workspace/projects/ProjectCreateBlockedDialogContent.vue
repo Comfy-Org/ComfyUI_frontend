@@ -52,8 +52,8 @@ import CardFooter from '@comfyorg/design-system/card/CardFooter'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import { PROJECT_CREATE_BLOCKED_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
+import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import { useProjectUpgrade } from '@/platform/workspace/projects/useProjectUpgrade'
 import { useDialogStore } from '@/stores/dialogStore'
 

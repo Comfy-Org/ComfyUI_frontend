@@ -1,10 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   NewTabAction,
   NewTabActionDetails,
 } from '@comfyorg/telemetry/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useStartScreenTracking } from './useStartScreenTracking'
 

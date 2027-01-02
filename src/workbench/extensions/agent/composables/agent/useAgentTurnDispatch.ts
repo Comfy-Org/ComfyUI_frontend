@@ -1,5 +1,5 @@
-import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AgentCanvasEmptiedBy,
@@ -31,7 +31,6 @@ import type { ComposerAttachment } from '@/workbench/extensions/agent/types/comp
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { deriveSessionTitle } from '@/workbench/extensions/agent/utils/sessionTitle'
 
-import type { SelectedNode } from './useCanvasSelection'
 import { pendingAssetOwnerKey } from './useAgentDraftSubmission'
 import type {
   DraftSendOutcome,
@@ -45,6 +44,7 @@ import type { useAgentSubmissionPrerequisites } from './useAgentSubmissionPrereq
 import type { useAgentWorkflowNavigation } from './useAgentWorkflowNavigation'
 import type { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAutoModeRunApprovals } from './useAutoModeRunApprovals'
+import type { SelectedNode } from './useCanvasSelection'
 
 type AgentSession = ReturnType<typeof useAgentSession>
 type RetriedSend = NonNullable<

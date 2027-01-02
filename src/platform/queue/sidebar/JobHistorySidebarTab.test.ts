@@ -4,12 +4,12 @@ import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
+import type { useJobList } from '@/platform/queue/composables/useJobList'
+import JobHistorySidebarTab from '@/platform/queue/sidebar/JobHistorySidebarTab.vue'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import type { useJobList } from '@/platform/queue/composables/useJobList'
-import JobHistorySidebarTab from '@/platform/queue/sidebar/JobHistorySidebarTab.vue'
 
 type JobListReturn = ReturnType<typeof useJobList>
 

@@ -1,9 +1,8 @@
+import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
-
-import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { createWebSessionBillingSession } from '@/platform/billing/sdk/webSessionBillingSession'
 
 vi.mock(import('firebase/auth'))

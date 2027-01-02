@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   outsidePilotShareId,
@@ -12,6 +10,7 @@ import {
   mockPublishedWorkflow,
   recordSignedOutShareRequests,
 } from '@e2e/fixtures/utils/sharedWorkflowLink'
+import { expect } from '@playwright/test'
 
 test.describe('Share link outside the pilot', { tag: '@cloud' }, () => {
   test('signed out without preview=1 goes to sign-in and never asks the signed-out share API', async ({

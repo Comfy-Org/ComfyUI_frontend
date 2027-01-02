@@ -1,6 +1,5 @@
-import { shallowRef } from 'vue'
-
 import type { BillingOperationState } from '@comfyorg/account-core/billing'
+import { shallowRef } from 'vue'
 
 export function cancellationSettled(operation: BillingOperationState) {
   return operation.phase === 'failed' || operation.phase === 'succeeded'

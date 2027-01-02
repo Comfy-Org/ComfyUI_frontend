@@ -1,9 +1,9 @@
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/services/dialogService'))
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import type { GlobalSetting } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 

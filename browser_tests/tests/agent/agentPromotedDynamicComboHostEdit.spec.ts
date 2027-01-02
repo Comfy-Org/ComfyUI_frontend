@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -10,7 +8,6 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import {
   HOST_OWNED_COMBO_HOST_ID,
   HOST_OWNED_COMBO_SAVED_VALUES,
@@ -20,6 +17,8 @@ import {
 } from '@e2e/fixtures/data/agent/hostOwnedDynamicCombo'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
 
 const WORKFLOW_ID = '24059000-0000-4000-8000-000000000001'
 const MESSAGE_ID = '24059000-0000-4000-8000-000000000002'

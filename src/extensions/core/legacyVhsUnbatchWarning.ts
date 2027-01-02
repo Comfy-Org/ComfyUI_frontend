@@ -1,8 +1,9 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import type { ComfyExtension } from '@/types/comfy'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 let warned = false
 

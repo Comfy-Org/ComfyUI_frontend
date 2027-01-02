@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
 
 test.describe('Errors tab - common', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })

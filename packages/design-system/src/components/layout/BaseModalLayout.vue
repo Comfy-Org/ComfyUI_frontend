@@ -143,13 +143,12 @@
 </template>
 
 <script setup lang="ts">
-import { useBreakpoints } from '@vueuse/core'
-import { computed, ref, useSlots, watch } from 'vue'
-
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useBreakpoints } from '@vueuse/core'
+import { computed, ref, useSlots, watch } from 'vue'
 
 const SIZE_CLASSES = {
   md: 'h-[80vh] w-[90vw] max-w-[1400px]',

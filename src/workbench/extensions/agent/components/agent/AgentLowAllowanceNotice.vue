@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { watch } from 'vue'
 
 import type { AgentPaywallRemediation } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 

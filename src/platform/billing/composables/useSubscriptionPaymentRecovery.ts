@@ -1,5 +1,3 @@
-import { withTimeout } from 'es-toolkit/promise'
-
 import type {
   PlanNotStartedBanner,
   RecoveryPaymentPage,
@@ -8,6 +6,8 @@ import {
   OPERATION_POLL_TIMING,
   validateActionUrl,
 } from '@comfyorg/account-core/billing'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { withTimeout } from 'es-toolkit/promise'
 import {
   computed,
   onScopeDispose,
@@ -21,13 +21,12 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
-import { hostedBillingRoute } from '@/platform/billing/hostedBillingRoutes'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { hostedBillingRoute } from '@/platform/billing/hostedBillingRoutes'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const CANCEL_READS = 10
 const CANCEL_RECONCILE_TIMEOUT_MS = 30_000

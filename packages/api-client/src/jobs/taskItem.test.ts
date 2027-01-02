@@ -1,6 +1,3 @@
-import { describe, expect, it } from 'vitest'
-import type { JobListItem } from './jobTypes'
-import { TaskItemImpl } from './taskItem'
 import {
   isAudioResult,
   isImageResult,
@@ -11,6 +8,10 @@ import {
   resultItemHtmlVideoType,
   resultItemSupportsPreview,
 } from '@comfyorg/api-client/results/resultItem'
+import { describe, expect, it } from 'vitest'
+
+import type { JobListItem } from './jobTypes'
+import { TaskItemImpl } from './taskItem'
 function createJob(
   id: string,
   status: JobListItem['status'],

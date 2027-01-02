@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import type { SearchResponse } from 'algoliasearch/lite'
 import { liteClient } from 'algoliasearch/lite'
 import { uniq, zip } from 'es-toolkit'
@@ -19,7 +20,6 @@ import type {
   SearchAttribute,
 } from '../src/types/algoliaTypes'
 import { buildPackSearchFallbacks } from '../src/utils/searchQueryUtil'
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 export const FIXTURE_PATH = fileURLToPath(
   new URL(

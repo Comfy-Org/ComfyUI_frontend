@@ -1,3 +1,4 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
@@ -7,7 +8,6 @@ import {
   createAssetWithoutBaseModel,
   createAssetWithoutExtension,
 } from '@/platform/assets/fixtures/ui-mock-assets'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 import AssetFilterBar from './AssetFilterBar.vue'
 

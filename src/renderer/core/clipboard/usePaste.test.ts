@@ -1,6 +1,5 @@
-import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
   assert,
@@ -13,30 +12,30 @@ import {
 } from 'vitest'
 import { effectScope } from 'vue'
 import type { EffectScope } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
-import type {
-  LGraphCanvas,
-  LGraphNode,
-  Positionable,
-} from '@/lib/litegraph/src/litegraph'
-import { useCopy } from './useCopy'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  forgetCanvasCopy,
+  pasteFromCanvasClipboard,
+} from '@/core/graph/clipboard/canvasClipboard'
 import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
 import {
   serializeItems,
   insertItems,
 } from '@/core/graph/clipboard/graphTransfer'
-import {
-  forgetCanvasCopy,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
+import type {
+  LGraphCanvas,
+  LGraphNode,
+  Positionable,
+} from '@/lib/litegraph/src/litegraph'
+import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createNode } from '@/utils/createNode'
+
 import { shouldIgnoreCopyPaste } from './clipboardTarget'
-import { cloneDataTransfer, usePaste as usePasteImpl } from './usePaste'
-import { useGraphClipboard } from './useGraphClipboard'
 import {
   pasteAudioNode,
   pasteAudioNodes,
@@ -45,6 +44,9 @@ import {
   pasteVideoNode,
   pasteVideoNodes,
 } from './mediaClipboard'
+import { useCopy } from './useCopy'
+import { useGraphClipboard } from './useGraphClipboard'
+import { cloneDataTransfer, usePaste as usePasteImpl } from './usePaste'
 
 vi.mock(import('firebase/auth'))
 

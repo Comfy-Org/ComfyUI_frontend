@@ -1,11 +1,11 @@
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, shallowRef } from 'vue'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { trackBuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workspace/platformFrame/customDeploymentTelemetry'))
 

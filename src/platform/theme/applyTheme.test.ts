@@ -1,8 +1,8 @@
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
-import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { applyTheme } from './applyTheme'

@@ -1,12 +1,10 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/executionTypes'
-
 import {
   pagedAssetPosition,
   pagedAssetsFixture,
 } from '@e2e/fixtures/pagedAssetsFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(pagedAssetsFixture, webSocketFixture)
 

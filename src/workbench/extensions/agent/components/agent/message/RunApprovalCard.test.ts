@@ -1,10 +1,8 @@
+import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePricing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePricing'
 
 import { i18n } from '@/i18n'
 import {

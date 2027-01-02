@@ -1,8 +1,7 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import type { Page, WebSocketRoute } from '@playwright/test'
 
 export const PROOF_NODE = 'BrowserProofNode'
 const ADDED_INPUT = 'proof_mask'

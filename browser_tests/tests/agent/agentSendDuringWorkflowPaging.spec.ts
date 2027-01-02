@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { sendDuringPagingTest } from '@e2e/fixtures/agentSendDuringPagingFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { expect } from '@playwright/test'
 
 const PROMPT = 'Describe this workflow'
 

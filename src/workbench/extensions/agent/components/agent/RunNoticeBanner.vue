@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 import RunNoticeAction from './RunNoticeAction.vue'

@@ -1,16 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import axios from 'axios'
+import { DialogPortal } from 'reka-ui'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { DialogPortal } from 'reka-ui'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
+
 import NodeSearchBox from './NodeSearchBox.vue'
 
 vi.mock(import('@comfyorg/telemetry'))

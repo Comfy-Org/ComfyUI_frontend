@@ -66,19 +66,18 @@
 </template>
 
 <script setup lang="ts">
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver, useScroll } from '@vueuse/core'
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-
-import StartScreenResultRow from './StartScreenResultRow.vue'
-import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
 import type { RecentRow } from './search/recentWorkflows'
 import { recentLabel, workflowFolder } from './search/recentWorkflows'
+import StartScreenResultRow from './StartScreenResultRow.vue'
 import { SECTION_LABEL, START_SCREEN_INTERACTIVE } from './startScreenShared'
+import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
 
 const RECENT_ROWS = 15
 

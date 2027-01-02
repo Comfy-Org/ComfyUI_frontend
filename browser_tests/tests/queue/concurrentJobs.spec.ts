@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
   comfyPageFixture,
@@ -11,6 +9,7 @@ import {
   jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture, jobsRouteFixture)
 

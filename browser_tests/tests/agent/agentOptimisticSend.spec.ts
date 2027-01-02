@@ -1,13 +1,5 @@
 import type { AgentMessage } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { expect, mergeTests } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type {
-  AgentTurnAccepted,
-  AgentWsEvent,
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   agentThreadPage,
@@ -23,6 +15,13 @@ import {
   pushAgentEvent,
   WORKFLOW_ID,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type {
+  AgentTurnAccepted,
+  AgentWsEvent,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const test = mergeTests(baseAgentTest, webSocketFixture)
 

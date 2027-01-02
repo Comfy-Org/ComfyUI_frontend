@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { APP_URL } from '@e2e/fixtures/utils/cloudAppSetup'
+import type { Locator, Page } from '@playwright/test'
 
 export class PlanChangeCheckout {
   readonly pricingHeading: Locator

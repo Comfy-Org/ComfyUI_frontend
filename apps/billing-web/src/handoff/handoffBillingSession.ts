@@ -1,12 +1,11 @@
-import { watch } from 'vue'
-
+import type { BillingSession } from '@comfyorg/account-core/billing'
 import type {
   AccountCredential,
   AccountUser,
   SessionResult,
   SessionSnapshot,
 } from '@comfyorg/account-core/session'
-import type { BillingSession } from '@comfyorg/account-core/billing'
+import { watch } from 'vue'
 
 import type { HandoffSession, TabStorage } from '@/handoff/handoffTab'
 import {

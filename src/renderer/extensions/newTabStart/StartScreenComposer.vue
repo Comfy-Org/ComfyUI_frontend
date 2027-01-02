@@ -50,11 +50,11 @@
 </template>
 
 <script setup lang="ts">
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import { useAgentAttachments } from '@/workbench/extensions/agent/composables/agent/useAgentAttachments'

@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { uploadInputImage } from '@e2e/fixtures/utils/uploadInputImage'
+import { expect } from '@playwright/test'
 
 const GRID_NODE_COUNT = 12
 

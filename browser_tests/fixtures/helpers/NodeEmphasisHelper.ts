@@ -1,7 +1,6 @@
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 export type EmphasisCheck = (emphasized: boolean) => Promise<void>
 

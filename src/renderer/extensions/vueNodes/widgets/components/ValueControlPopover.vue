@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
 import RadioGroup from '@comfyorg/design-system/radio-group/RadioGroup'
 import RadioGroupItem from '@comfyorg/design-system/radio-group/RadioGroupItem'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { computed, useId } from 'vue'
+
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 type ControlOption = {
   description: string

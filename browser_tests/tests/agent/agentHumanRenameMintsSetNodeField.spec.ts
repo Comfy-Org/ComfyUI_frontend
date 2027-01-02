@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 function mintedOps(agentConversation: AgentConversationHarness): string[] {
   return agentConversation

@@ -1,10 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-
 import Menu from '@comfyorg/design-system/menu/Menu'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 function renderMenu(items: MenuItem[] = [{ label: 'Item A' }]) {
   return render(Menu, {

@@ -1,9 +1,6 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
-
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-
 import type { DraftPayloadStorage } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   clearMirroredPayloads,
@@ -22,6 +19,8 @@ import {
   writePayload,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+
+import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 const {

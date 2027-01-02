@@ -20,11 +20,11 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
 import ProgressFill from '@/components/common/ProgressFill.vue'
 import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { hidden = false, radiusClass = 'rounded-[7px]' } = defineProps<{
   hidden?: boolean

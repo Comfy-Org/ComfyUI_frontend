@@ -1,19 +1,25 @@
+import {
+  getAssetDisplayName,
+  getAssetType,
+} from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { Semaphore } from 'es-toolkit'
 import { inject } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import {
   reconcileDeletedAssetReferences,
   useAssetEditorActions,
 } from '@/platform/assets/integration/assetEditorActions'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import { assetService } from '@/platform/assets/services/assetService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
   buildAssetDeletionPlan,
   getDeletionNames,
@@ -29,19 +35,13 @@ import {
   expandAssetsForDownload,
   hasGroupedAssetOutputs,
 } from '@/platform/assets/utils/assetExportPlan'
-import {
-  getAssetDisplayName,
-  getAssetType,
-} from '@comfyorg/assets-core/metadata'
 import { getAssetFileUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 import { useAssetDownload } from './useAssetDownload'
-import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
 import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])

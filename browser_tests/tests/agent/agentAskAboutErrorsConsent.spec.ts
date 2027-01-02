@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 
-import type { ElementHandle } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { agentConsentTest as test } from '@e2e/fixtures/agentConsentFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
+import type { ElementHandle } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 test.describe('Ask agent about errors', { tag: ['@cloud', '@ui'] }, () => {
   test.use({

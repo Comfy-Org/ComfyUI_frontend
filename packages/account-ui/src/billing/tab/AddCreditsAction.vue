@@ -21,11 +21,10 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
-
 import type { AddCreditsAvailability } from '@comfyorg/account-core/billing'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useId } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
 

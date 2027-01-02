@@ -1,6 +1,7 @@
-import type { WebSocketRoute } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
+import type {
+  RawJobListItem,
+  JobsListResponse,
+} from '@comfyorg/api-client/jobs/jobTypes'
 import {
   comfyExpect as expect,
   comfyPageFixture,
@@ -8,10 +9,8 @@ import {
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
-import type {
-  RawJobListItem,
-  JobsListResponse,
-} from '@comfyorg/api-client/jobs/jobTypes'
+import type { WebSocketRoute } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 

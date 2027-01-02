@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import {
@@ -11,7 +12,6 @@ import {
 } from 'vitest'
 import { nextTick } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'

@@ -3,7 +3,6 @@ import type {
   ListProjectsResponse,
   Project,
 } from '@comfyorg/ingest-types'
-
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/cloudWorkspace'
 
 const DEFAULT_PROJECT: Project = {

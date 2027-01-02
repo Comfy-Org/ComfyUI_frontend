@@ -1,9 +1,3 @@
-import { datadogRum } from '@datadog/browser-rum'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, nextTick, ref, shallowReactive } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-
 import type {
   BillingOperationReceipt,
   BillingOperationState,
@@ -14,10 +8,16 @@ import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { defineComponent, h, nextTick, ref, shallowReactive } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
+import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
 import type { FakeBillingClientOptions } from '@/test/fakeBillingClient'
 import {
   challengedPendingOperation,
@@ -31,7 +31,6 @@ import {
   unresolvedOperation,
 } from '@/test/fakeBillingClient'
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
-import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
 import CheckoutRouteView from '@/views/CheckoutRouteView.vue'
 import CheckoutView from '@/views/CheckoutView.vue'
 

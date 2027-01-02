@@ -4,21 +4,21 @@ import type {
   Subgraph,
   SubgraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
-import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { InvalidLinkError } from '@/lib/litegraph/src/infrastructure/InvalidLinkError'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
 import { SlotIndexError } from '@/lib/litegraph/src/infrastructure/SlotIndexError'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
+import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export type ExecutionId = string
 

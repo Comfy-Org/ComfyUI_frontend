@@ -1,6 +1,4 @@
 import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
-import { mergeTests } from '@playwright/test'
-
 import { accessibilityFixture } from '@e2e/fixtures/accessibilityFixture'
 import {
   comfyExpect as expect,
@@ -10,6 +8,7 @@ import {
   SHORTCUT_PACK_SCRIPT,
   shortcutPackSource,
 } from '@e2e/fixtures/data/shortcutPackFixture'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, accessibilityFixture)
 

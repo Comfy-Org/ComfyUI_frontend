@@ -1,9 +1,6 @@
 import type { LGraph, LLink } from '@comfyorg/graph-model/entityRegistry'
-
-import type { HiddenLinkBadge } from './linkBadges'
-import type { LinkConnector } from './LinkConnector'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+
 import {
   getUnshownOutputNames,
   isUnboundGetter,
@@ -12,13 +9,17 @@ import {
   isSubgraphInputNode,
   sourceSlots,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+
+import type { HiddenLinkBadge } from './linkBadges'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint,
 } from './linkBadges'
+import type { LinkConnector } from './LinkConnector'
 import { getLinkEndpointPositions, sourceSocketPosition } from './linkGeometry'
-import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
   host: object,

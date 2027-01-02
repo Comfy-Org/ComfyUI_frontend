@@ -1,6 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import ImagePreview from './ImagePreview.vue'
 

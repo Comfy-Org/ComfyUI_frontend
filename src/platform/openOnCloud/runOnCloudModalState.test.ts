@@ -1,6 +1,6 @@
+import type { MissingCompatibilityModel } from '@comfyorg/ingest-types'
 import { describe, expect, it } from 'vitest'
 
-import type { MissingCompatibilityModel } from '@comfyorg/ingest-types'
 import type {
   CloudWorkflowCheckState,
   CloudWorkflowGaps,

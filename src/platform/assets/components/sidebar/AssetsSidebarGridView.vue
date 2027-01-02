@@ -29,16 +29,16 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
 import { computed, toValue } from 'vue'
 
-import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
 import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
 import {
   getMediaAssetGridColumns,
   MEDIA_ASSET_GRID_MODE,
 } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { MediaAssetGridMode } from '@/platform/assets/components/mediaAssetViewOptions'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 

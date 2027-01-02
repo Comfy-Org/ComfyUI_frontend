@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Card from '@comfyorg/design-system/card/Card'
 import CardFooter from '@comfyorg/design-system/card/CardFooter'
 import CardHeader from '@comfyorg/design-system/card/CardHeader'
+import { cn } from '@comfyorg/tailwind-utils'
+
 import DialogTitle from './DialogTitle.vue'
 import type { DialogPanelProps } from './types'
 

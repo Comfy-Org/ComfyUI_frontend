@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useTimestamp } from '@vueuse/core'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type {

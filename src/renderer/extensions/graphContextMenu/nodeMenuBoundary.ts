@@ -8,7 +8,6 @@ import type {
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isHtmlMenuLabel, menuLabelText } from '@/base/dom/menuLabel'
-
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   ContextMenuDivElement,

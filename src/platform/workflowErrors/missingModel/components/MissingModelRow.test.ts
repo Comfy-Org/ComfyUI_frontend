@@ -1,35 +1,35 @@
+import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   UploadModelDialogContext,
   UploadModelSuccess,
 } from '@/platform/assets/types/modelImport'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   downloadModel,
   fetchModelMetadata,
   openGatedRepoPage,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type {
   MissingModelCandidate,
   MissingModelViewModel,
 } from '@/platform/workflowErrors/missingModel/types'
-import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
-import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 const ROOT_GRAPH_ID = toRootGraphId('2e8c5a1f-6b3d-4f9e-a0c7-5d1b8e4f2a9c')
 const mockIsCloud = vi.hoisted(() => ({ value: true }))

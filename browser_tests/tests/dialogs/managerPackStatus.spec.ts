@@ -1,9 +1,5 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type { components as RegistryComponents } from '@comfyorg/registry-types'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { ManagerDialog } from '@e2e/fixtures/components/ManagerDialog'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
@@ -22,6 +18,9 @@ import {
 } from '@e2e/fixtures/data/managerPackStatus'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe('Manager pack status', { tag: '@ui' }, () => {
   test.beforeEach(async ({ page }) => {

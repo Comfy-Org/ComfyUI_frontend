@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { computed, inject } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { TemplateDownloadAgentKey } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { TemplateModelDownloadState } from '@/platform/workflow/templates/utils/templateModelDownloadState'
 

@@ -11,7 +11,6 @@ import type {
   SubgraphOutputNode,
   RenderLink,
 } from './entityRegistry'
-
 import type { CanvasPointerEvent } from './events'
 import type { IWidget } from './widgets'
 

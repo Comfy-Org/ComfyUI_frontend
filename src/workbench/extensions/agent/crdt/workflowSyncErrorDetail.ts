@@ -1,6 +1,5 @@
-import { truncate } from 'es-toolkit/compat'
-
 import type { AgentWorkflowSyncErrorCode } from '@comfyorg/telemetry/types'
+import { truncate } from 'es-toolkit/compat'
 
 const SYNC_ERROR_RAW_MESSAGE_MAX_LENGTH = 200
 

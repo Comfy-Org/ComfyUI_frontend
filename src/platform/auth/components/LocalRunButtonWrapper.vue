@@ -19,13 +19,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import { usePartnerNodesRunGate } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { usePartnerNodesRunGate } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
 
 const { t } = useI18n()
 const { gate, partnerNodes } = usePartnerNodesRunGate()

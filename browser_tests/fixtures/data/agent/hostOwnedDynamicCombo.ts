@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const HOST_OWNED_COMBO_TYPE = 'TestTalkMode'
 const HOST_OWNED_INT_TYPE = 'TestTalkInt'

@@ -1,6 +1,7 @@
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { InputSpec } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
@@ -8,8 +9,7 @@ import * as Y from 'yjs'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

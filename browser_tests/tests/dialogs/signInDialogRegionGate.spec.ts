@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Sign In dialog — region gate', () => {
   test('replaces the sign-up form with the region notice inside China', async ({

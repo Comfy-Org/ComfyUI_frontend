@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
   comfyPageFixture,
@@ -8,6 +6,7 @@ import { GraphCanvasMenu } from '@e2e/fixtures/components/GraphCanvasMenu'
 import { subgraphBreadcrumbFixture } from '@e2e/fixtures/helpers/SubgraphBreadcrumbHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, subgraphBreadcrumbFixture)
 

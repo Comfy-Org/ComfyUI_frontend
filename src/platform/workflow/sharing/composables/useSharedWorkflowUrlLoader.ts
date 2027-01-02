@@ -1,23 +1,18 @@
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
-import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
-import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import {
-  clearPreservedQuery,
-  hydratePreservedQuery,
-  mergePreservedQueryIntoQuery,
-} from '@/platform/navigation/preservedQueryManager'
-import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+  markSharedGraphLoaded,
+  removeShareSnapshot,
+  showSharedGraph,
+} from '@/platform/cloud/signedOutPreview/shareSnapshot'
 import {
   isSignedOutPreview,
   opensAsAppForGuest,
@@ -25,11 +20,16 @@ import {
   takeGuestReturn,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
-  markSharedGraphLoaded,
-  removeShareSnapshot,
-  showSharedGraph,
-} from '@/platform/cloud/signedOutPreview/shareSnapshot'
-import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
+  clearPreservedQuery,
+  hydratePreservedQuery,
+  mergePreservedQueryIntoQuery,
+} from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
+import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
+import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'

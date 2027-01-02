@@ -101,6 +101,10 @@
 </template>
 
 <script setup lang="ts">
+import { signedInOnWebSession } from '@comfyorg/api-client/webSessionFetch'
+import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
@@ -114,28 +118,24 @@ import {
 } from 'vue'
 import { useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
-import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { signedInOnWebSession } from '@comfyorg/api-client/webSessionFetch'
-import { isCloud } from '@/platform/distribution/types'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
-import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isCloud } from '@/platform/distribution/types'
+import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const FIREBASE_INIT_TIMEOUT_MS = 16_000
 const CONFIG_REFRESH_TIMEOUT_MS = 10_000

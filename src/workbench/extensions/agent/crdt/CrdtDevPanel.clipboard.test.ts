@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 
+import type { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
 
@@ -18,10 +18,11 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
 }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
 
-import type { AgentCrdtStatus } from './agentCrdtStatus'
-import CrdtDevPanel from './CrdtDevPanel.vue'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+
+import type { AgentCrdtStatus } from './agentCrdtStatus'
 import * as crdtDebugReport from './crdtDebugReport'
+import CrdtDevPanel from './CrdtDevPanel.vue'
 import {
   clearDevEvents,
   devEvents,

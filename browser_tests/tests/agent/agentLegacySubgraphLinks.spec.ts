@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
@@ -16,6 +14,7 @@ import {
   enterAndCheckImageLinks,
   importWorkflow,
 } from '@e2e/fixtures/utils/legacySubgraphLinkInteractions'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Saved subgraph links (FRONT-5262)',

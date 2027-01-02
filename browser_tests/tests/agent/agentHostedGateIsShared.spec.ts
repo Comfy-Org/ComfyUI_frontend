@@ -1,13 +1,11 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { AgentSkillListResponse } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 
 const SKILL_NAME = 'shared-gate'
 const SKILLS: AgentSkillListResponse = {

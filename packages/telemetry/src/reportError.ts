@@ -1,8 +1,9 @@
+import type { ComfyDesktop2TelemetryProperties } from '@comfyorg/comfyui-desktop-bridge-types'
+import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 import type { DatadogRum } from '@datadog/browser-rum'
 import type * as Sentry from '@sentry/vue'
-import type { ComfyDesktop2TelemetryProperties } from '@comfyorg/comfyui-desktop-bridge-types'
-import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
-import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
+
 import { redactTelemetryValues } from './redactTelemetryUrls'
 import { getDatadogRum } from './rumContext'
 export type Surface =

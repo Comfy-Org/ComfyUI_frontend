@@ -1,21 +1,19 @@
-import type { Request } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type {
   BillingHandoffCreateResponse,
   ErrorResponse,
   ListSavedPaymentMethodsResponse,
   ListTopupCheckoutsResponse,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { workspaceSwitcherTest } from '@e2e/fixtures/workspaceSwitcherFixture'
 import { mockTopupQuote } from '@e2e/fixtures/utils/topupQuoteRoute'
+import { workspaceSwitcherTest } from '@e2e/fixtures/workspaceSwitcherFixture'
+import type { Request } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const CLOUD_BASE_URL = 'https://cloud.local-billing.test'
 const BILLING_WEB_ORIGIN = 'https://billing.local-billing.test'

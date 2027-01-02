@@ -1,8 +1,8 @@
+import type { Settings } from '@comfyorg/settings-core/types'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
 import { api } from '@/scripts/api'
 
 import { useAgentExtensionActions } from './useAgentExtensionActions'

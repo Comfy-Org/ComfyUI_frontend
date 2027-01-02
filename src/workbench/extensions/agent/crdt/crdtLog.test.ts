@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+
 import { startCrdtLog, wireLog, clearDevEvents, devEvents } from './crdtLog'
 
 describe('crdtLog', () => {

@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import { isBootConsoleErrorInEveryCloudEnvironment } from '@e2e/fixtures/utils/deploymentSmoke'
+import { describe, expect, it } from 'vitest'
 
 describe(isBootConsoleErrorInEveryCloudEnvironment, () => {
   it.for([

@@ -1,9 +1,9 @@
+import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,

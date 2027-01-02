@@ -1,7 +1,6 @@
-import type { Locator } from '@playwright/test'
-
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { Locator } from '@playwright/test'
 
 export async function openMoreOptions(comfyPage: ComfyPage): Promise<Locator> {
   await expect(comfyPage.selectionToolbox).toBeVisible()

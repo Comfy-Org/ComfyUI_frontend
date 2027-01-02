@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
 import type {
   CreateTopupCheckoutResponse,
   CreateTopupQuoteRequest,
   TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
-
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { workspaceRailAuthFixture as test } from '@e2e/fixtures/workspaceRailAuthFixture'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_front5346'
 const TAX_NOTE =

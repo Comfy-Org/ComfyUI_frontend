@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expectLargeWorkflowLandmarkTitlesPainted } from '@e2e/fixtures/utils/largeWorkflowPaintProof'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Large workflow readiness',

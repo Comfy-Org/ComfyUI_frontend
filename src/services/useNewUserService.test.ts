@@ -1,10 +1,10 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { api } from '@/scripts/api'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { api } from '@/scripts/api'
 import { useNewUserService } from '@/services/useNewUserService'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 describe('useNewUserService', () => {
   let service: ReturnType<typeof useNewUserService>

@@ -1,13 +1,16 @@
 import { createCapabilitiesReader } from '@comfyorg/account-core/billing'
 import type { BillingTransport } from '@comfyorg/account-core/billing'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -15,12 +18,8 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { projectBillingCapabilities } from '@/platform/billing/sdk/billingCapabilitiesView'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-
-import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const wire: { body: unknown } = { body: {} }
 

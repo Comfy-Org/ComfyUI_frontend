@@ -2,8 +2,8 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import { i18n } from '@/i18n'
+import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 

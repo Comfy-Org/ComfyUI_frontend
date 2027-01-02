@@ -1,8 +1,3 @@
-import { datadogRum } from '@datadog/browser-rum'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-
 import type {
   BillingPlansData,
   BillingTelemetryEvent,
@@ -10,6 +5,10 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import { Window } from 'happy-dom'
+import { describe, expect, it } from 'vitest'
 
 import { parseAgentReplayBundle } from './agentReplayBundle'
 import { renderAgentReplayDocument } from './renderAgentReplayDocument'

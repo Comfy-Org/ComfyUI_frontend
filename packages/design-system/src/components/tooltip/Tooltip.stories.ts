@@ -1,6 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import Button from '@comfyorg/design-system/button/Button'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import Tooltip from './Tooltip.vue'
 import TooltipContent from './TooltipContent.vue'

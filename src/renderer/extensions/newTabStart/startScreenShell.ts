@@ -1,7 +1,6 @@
-import { computed, ref, watch } from 'vue'
-
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, watch } from 'vue'
 
 const FOCUS_START_SCREEN_SEARCH = 'Comfy.NewTabStart.FocusSearch'
 const CHROME_TRANSITION =

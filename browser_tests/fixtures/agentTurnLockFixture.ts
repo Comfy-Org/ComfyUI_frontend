@@ -1,6 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Locator, Page, WebSocketRoute } from '@playwright/test'
-
 import type {
   AgentAnswerAccepted,
   AgentCancelAccepted,
@@ -14,17 +11,6 @@ import {
   zAgentPendingAsk,
   zAgentPostMessageRequest,
 } from '@comfyorg/ingest-types/zod'
-import { escapeRegExp } from 'es-toolkit'
-import { z } from 'zod'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
-import type {
-  AgentWsEvent,
-  zTurnInProgressError,
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -32,6 +18,18 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Locator, Page, WebSocketRoute } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
+import { z } from 'zod'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type {
+  AgentWsEvent,
+  zTurnInProgressError,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
 
 const zAnswerRequest = z.object({ selected: z.array(z.string()) })
 const zWireInteger = z.coerce.number().int().safe()

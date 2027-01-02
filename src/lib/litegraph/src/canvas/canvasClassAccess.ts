@@ -1,6 +1,6 @@
 import type { ContextMenu } from '@comfyorg/graph-model/entityRegistry'
-
 import type { ColorOption } from '@comfyorg/graph-model/interfaces'
+
 import type { IContextMenuOptions } from '@/lib/litegraph/src/types/contextMenu'
 
 interface CanvasClassAccess {

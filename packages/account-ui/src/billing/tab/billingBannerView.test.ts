@@ -1,17 +1,16 @@
-import { describe, expect, it } from 'vitest'
-
 import type {
   PlanCheckoutBanner,
   TopupCheckoutBanner,
 } from '@comfyorg/account-core/billing'
+import { describe, expect, it } from 'vitest'
 
+import { billingBannerCopy } from './__fixtures__/bannerCopy'
 import {
   planCheckoutBannerView,
   selectBillingBanners,
   topupCheckoutBannerView,
 } from './billingBannerView'
 import type { BillingBannerKind, BillingBannerView } from './billingBannerView'
-import { billingBannerCopy } from './__fixtures__/bannerCopy'
 
 const text = { title: 'Title', body: 'Body' }
 

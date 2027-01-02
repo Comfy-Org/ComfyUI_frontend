@@ -1,5 +1,6 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 export interface LegacyWidgetGeometry {
   y: IBaseWidget['y']

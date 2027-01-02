@@ -71,8 +71,8 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
-import type { BadgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
 import Button from '@comfyorg/design-system/button/Button'
+import type { BadgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 

@@ -24,8 +24,8 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 
-import CheckoutInviteEmails from './CheckoutInviteEmails.vue'
 import type { CheckoutInviteCopy } from './checkoutCopy'
+import CheckoutInviteEmails from './CheckoutInviteEmails.vue'
 
 const {
   emails,

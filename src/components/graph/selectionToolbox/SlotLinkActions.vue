@@ -38,11 +38,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
 import type { MenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
 

@@ -1,9 +1,8 @@
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent panel visual baseline',

@@ -55,6 +55,7 @@ Conventions live in `docs/guidance/storybook.md`: a story is a named scenario, a
 ```typescript
 // MyComponent.stories.ts
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+
 import MyComponent from './MyComponent.vue'
 
 const meta: Meta<typeof MyComponent> = {

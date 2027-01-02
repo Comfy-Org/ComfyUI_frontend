@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { useMinimapViewport } from '@/renderer/extensions/minimap/composables/useMinimapViewport'
+import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 import {

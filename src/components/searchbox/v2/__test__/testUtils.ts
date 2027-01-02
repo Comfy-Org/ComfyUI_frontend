@@ -1,5 +1,6 @@
-import type { DetachedWindowAPI } from 'happy-dom'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { DetachedWindowAPI } from 'happy-dom'
+
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 export function createMockNodeDef(

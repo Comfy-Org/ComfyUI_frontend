@@ -1,8 +1,7 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
 import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
 import CardTop from '@comfyorg/design-system/content-card/CardTop'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 interface GridArgs {
   minWidth: string

@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ComponentPublicInstance } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type { WorkflowHistoryGroup } from '@/workbench/extensions/agent/utils/chatHistoryGroups'

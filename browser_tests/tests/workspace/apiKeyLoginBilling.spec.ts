@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
-import { TestIds } from '@e2e/fixtures/selectors'
 import {
   API_KEY_BALANCE_DISPLAY,
   API_KEY_WORKSPACE,
   apiKeyAuthFixture as test,
 } from '@e2e/fixtures/apiKeyAuthFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
 
 test.describe('API-key login billing surfaces', () => {
   test('shows the key workspace context, balance, and activity from the workspace rail', async ({

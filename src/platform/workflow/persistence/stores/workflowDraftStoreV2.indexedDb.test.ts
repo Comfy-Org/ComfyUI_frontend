@@ -1,10 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
-
-import { app } from '@/scripts/app'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   DRAFT_PAYLOAD_BUDGET_BYTES,
@@ -13,6 +8,9 @@ import {
   resetDraftPayloadStoreForTests,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
+import { app } from '@/scripts/app'
+
+import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 const {

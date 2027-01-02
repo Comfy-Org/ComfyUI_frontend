@@ -1,5 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import {
   canvasDownload,
   twoMissingModelsTemplate as template,
@@ -12,6 +10,7 @@ import {
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(desktopModelDownloadFixture, templateApiFixture)
 

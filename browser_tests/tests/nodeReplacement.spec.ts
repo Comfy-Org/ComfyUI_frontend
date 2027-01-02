@@ -1,3 +1,5 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
@@ -19,8 +21,6 @@ import {
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const renderModes = [
   { name: 'vue nodes', vueNodesEnabled: true },

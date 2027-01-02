@@ -1,8 +1,7 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 describe('Badge', () => {
   it('requires a remove label only when removable', () => {

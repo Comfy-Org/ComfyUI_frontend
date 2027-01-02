@@ -1,3 +1,13 @@
+import type { RetrySignalLifecycle } from '@comfyorg/api-client/apiAuthProvider'
+import { fetchWithRetry } from '@comfyorg/api-client/fetchWithRetry'
+import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
+import { withSignInRefusalRetry } from '@comfyorg/api-client/retryPolicy'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type {
+  UnifiedAuthRetryFailureReason,
+  UnifiedAuthRetryMetadata,
+} from '@comfyorg/telemetry/types'
 import type {
   AxiosError,
   AxiosInstance,
@@ -5,21 +15,11 @@ import type {
 } from 'axios'
 import axios, { AxiosHeaders } from 'axios'
 
-import type { RetrySignalLifecycle } from '@comfyorg/api-client/apiAuthProvider'
 import {
   presentForRefusal,
   presentForResponse,
 } from '@/platform/auth/sso/ssoRequired'
 import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type {
-  UnifiedAuthRetryFailureReason,
-  UnifiedAuthRetryMetadata,
-} from '@comfyorg/telemetry/types'
-import { fetchWithRetry } from '@comfyorg/api-client/fetchWithRetry'
-import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
-import { withSignInRefusalRetry } from '@comfyorg/api-client/retryPolicy'
 
 type UnifiedRemint = (expectedToken: string) => Promise<string | null>
 

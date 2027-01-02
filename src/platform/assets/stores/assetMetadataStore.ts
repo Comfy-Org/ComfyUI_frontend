@@ -1,11 +1,11 @@
+import type { AssetItem, AssetUserMetadata } from '@comfyorg/assets-core/schema'
 import { useDebounceFn } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, shallowReactive, watch } from 'vue'
 
-import type { AssetItem, AssetUserMetadata } from '@comfyorg/assets-core/schema'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 function unconfirmedUpdates(
   pending: AssetUserMetadata,

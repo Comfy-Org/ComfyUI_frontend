@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import type { MockCloud } from './fixtures/cloud'
 import { E2E_USER } from './fixtures/env'
 import {
   PRO_MONTHLY_OP_PLAN,
@@ -9,7 +10,6 @@ import {
   processingOperation,
   succeededOperation,
 } from './fixtures/scenario'
-import type { MockCloud } from './fixtures/cloud'
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
 

@@ -1,5 +1,5 @@
-import type { HandoffState, TabMarker, TabStorage } from '@/handoff/handoffTab'
 import type { HandoffCapture } from '@/handoff/captureHandoffToken'
+import type { HandoffState, TabMarker, TabStorage } from '@/handoff/handoffTab'
 import {
   handoffSessionFrom,
   handoffTab,

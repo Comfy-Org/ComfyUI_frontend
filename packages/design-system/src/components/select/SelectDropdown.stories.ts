@@ -1,8 +1,7 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref } from 'vue'
-
 import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { ref } from 'vue'
 
 import type { SelectOption } from './types'
 

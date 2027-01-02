@@ -1,3 +1,7 @@
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
   render,
@@ -6,12 +10,7 @@ import {
   within,
 } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { i18n } from '@/i18n'
 import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession'

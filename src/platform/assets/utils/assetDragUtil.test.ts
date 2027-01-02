@@ -1,7 +1,7 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   parseAssetInfo,
   getDroppedAsset,

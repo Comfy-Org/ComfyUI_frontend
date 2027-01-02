@@ -1,16 +1,7 @@
-import { isString } from 'es-toolkit'
-import { computed, ref } from 'vue'
-import type { Ref } from 'vue'
-import { storeToRefs } from 'pinia'
-
-import { createTermSearch } from '@/platform/searchRanking/termSearch'
-import { t } from '@/i18n'
 import type {
   AssetFilterState,
   OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
-import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
-import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
 import {
   filterByBaseModels,
   filterByCategory,
@@ -25,12 +16,21 @@ import {
   getAssetTypeBadges,
   MODELS_TAG,
 } from '@comfyorg/assets-core/metadata'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
 import type {
   NavGroupData,
   NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
+import { isString } from 'es-toolkit'
+import { storeToRefs } from 'pinia'
+import { computed, ref } from 'vue'
+import type { Ref } from 'vue'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 
 type NavId = 'all' | 'imported' | (string & {})
 

@@ -1,8 +1,3 @@
-import { useElementHover, useEventListener } from '@vueuse/core'
-import { clamp } from 'es-toolkit'
-import type { Ref } from 'vue'
-import { computed, onScopeDispose, ref } from 'vue'
-
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   normalizeMarqueeRect,
@@ -10,6 +5,10 @@ import {
 } from '@comfyorg/assets-core/selection'
 import type { ReadOnlyRectEdges as RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
 import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { useElementHover, useEventListener } from '@vueuse/core'
+import { clamp } from 'es-toolkit'
+import type { Ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 
 const DRAG_THRESHOLD_PX = 4
 const CARD_SELECTOR = '[data-asset-id]'

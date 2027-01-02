@@ -1,30 +1,30 @@
 <script setup lang="ts">
+import Tag from '@comfyorg/design-system/chip/Tag'
 import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 
-import Tag from '@comfyorg/design-system/chip/Tag'
-
+import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import type {
+  AgentPaywallAction,
+  AgentPaywallPresentation,
+} from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   PendingSendEntryState,
   UserAttachment,
 } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import type { SkillReference as SkillReferenceData } from '@/workbench/extensions/agent/types/skillReference'
 import type {
   PromptSnapshot,
   WorkflowReference,
 } from '@/workbench/extensions/agent/types/workflowReference'
 import { agentMessageText } from '@/workbench/extensions/agent/utils/agentMessageText'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
-import type { SkillReference as SkillReferenceData } from '@/workbench/extensions/agent/types/skillReference'
-import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
-import type {
-  AgentPaywallAction,
-  AgentPaywallPresentation,
-} from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+
 import PendingSendStatus from './PendingSendStatus.vue'
 import UserMessageActions from './UserMessageActions.vue'
 import UserMessageAttachments from './UserMessageAttachments.vue'
-import UserMessagePromptParts from './UserMessagePromptParts.vue'
 import { selectedUserMessageClipboard } from './userMessageClipboard'
+import UserMessagePromptParts from './UserMessagePromptParts.vue'
 
 const {
   text,

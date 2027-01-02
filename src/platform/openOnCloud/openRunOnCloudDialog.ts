@@ -1,18 +1,18 @@
 import { until } from '@vueuse/core'
 
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useDialogStore } from '@/stores/dialogStore'
 import type { MissingModel } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import {
   DEPLOY_VIDEO_POSTER_SRC,
   DEPLOY_VIDEO_SOURCES,
 } from '@/platform/workflow/deploy/constants'
 import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const RUN_ON_CLOUD_DIALOG_KEY = 'global-run-on-comfy-cloud'
 

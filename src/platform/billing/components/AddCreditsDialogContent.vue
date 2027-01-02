@@ -34,9 +34,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   AddCreditsTranslate,
   AutoTopUpActivation,
@@ -54,10 +51,13 @@ import { AddCreditsDialog } from '@comfyorg/account-ui/billing'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { centsToCredits } from '@/base/credits/comfyCredits'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   addCreditsPendingTopup,
   topupCheckoutFailure,
@@ -67,15 +67,9 @@ import {
   readAutoTopUpActivation,
   waitForPurchaseActivation,
 } from '@/platform/billing/addCredits/autoTopUpActivation'
-import { billingApi } from '@/platform/billing/api/billingApi'
 import { billingWebTopupUrl } from '@/platform/billing/addCredits/billingWebTopup'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
-import {
-  issueLocalBillingHandoff,
-  reserveBillingHandoffTab,
-} from '@/platform/billing/localBillingHandoff'
-import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
-import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
 import { useAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useAutoTopUpSetupOffer } from '@/platform/billing/composables/useAutoTopUpSetupOffer'
@@ -83,9 +77,14 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
-import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
-import { useAddCreditsPlanLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
+import { useAddCreditsPlanLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import {
+  issueLocalBillingHandoff,
+  reserveBillingHandoffTab,
+} from '@/platform/billing/localBillingHandoff'
+import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
+import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { topupCheckoutReturnUrl } from '@/platform/billing/topupCheckoutReturnUrl'
 import type { CheckoutJourneyRecord } from '@/platform/billing/utils/checkoutJourney'
 import {
@@ -99,10 +98,10 @@ import {
   trackCheckoutJourneyPhase,
   useCheckoutJourneyExit,
 } from '@/platform/billing/utils/checkoutJourneyTelemetry'
+import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import { buildSupportUrl } from '@/platform/support/config'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { isInsufficientCredits = false, source } = defineProps<{

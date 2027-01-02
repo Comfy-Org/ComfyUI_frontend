@@ -1,15 +1,14 @@
-import type { User } from 'firebase/auth'
-import { computed, shallowRef } from 'vue'
-
+import {
+  createLazyIdentity,
+  createUnavailableIdentity,
+} from '@comfyorg/account-core/lazyIdentity'
 import type {
   SessionClient,
   SessionSnapshot,
 } from '@comfyorg/account-core/session'
 import { createSessionClient } from '@comfyorg/account-core/session'
-import {
-  createLazyIdentity,
-  createUnavailableIdentity,
-} from '@comfyorg/account-core/lazyIdentity'
+import type { User } from 'firebase/auth'
+import { computed, shallowRef } from 'vue'
 
 import { CLOUD_BASE_URL } from '@/config/env'
 import { resolveBillingWebIdentity } from '@/config/firebase'

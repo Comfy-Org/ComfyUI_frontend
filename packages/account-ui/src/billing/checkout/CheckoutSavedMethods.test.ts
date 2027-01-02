@@ -1,11 +1,10 @@
+import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
-
-import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
 import { checkoutCopy } from './__fixtures__/copy'
+import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
 
 const card: SavedPaymentMethod = {
   id: 'pm_card',

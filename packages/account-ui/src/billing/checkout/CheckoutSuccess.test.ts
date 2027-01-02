@@ -2,9 +2,9 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import CheckoutSuccess from './CheckoutSuccess.vue'
 import { creatorPlan, successCopy, teamPlan } from './__fixtures__/copy'
 import { exactPreview, plan } from './__fixtures__/preview'
+import CheckoutSuccess from './CheckoutSuccess.vue'
 
 type Props = InstanceType<typeof CheckoutSuccess>['$props']
 

@@ -30,13 +30,19 @@
 </template>
 
 <script setup lang="ts">
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { computed } from 'vue'
 
 import { assetService } from '@/platform/assets/services/assetService'
+import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import WidgetSelectDefault from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelectDefault.vue'
 import WidgetSelectDropdown from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelectDropdown.vue'
 import WidgetWithControl from '@/renderer/extensions/vueNodes/widgets/components/WidgetWithControl.vue'
-import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
+import { parseComboSpecDescriptor } from '@/renderer/extensions/vueNodes/widgets/utils/comboSpecDescriptor'
 import {
   widgetControl,
   widgetName,
@@ -44,12 +50,6 @@ import {
   widgetSpec,
   widgetType,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { parseComboSpecDescriptor } from '@/renderer/extensions/vueNodes/widgets/utils/comboSpecDescriptor'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const { widgetId, displayLabel, nodeType } = defineProps<{
   widgetId: WidgetId

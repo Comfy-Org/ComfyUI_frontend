@@ -1,14 +1,12 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { expect, it, vi } from 'vitest'
-import { ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
-
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogMaximize from '@comfyorg/design-system/dialog/DialogMaximize'
 import DialogPanel from '@comfyorg/design-system/dialog/DialogPanel'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
 it.for([
   { name: 'default button', content: '' },

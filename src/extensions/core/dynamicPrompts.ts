@@ -1,6 +1,6 @@
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { processDynamicPrompt } from '@/utils/formatUtil'
 import type { ComfyExtension } from '@/types/comfy'
+import { processDynamicPrompt } from '@/utils/formatUtil'
 
 export const dynamicPromptsExtension: ComfyExtension = {
   name: 'Comfy.DynamicPrompts',

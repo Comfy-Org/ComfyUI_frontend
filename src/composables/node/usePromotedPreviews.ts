@@ -1,15 +1,4 @@
-import type { MaybeRefOrGetter } from 'vue'
-import { computed, toValue } from 'vue'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { UUID } from '@/utils/uuid'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
-  getPreviewExposureHostLocator,
-  usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   isAudioResult,
@@ -21,6 +10,17 @@ import {
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { MaybeRefOrGetter } from 'vue'
+import { computed, toValue } from 'vue'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import {
+  getPreviewExposureHostLocator,
+  usePreviewExposureStore,
+} from '@/stores/previewExposureStore'
+import type { UUID } from '@/utils/uuid'
 
 type PromotedOutput = {
   type: 'image' | 'video' | 'audio'

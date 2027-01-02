@@ -1,3 +1,4 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { assert, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -7,7 +8,6 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { graphToPrompt } from '@/utils/executionUtil'

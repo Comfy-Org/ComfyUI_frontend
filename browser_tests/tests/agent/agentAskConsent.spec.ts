@@ -1,7 +1,3 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { agentAskTest as test } from '@e2e/fixtures/agentAskTurnFixture'
 import {
   DELETE_APPROVAL_PROMPT,
@@ -16,6 +12,9 @@ import {
   toolCall,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent run approval consent',

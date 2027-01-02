@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import type { SessionErrorCode } from '@comfyorg/account-core/session'
+import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
+import { buildReturnUrl } from '@comfyorg/billing-contract'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-
-import type { SessionErrorCode } from '@comfyorg/account-core/session'
-import { buildReturnUrl } from '@comfyorg/billing-contract'
-import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
 
 import { safeReturnTo } from '@/auth/returnTo'
 import { useSignInController } from '@/auth/useSignInController'

@@ -1,7 +1,3 @@
-import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import type { WatchHandle } from 'vue'
-
 import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
@@ -9,6 +5,9 @@ import type {
   LocalMcpPathAction,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { defineStore } from 'pinia'
+import { ref, watch } from 'vue'
+import type { WatchHandle } from 'vue'
 
 import {
   LOCAL_MCP_USAGE_SOURCE,

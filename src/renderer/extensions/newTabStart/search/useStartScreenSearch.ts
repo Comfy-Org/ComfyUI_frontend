@@ -1,11 +1,11 @@
-import { computed, onScopeDispose, ref, watch } from 'vue'
-import type { Ref } from 'vue'
-
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   createTemplateSearchIndex,
   searchTemplates,
 } from '@comfyorg/shared-frontend-utils/templateSearch'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import type { Ref } from 'vue'
+
 import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'

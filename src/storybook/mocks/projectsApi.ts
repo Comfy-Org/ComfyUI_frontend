@@ -1,7 +1,6 @@
 import { cloneDeep } from 'es-toolkit'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import type { projectsApi as realProjectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   listProjectsAtLimit,
   listProjectsByRole,
@@ -11,6 +10,7 @@ import {
   workspaceAdminMember,
   workspaceMember,
 } from '@/platform/workspace/api/__fixtures__/projects'
+import type { projectsApi as realProjectsApi } from '@/platform/workspace/api/projectsApi'
 
 export const projectsApi: typeof realProjectsApi = {
   list: async () => cloneDeep(listProjectsByRole.owner),

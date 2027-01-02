@@ -145,6 +145,7 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -153,13 +154,12 @@ import {
   centsToCredits,
   formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
+import type { AddCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 import AddCreditsButton from '@/platform/billing/legacy160/platform/billing/components/AddCreditsButton.vue'
 import AddCreditsRefusalReason from '@/platform/billing/legacy160/platform/billing/components/AddCreditsRefusalReason.vue'
-import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 import BillingCreditsPlanCell from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingCreditsPlanCell.vue'
+import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 import type { CreditsCardState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
-import type { AddCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 
 const {
   state,

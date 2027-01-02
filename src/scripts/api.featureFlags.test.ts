@@ -1,9 +1,9 @@
+import { agentSocketPolicy } from '@comfyorg/api-client/agentWsPolicy'
+import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
-import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
-import { agentSocketPolicy } from '@comfyorg/api-client/agentWsPolicy'
 import { api } from '@/scripts/api'
 
 interface MockWebSocket {

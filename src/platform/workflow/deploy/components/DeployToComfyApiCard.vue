@@ -120,15 +120,15 @@
 </template>
 
 <script setup lang="ts">
-import { createReusableTemplate } from '@vueuse/core'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import type { ComponentProps } from 'vue-component-type-helpers'
-
-import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Video from '@comfyorg/design-system/media/Video'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { createReusableTemplate } from '@vueuse/core'
+import { computed } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
+import { useI18n } from 'vue-i18n'
+
 import { useExternalLink } from '@/composables/useExternalLink'
 import DeployInstallationButton from '@/platform/workflow/deploy/components/DeployInstallationButton.vue'
 import { useAgentHandoff } from '@/platform/workflow/deploy/composables/useAgentHandoff'

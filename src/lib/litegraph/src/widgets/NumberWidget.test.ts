@@ -1,12 +1,11 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
-
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type {
   INumericWidget,
   TWidgetValue,
 } from '@comfyorg/graph-model/widgets'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 import {
   createMockCanvas,

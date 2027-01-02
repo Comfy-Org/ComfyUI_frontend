@@ -48,6 +48,12 @@
 </template>
 
 <script setup lang="ts">
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import {
+  tagRemoveButtonVariants,
+  tagVariants,
+} from '@comfyorg/design-system/tag.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   TagsInputInput,
   TagsInputItem,
@@ -55,13 +61,6 @@ import {
   TagsInputItemText,
   TagsInputRoot,
 } from 'reka-ui'
-
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
-import {
-  tagRemoveButtonVariants,
-  tagVariants,
-} from '@comfyorg/design-system/tag.variants'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { EMAIL_DELIMITER, isValidEmail, normalizeEmail } from './inviteEmails'
 

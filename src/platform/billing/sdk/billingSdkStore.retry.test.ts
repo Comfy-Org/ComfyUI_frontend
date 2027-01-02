@@ -7,11 +7,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   stubAccountIdentityPort,
   stubFirebaseAuthHarness,
 } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 
 import { useBillingSdkStore } from './billingSdkStore'
 

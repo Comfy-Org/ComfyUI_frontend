@@ -1,10 +1,10 @@
 import { watch } from 'vue'
 
-import { useAssetsSidebarTab } from '@/platform/assets/integration/useAssetsSidebarTab'
-import { useJobHistorySidebarTab } from '@/platform/queue/sidebar/useJobHistorySidebarTab'
-import { useModelLibrarySidebarTab } from '@/platform/assets/integration/useModelLibrarySidebarTab'
 import { useNodeLibrarySidebarTab } from '@/composables/sidebarTabs/useNodeLibrarySidebarTab'
+import { useAssetsSidebarTab } from '@/platform/assets/integration/useAssetsSidebarTab'
+import { useModelLibrarySidebarTab } from '@/platform/assets/integration/useModelLibrarySidebarTab'
 import { registerLocalMcpSurface } from '@/platform/localMcp/registerLocalMcpSurface'
+import { useJobHistorySidebarTab } from '@/platform/queue/sidebar/useJobHistorySidebarTab'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAppsSidebarTab } from '@/platform/workflow/management/composables/useAppsSidebarTab'
 import { useWorkflowsSidebarTab } from '@/platform/workflow/management/composables/useWorkflowsSidebarTab'

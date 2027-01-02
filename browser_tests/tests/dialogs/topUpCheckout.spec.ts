@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Request, Route } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   BillingCapabilitiesResponse,
@@ -8,13 +6,14 @@ import type {
   ErrorResponse,
   TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { workspaceRailAuthFixture as test } from '@e2e/fixtures/workspaceRailAuthFixture'
+import { expect } from '@playwright/test'
+import type { Page, Request, Route } from '@playwright/test'
 
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_front3643'
 const PERSONAL_WORKSPACE_ID = workspace('personal', 'owner').id

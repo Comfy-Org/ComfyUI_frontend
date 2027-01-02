@@ -1,8 +1,5 @@
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -15,13 +12,15 @@ import {
 import { computed, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
+import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
 
 import { useSettingUI as useSettingUIComposable } from './useSettingUI'
 

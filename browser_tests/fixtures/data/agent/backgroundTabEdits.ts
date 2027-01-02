@@ -1,10 +1,9 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import {
   agentThreadSummary,
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import type { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
 
 type WorkflowChats = ConstructorParameters<typeof AgentWorkflowChatsMock>[0]

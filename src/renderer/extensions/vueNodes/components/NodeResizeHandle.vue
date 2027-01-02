@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
+
 import type { ResizeHandle } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 
 const { handle } = defineProps<{ handle: ResizeHandle }>()

@@ -5,9 +5,8 @@ import type {
   WorkflowVersionContentResponse,
   WorkflowVersionResponse,
 } from '@comfyorg/ingest-types'
-import type { Page, Route } from '@playwright/test'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page, Route } from '@playwright/test'
 
 export interface SavedUserdataRequest {
   path: string

@@ -19,8 +19,8 @@ import {
 } from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
 vi.mock(import('@comfyorg/telemetry'))

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 

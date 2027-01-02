@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+
 import { z } from 'zod'
 
 const root = path.resolve(import.meta.dirname, '..')

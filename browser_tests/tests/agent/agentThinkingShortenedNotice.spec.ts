@@ -1,11 +1,11 @@
-import { expect } from '@playwright/test'
-
 import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   cutRound,
   wholeRound,
 } from '@e2e/fixtures/data/agent/agentThinkingShortened'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })

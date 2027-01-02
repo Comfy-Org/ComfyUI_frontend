@@ -1,6 +1,13 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -10,13 +17,11 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { computed, nextTick, reactive, toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
@@ -28,37 +33,32 @@ import {
   isCanvasOwner,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
+import {
+  initDefaultWorkflow,
+  resetDefaultWorkflowForTesting,
+} from '@/platform/workflow/core/services/defaultWorkflowService'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   resetReportedWorkflowStateAnomaliesForTests,
   UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
-import {
-  initDefaultWorkflow,
-  resetDefaultWorkflowForTesting,
-} from '@/platform/workflow/core/services/defaultWorkflowService'
-import { defaultGraph, defaultGraphJSON } from '@/scripts/defaultGraph'
 import { ChangeTracker } from '@/scripts/changeTracker'
+import { defaultGraph, defaultGraphJSON } from '@/scripts/defaultGraph'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { isValidUuid } from '@/utils/formatUtil'
 import { syncEntities } from '@/utils/syncUtil'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })

@@ -1,9 +1,7 @@
-import { mergeTests } from '@playwright/test'
-
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { mergeTests } from '@playwright/test'
 
 const CLOUD_REMOTE_CONFIG_CHUNK =
   /\/assets\/cloudRemoteConfig-[\w-]+\.js(?:\?.*)?$/

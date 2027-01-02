@@ -1,8 +1,5 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import {
   EXISTING_NODES,
   INSERT_TEMPLATE_OPS,
@@ -12,6 +9,8 @@ import {
   WORKFLOW_ID,
   Z_IMAGE_TEMPLATE_NODES,
 } from '@e2e/fixtures/data/agentInsertWorkflowOverlap'
+import type { Page, WebSocketRoute } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 function readNodeRects(page: Page) {
   return page.evaluate(() =>

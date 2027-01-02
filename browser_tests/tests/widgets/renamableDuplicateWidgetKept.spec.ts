@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
-import { test } from '@e2e/fixtures/unresolvedDuplicateWidgetFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { test } from '@e2e/fixtures/unresolvedDuplicateWidgetFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'renamable duplicate widget name',

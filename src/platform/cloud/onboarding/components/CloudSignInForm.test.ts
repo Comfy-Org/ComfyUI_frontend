@@ -1,4 +1,3 @@
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import CloudSignInForm from '@/platform/cloud/onboarding/components/CloudSignInForm.vue'
 
 const LOGIN_COPY = enMessages.auth.login

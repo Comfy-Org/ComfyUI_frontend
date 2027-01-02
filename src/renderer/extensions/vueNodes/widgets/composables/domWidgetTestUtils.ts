@@ -1,8 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { DOMWidgetImpl } from '@/scripts/domWidget'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 type NodeOverrides = Partial<
   Pick<LGraphNode, 'id' | 'type' | 'size' | 'imgs' | 'graph'>
