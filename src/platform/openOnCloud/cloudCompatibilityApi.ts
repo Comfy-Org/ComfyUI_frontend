@@ -145,8 +145,9 @@ function modelInputsByNodeType() {
   return inputs
 }
 
-async function localModelFolders(): Promise<Map<string, string | null>> {
+async function localModelFolders(): Promise<Map<string, string | null> | null> {
   const folders = await useModelStore().loadModels()
+  if (!folders) return null
   const folderByName = new Map<string, string | null>()
   for (const folder of folders) {
     for (const model of Object.values(folder.models)) {
@@ -214,9 +215,12 @@ function scanModelInputs(nodes: CheckedNode[]): ModelScan {
   return scan
 }
 
-async function resolveUnmapped(scan: ModelScan): Promise<CompatibilityModel[]> {
+async function resolveUnmapped(
+  scan: ModelScan,
+): Promise<CompatibilityModel[] | null> {
   if (!scan.unmapped.length) return []
   const folderByName = await localModelFolders()
+  if (!folderByName) return null
   return scan.unmapped.flatMap((model) => {
     const folder = folderByName.get(model.name)
     if (folder) return [{ folder, name: model.name }]
@@ -230,9 +234,12 @@ type CollectedModels = {
   unchecked: UncheckedModelInput[]
 }
 
-async function collectModels(nodes: CheckedNode[]): Promise<CollectedModels> {
+async function collectModels(
+  nodes: CheckedNode[],
+): Promise<CollectedModels | null> {
   const scan = scanModelInputs(nodes)
   const resolved = await resolveUnmapped(scan)
+  if (!resolved) return null
   const models = new Map<string, CompatibilityModel>()
   for (const model of [...scan.mapped, ...resolved])
     models.set(JSON.stringify([model.folder, model.name]), model)
@@ -489,11 +496,10 @@ export async function checkCloudCompatibility(
         kind: 'unreadableModelLoader',
         nodeType: unreadableLoader.class_type,
       }
-    const { models, unchecked } = await awaitWithAbort(
-      collectModels(nodes),
-      signal,
-    )
+    const collected = await awaitWithAbort(collectModels(nodes), signal)
     throwIfAborted(signal)
+    if (!collected) return { kind: 'checkFailed', reason: 'unreadable' }
+    const { models, unchecked } = collected
     const nodeTypes = [...new Set(nodes.map((node) => node.class_type))]
     const workspaceId = confirmedUploads?.models.some((uploaded) =>
       models.some(

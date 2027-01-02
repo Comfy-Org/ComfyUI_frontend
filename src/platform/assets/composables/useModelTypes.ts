@@ -53,7 +53,7 @@ export const useModelTypes = createSharedComposable(() => {
   } = useAsyncState(
     async (): Promise<ModelTypeOption[]> => {
       const response = await api.getModelFolders()
-      return response
+      return (response ?? [])
         .filter(
           (folder) =>
             !DISALLOWED_MODEL_TYPES.includes(

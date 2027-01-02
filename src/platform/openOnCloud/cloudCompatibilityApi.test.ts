@@ -19,6 +19,7 @@ import {
 import type { CloudCheckFailureReason } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import type { ModelFolder } from '@/stores/modelStore'
 import { useModelStore } from '@/stores/modelStore'
@@ -481,6 +482,33 @@ describe(checkCloudCompatibility, () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       node_types: ['CheckpointLoaderSimple', 'KSampler'],
       models: [{ folder: 'checkpoints', name: 'sdxl.safetensors' }],
+    })
+  })
+
+  it('stops before asking Cloud when the local folder list stays unreadable', async () => {
+    vi.spyOn(api, 'getModelFolders').mockResolvedValue(undefined)
+    workflowHas(
+      node('DualCLIPLoader', { clip_name1: 't5xxl_fp16.safetensors' }),
+    )
+    cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
+
+    await expect(checkCloudCompatibility()).resolves.toEqual({
+      kind: 'checkFailed',
+      reason: 'unreadable',
+    })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps an unmapped input unchecked for a readable empty folder list', async () => {
+    vi.spyOn(api, 'getModelFolders').mockResolvedValue([])
+    workflowHas(
+      node('DualCLIPLoader', { clip_name1: 't5xxl_fp16.safetensors' }),
+    )
+    cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
+
+    await expect(checkCloudCompatibility()).resolves.toEqual({
+      kind: 'canOpen',
+      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }],
     })
   })
 

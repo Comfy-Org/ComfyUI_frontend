@@ -1,4 +1,5 @@
 import type { ModelFile } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { debounce } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
@@ -325,6 +326,9 @@ export const useModelStore = defineStore('models', () => {
   let committedSource = modelSource.value
   let modelFoldersRequestId = 0
 
+  /** True when the newest folder-list load could not read the list. */
+  const modelFoldersLoadFailed = ref(false)
+
   /**
    * Whether anything has consumed this store's model data (sidebar loads,
    * folder refreshes). The boot-registered scan subscription uses this to
@@ -353,6 +357,17 @@ export const useModelStore = defineStore('models', () => {
     const requestId = ++modelFoldersRequestId
     const resData = await api.getModelFolders()
     if (requestId !== modelFoldersRequestId) return null
+    modelFoldersLoadFailed.value = !resData
+    if (!resData) {
+      reportError(new Error('Model folder list could not be read'), {
+        surface: 'assets',
+        errorType: 'error_loading_model_folder_list',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { outcome: 'degraded' },
+      })
+      return null
+    }
     const getModelsFunc = createGetModelsFunc()
     const folders = reactive<Record<string, ModelFolder>>({})
     for (const folder of resData) {
@@ -382,7 +397,10 @@ export const useModelStore = defineStore('models', () => {
     committedSource = source
   }
 
-  /** Loads the model folder structure from the server; false when superseded. */
+  /**
+   * Loads the model folder structure from the server; false when superseded
+   * or when the folder list could not be read.
+   */
   async function loadModelFolders(): Promise<boolean> {
     const prepared = await prepareModelFolders()
     if (!prepared) return false
@@ -431,6 +449,9 @@ export const useModelStore = defineStore('models', () => {
       if (modelFolderNames.value.length > 0) break
       if (await loadModelFolders()) break
     }
+    // An unreadable inventory cannot establish that a model is absent.
+    if (!modelFolderNames.value.length && modelFoldersLoadFailed.value)
+      return null
     return Promise.all(modelFolders.value.map((folder) => folder.load()))
   }
 
@@ -498,7 +519,8 @@ export const useModelStore = defineStore('models', () => {
    * scan completion subscription below re-loads again with whatever the
    * scan discovered. The scan is deliberately not awaited so it runs
    * concurrently with the reload. False means a newer concurrent load
-   * superseded this one, not a failure.
+   * superseded this one, or the folder list could not be read
+   * (`modelFoldersLoadFailed`).
    */
   async function refresh(): Promise<boolean> {
     modelDataConsumed = true
@@ -543,6 +565,7 @@ export const useModelStore = defineStore('models', () => {
     models,
     modelFolders,
     visibleModelFolders,
+    modelFoldersLoadFailed,
     loadModelFolders,
     loadModels,
     getLoadedModelFolder,
