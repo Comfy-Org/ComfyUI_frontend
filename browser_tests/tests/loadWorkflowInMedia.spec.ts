@@ -41,6 +41,7 @@ test.describe(
       'workflow.mov',
       'workflow.m4v',
       'workflow.svg',
+      'workflow.ogg',
       // TODO: Re-enable after fixing test asset to use core nodes only
       // Currently opens missing nodes dialog which is outside scope of AVIF loading functionality
       // 'workflow.avif'
