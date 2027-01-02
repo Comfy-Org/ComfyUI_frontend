@@ -1,8 +1,13 @@
-import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
+import type {
+  Asset,
+  JobAssetsResponse,
+  ListAssetsResponse,
+} from '@comfyorg/ingest-types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   generateOutputAssets,
   MULTI_OUTPUT_FIRST,
+  MULTI_OUTPUT_JOB_ID,
   MULTI_OUTPUT_SECOND,
 } from '@e2e/fixtures/data/assetFixtures'
 import { expect } from '@playwright/test'
@@ -46,6 +51,26 @@ for (const { distribution, tag } of [
           deletedIds.push(route.request().url().split('/').at(-1)!)
           return route.fulfill({ status: 204 })
         })
+        await page.route(
+          new RegExp(`/api/jobs/${MULTI_OUTPUT_JOB_ID}/assets(\\?.*)?$`),
+          (route) =>
+            route.fulfill({
+              json: {
+                job_id: MULTI_OUTPUT_JOB_ID,
+                assets: splitJobFiles.map(({ id, name, created_at }) => ({
+                  id,
+                  name,
+                  created_at,
+                })),
+                pagination: {
+                  offset: 0,
+                  limit: 500,
+                  total: splitJobFiles.length,
+                  has_more: false,
+                },
+              } satisfies JobAssetsResponse,
+            }),
+        )
       })
 
       test('selecting everything and deleting removes every file of the last job', async ({

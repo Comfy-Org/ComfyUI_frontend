@@ -691,7 +691,11 @@ let wholeJobsRequestId = 0
 async function loadWholeJobs(assets: AssetItem[]) {
   if (!flags.assetsEnabled) return assets
   const requestId = ++wholeJobsRequestId
-  const loaded = await loadRestOfJobs(currentAssets.value, assets)
+  const loaded = await loadRestOfJobs(
+    currentAssets.value,
+    assets,
+    isServerSorted.value && sortBy.value === 'oldest' ? 'asc' : 'desc',
+  )
   if (requestId !== wholeJobsRequestId) return undefined
   if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
   return loaded
