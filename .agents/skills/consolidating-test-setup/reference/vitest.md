@@ -11,7 +11,6 @@ overrides, and the repository's unit-test guidance. In this repository, inspect:
 - `vitest.setup.ts` and `vitest.timer.setup.ts`
 - package-level Vitest configuration and setup
 - `docs/guidance/vitest.md`
-- `docs/testing/vitest-patterns.md`
 
 Check behavior against the installed Vitest version. Defaults change, and setup
 files compose.
@@ -42,8 +41,7 @@ shared mock state while a test still holds the old identity.
 
 Keep test-specific `vi.mock` calls in the test module. A call inside an imported
 helper is not hoisted ahead of that test module's static imports. For shared
-implementations, use `__mocks__` with a local `vi.mock`. For runtime selection,
-call `vi.doMock` before a subsequent dynamic import.
+implementations, use `__mocks__` with a local `vi.mock`.
 
 Check whether a setup file imports the mock target, directly or transitively.
 Vitest cannot replace that cached module. Prefer removing the setup import. If it
