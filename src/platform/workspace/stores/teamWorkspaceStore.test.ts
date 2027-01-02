@@ -30,6 +30,7 @@ import {
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { trackSsoSignInCompleted } from '@/platform/auth/sso/ssoTelemetry'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
@@ -848,6 +849,28 @@ describe('useTeamWorkspaceStore', () => {
       // Should have been called 4 times (initial + 3 retries)
       expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(4)
     })
+
+    it.for([
+      { page: 'a Cloud page', isCloud: true },
+      { page: 'a local page with no Desktop host session', isCloud: false },
+    ])(
+      '$page makes no call after its quick tries through a two-hour 503 outage',
+      async ({ isCloud }) => {
+        mockDistributionTypes.isCloud = isCloud
+        mockWorkspaceApi.list.mockRejectedValue(
+          new mockWorkspaceApiError('Service Unavailable', 503),
+        )
+        const store = useTeamWorkspaceStore()
+        void store.initialize().catch(() => undefined)
+        await vi.advanceTimersByTimeAsync(7000)
+        expect(store.initState).toBe('error')
+        mockWorkspaceApi.list.mockClear()
+
+        await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+
+        expect(mockWorkspaceApi.list).not.toHaveBeenCalled()
+      },
+    )
 
     it('gives up at once when the account is scheduled for deletion', async () => {
       const refusal = new mockWorkspaceApiError(
@@ -3323,6 +3346,229 @@ describe('useTeamWorkspaceStore', () => {
         ),
       )
       expect(store.initState).toBe('error')
+    })
+
+    describe('when the workspace list is unreachable', () => {
+      const TWO_HOURS_MS = 2 * 60 * 60 * 1000
+      const ONE_HOUR_MS = 60 * 60 * 1000
+      const THIRTY_MINUTES_MS = 30 * 60 * 1000
+      const FIVE_MINUTES_MS = 5 * 60 * 1000
+      const ONE_MINUTE_MS = 60 * 1000
+      const AFTER_QUICK_TRIES_MS = 10_000
+      const CALLS_PER_HOUR_AT_FIVE_MINUTES = 13
+      const LIST_LATENCY_MS = 100
+
+      const serverDown = () =>
+        new mockWorkspaceApiError('Service Unavailable', 503)
+      const noDesktopToken = () => new AuthStoreError('User not authenticated')
+
+      function startOutage(failureAt: (elapsedMs: number) => Error) {
+        const startedAt = Date.now()
+        const outage = {
+          recovered: false,
+          failureAt,
+          callTimes: [] as number[],
+          answerTimes: [] as number[],
+          mostInFlight: 0,
+        }
+        let inFlight = 0
+        mockWorkspaceApi.list.mockImplementation(async () => {
+          outage.callTimes.push(Date.now())
+          outage.mostInFlight = Math.max(outage.mostInFlight, ++inFlight)
+          try {
+            await new Promise((resolve) => setTimeout(resolve, LIST_LATENCY_MS))
+            if (!outage.recovered)
+              throw outage.failureAt(Date.now() - startedAt)
+            return { workspaces: [mockPersonalWorkspace, mockTeamWorkspace] }
+          } finally {
+            inFlight--
+            outage.answerTimes.push(Date.now())
+          }
+        })
+        return outage
+      }
+
+      function outageReports() {
+        return vi
+          .mocked(reportError)
+          .mock.calls.filter(
+            ([, options]) =>
+              options.errorType ===
+              'error_loading_workspaces_retrying_until_reachable',
+          )
+      }
+
+      function callsSince(outage: { callTimes: number[] }, since: number) {
+        return outage.callTimes.filter((time) => time >= since).length
+      }
+
+      beforeEach(() => {
+        vi.mocked(reportError).mockImplementation(() => undefined)
+      })
+
+      it.for([
+        { failure: 'a 503', failureAt: serverDown },
+        {
+          failure: 'no response',
+          failureAt: () => new mockWorkspaceApiError('Network Error'),
+        },
+        {
+          failure: 'a 429',
+          failureAt: () => new mockWorkspaceApiError('Too Many Requests', 429),
+        },
+        {
+          failure: 'a 408',
+          failureAt: () => new mockWorkspaceApiError('Request Timeout', 408),
+        },
+        {
+          failure: 'a 503, then no Desktop token from 30 minutes in',
+          failureAt: (elapsedMs: number) =>
+            elapsedMs < THIRTY_MINUTES_MS ? serverDown() : noDesktopToken(),
+        },
+        {
+          failure: 'no Desktop token from the start',
+          failureAt: noDesktopToken,
+        },
+      ])(
+        'keeps loading at most five minutes apart through a two-hour outage of $failure, and is ready within five minutes of recovery',
+        async ({ failureAt }) => {
+          const outage = startOutage(failureAt)
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          const outageEnd = Date.now() + TWO_HOURS_MS
+
+          await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+          expect(store.initState).not.toBe('ready')
+          const waitsAfterFailure = outage.callTimes
+            .slice(1)
+            .map((time, i) => time - outage.answerTimes[i])
+          expect(Math.max(...waitsAfterFailure)).toBeLessThanOrEqual(
+            FIVE_MINUTES_MS,
+          )
+          expect(
+            outageEnd - outage.callTimes[outage.callTimes.length - 1],
+          ).toBeLessThanOrEqual(FIVE_MINUTES_MS)
+          expect(
+            callsSince(outage, outageEnd - ONE_HOUR_MS),
+          ).toBeLessThanOrEqual(CALLS_PER_HOUR_AT_FIVE_MINUTES)
+          expect(outageReports()).toHaveLength(1)
+
+          outage.recovered = true
+          await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
+
+          expect(store.initState).toBe('ready')
+          expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
+        },
+      )
+
+      it.for([401, 403, 404])(
+        'stops after its quick tries when the list answers %i',
+        async (status) => {
+          mockWorkspaceApi.list.mockRejectedValue(
+            new mockWorkspaceApiError('Refused', status),
+          )
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          await vi.advanceTimersByTimeAsync(AFTER_QUICK_TRIES_MS)
+          expect(store.initState).toBe('error')
+          mockWorkspaceApi.list.mockClear()
+
+          await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+          expect(mockWorkspaceApi.list).not.toHaveBeenCalled()
+          expect(store.initState).toBe('error')
+        },
+      )
+
+      it.for([
+        {
+          between: 'a refusal',
+          endOutage: async (outage: ReturnType<typeof startOutage>) => {
+            outage.failureAt = () => new mockWorkspaceApiError('Refused', 403)
+            await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
+            outage.failureAt = serverDown
+            pushHostState(hostOn(mockTeamWorkspace.id))
+          },
+        },
+        {
+          between: 'an identity reset',
+          endOutage: async () => {
+            const store = useTeamWorkspaceStore()
+            store.resetForIdentityChange()
+            void store.initialize().catch(() => undefined)
+          },
+        },
+      ])(
+        'starts its backoff and report afresh for an outage that follows $between',
+        async ({ endOutage }) => {
+          const outage = startOutage(serverDown)
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          await vi.advanceTimersByTimeAsync(ONE_HOUR_MS)
+
+          await endOutage(outage)
+          await vi.advanceTimersByTimeAsync(AFTER_QUICK_TRIES_MS)
+          const quickTriesDone = Date.now()
+          await vi.advanceTimersByTimeAsync(ONE_MINUTE_MS)
+
+          expect(callsSince(outage, quickTriesDone)).toBeGreaterThan(0)
+          expect(outageReports()).toHaveLength(2)
+        },
+      )
+
+      it('replaces the pending retry with the load a host push starts, one load at a time, and stops once ready', async () => {
+        const outage = startOutage(serverDown)
+        const store = useTeamWorkspaceStore()
+        void store.initialize().catch(() => undefined)
+        await vi.advanceTimersByTimeAsync(THIRTY_MINUTES_MS)
+        const pushedAt = Date.now()
+
+        pushHostState(hostOn(mockTeamWorkspace.id))
+        await vi.advanceTimersByTimeAsync(LIST_LATENCY_MS)
+        expect(callsSince(outage, pushedAt)).toBe(1)
+        await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+        const outageEnd = Date.now()
+
+        expect(callsSince(outage, outageEnd - ONE_HOUR_MS)).toBeLessThanOrEqual(
+          CALLS_PER_HOUR_AT_FIVE_MINUTES,
+        )
+        expect(outage.mostInFlight).toBe(1)
+
+        outage.recovered = true
+        await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
+        expect(store.initState).toBe('ready')
+        const readyAt = Date.now()
+        await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+        expect(callsSince(outage, readyAt)).toBe(0)
+      })
+
+      it.for([
+        {
+          event: 'a sign-out',
+          act: () => pushHostState({ status: 'signed_out' }),
+        },
+        {
+          event: 'an identity reset',
+          act: () => useTeamWorkspaceStore().resetForIdentityChange(),
+        },
+      ])(
+        'cancels the pending retry on $event during the outage',
+        async ({ act }) => {
+          const outage = startOutage(serverDown)
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          await vi.advanceTimersByTimeAsync(AFTER_QUICK_TRIES_MS)
+          const eventAt = Date.now()
+
+          act()
+          await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+          expect(callsSince(outage, eventAt)).toBe(0)
+          expect(store.initState).not.toBe('ready')
+        },
+      )
     })
 
     it('switches through Desktop without a reload or token exchange', async () => {
