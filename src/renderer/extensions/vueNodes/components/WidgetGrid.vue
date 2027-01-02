@@ -50,6 +50,7 @@
                 boundingRect: [0, 0, 0, 0],
               }"
               :node-id
+              :node-type
               :has-error="row.widget.hasError"
               :index="row.widget.slotMetadata.index"
               :connected="row.widget.slotMetadata.linked"
