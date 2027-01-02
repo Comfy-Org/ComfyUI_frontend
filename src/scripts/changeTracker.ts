@@ -4,6 +4,7 @@ import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
+import { toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
@@ -442,11 +443,6 @@ function reportInactiveTrackerCall(method: string, workflowPath: string) {
 
 const reportedCanvasMismatchCalls = new Set<string>()
 
-/**
- * How the tracker bound to the canvas relates to `tracker`, so a mismatch
- * report shows which path left the canvas bound to the wrong tracker. Only
- * booleans: workflow paths are user content.
- */
 function describeCanvasMismatch(
   tracker: ChangeTracker,
 ): Record<string, unknown> {
@@ -457,7 +453,7 @@ function describeCanvasMismatch(
   const canvasGraph = useApp().rootGraphOrUndefined
   return {
     ownerIsTracker: true,
-    ownerSameWorkflow: ownerWorkflow === tracker.workflow,
+    ownerSameWorkflow: toRaw(ownerWorkflow) === toRaw(tracker.workflow),
     ownerSamePath: ownerWorkflow.path === tracker.workflow.path,
     ownerIsWorkflowsCurrentTracker: ownerWorkflow.changeTracker === owner,
     ownerWorkflowOpen: workflowStore.isOpen(ownerWorkflow),
