@@ -572,7 +572,10 @@ describe('GraphCanvas canvas resize lifetime', () => {
   it('stops re-measuring its canvas when setup finishes after unmount', async () => {
     const setup = holdSetup()
     await mountGraphCanvas()
+    const [, signal] = vi.mocked(app.setup).mock.lastCall!
+    expect(signal?.aborted).toBe(false)
     cleanup()
+    expect(signal?.aborted).toBe(true)
     vi.mocked(app.disposeCanvasResize).mockClear()
 
     setup.finish()
