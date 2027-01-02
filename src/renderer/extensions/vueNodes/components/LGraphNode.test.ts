@@ -704,6 +704,48 @@ describe('LGraphNode', () => {
     expect(screen.queryByTestId('node-content')).not.toBeInTheDocument()
   })
 
+  it('hides the audio player widget when the user hides the preview', () => {
+    const rootGraph: Record<string, unknown> = {
+      id: 'graph-test',
+      getNodeById: () => mockData.mockLgraphNode,
+      subgraphs: new Map(),
+    }
+    rootGraph.rootGraph = rootGraph
+    useCanvasStore().currentGraph = fromAny(rootGraph)
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      graph: rootGraph,
+      constructor: {
+        comfyClass: 'PreviewAudio',
+        nodeData: { isCoreNode: true },
+      },
+    }
+    useWidgetValueStore().registerWidget(
+      widgetId('graph-test', mockNodeData.id, 'audioUI'),
+      { type: 'audioUI', value: '', options: {} },
+    )
+    useWidgetValueStore().registerWidget(
+      widgetId('graph-test', mockNodeData.id, 'filename_prefix'),
+      { type: 'text', value: 'audio', options: {} },
+    )
+    useWidgetPreviewDisplayStore().set(
+      widgetId('graph-test', mockNodeData.id, CANVAS_IMAGE_PREVIEW_WIDGET),
+      { mode: 'hidden' },
+    )
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        graphId: 'graph-test',
+        type: 'PreviewAudio',
+      },
+    })
+
+    expect(screen.getByTestId('node-widgets').textContent).toBe(
+      widgetId('graph-test', mockNodeData.id, 'filename_prefix'),
+    )
+  })
+
   it('resolves a replacement graph node when node state is rebuilt with the same id', async () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
