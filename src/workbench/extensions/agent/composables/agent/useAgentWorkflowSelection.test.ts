@@ -1627,6 +1627,13 @@ describe('historical workflow restoration', () => {
           committedWorkflowId: null,
         })
         expect(warnRestoreFailed).toHaveBeenCalledOnce()
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_workflow_restore_failed',
+            context: { workflowId: 'wf-draft' },
+          }),
+        )
         expect(workflows.activeWorkflow?.path).toBe(current.path)
 
         read.mockImplementation(async () => new Response(content))
