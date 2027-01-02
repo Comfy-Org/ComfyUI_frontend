@@ -10,7 +10,6 @@ const meta: Meta<typeof AgentSyncRetryAlert> = {
   component: AgentSyncRetryAlert,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
-  globals: { theme: 'dark' },
   args: {
     visible: true,
     onRetry: fn(),

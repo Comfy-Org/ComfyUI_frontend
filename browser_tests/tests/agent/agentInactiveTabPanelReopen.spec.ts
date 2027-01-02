@@ -23,10 +23,13 @@ test(
     const deletedNode = 7_010_103
     const missedNode = 7_010_102
     const confirmationNode = 7_010_104
-    const syncFailure = page.getByText(
-      enMessages.agent.workflowSyncFailedTitle,
-      { exact: true },
-    )
+    const syncFailure = page
+      .getByText(enMessages.agent.workflowSyncFailedTitle, { exact: true })
+      .or(
+        page.getByText(enMessages.agent.workflowSyncDisconnected, {
+          exact: true,
+        }),
+      )
 
     await agent.setUp()
     await agent.openAndTarget()
