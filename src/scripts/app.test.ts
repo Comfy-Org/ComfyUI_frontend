@@ -38,6 +38,7 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 
 import { ComfyApp, app as singletonApp } from './app'
+import { recordRootGraphIdRefusal } from './rootGraphIdRefusal'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
@@ -245,6 +246,8 @@ vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
 vi.mock(import('@/platform/workspace/runNeedsCustomBuild'), { spy: true })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+
+vi.mock(import('./rootGraphIdRefusal'), { spy: true })
 
 vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111,
@@ -930,6 +933,33 @@ describe('ComfyApp', () => {
           frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
         },
       )
+    })
+
+    it('records who held the saved root id when the load moves to a fresh one', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const canvasRoot = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', canvasRoot)
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const savedId = '033d3bff-571b-4602-b3ad-b4c417f5fca8'
+      const holder = new LGraph()
+      holder.id = savedId
+      holder.revision = 1
+
+      await app.loadGraphData(
+        { ...createWorkflowGraphData(), id: savedId },
+        true,
+        true,
+        null,
+      )
+
+      expect(recordRootGraphIdRefusal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestedId: savedId,
+          canvasRoot,
+          reload: false,
+        }),
+      )
+      expect(recordRootGraphIdRefusal).toHaveReturnedWith('unowned')
     })
 
     it('reports the dropped file kind and Alt state on workflow_opened', async () => {

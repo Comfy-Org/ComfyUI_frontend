@@ -250,6 +250,7 @@ import { ensureNonZeroUuid } from '@/utils/uuid'
 
 import { api } from './api'
 import { importA1111 } from './pnginfo'
+import { recordRootGraphIdRefusal } from './rootGraphIdRefusal'
 import type { ComfyUI } from './ui'
 import type { ComfyAppMenu } from './ui/menu/index'
 import { clone } from './utils'
@@ -1597,6 +1598,7 @@ export class ComfyApp implements IComfyApp {
     }
     if (isReady?.() === false) return skipUnreadyLoad()
     const targetWorkflow = workflow instanceof ComfyWorkflow ? workflow : null
+    const canvasRootBeforeLoad = this.rootGraphInternal
     const graph = this.rootGraphForLoad(targetWorkflow, clean)
     const configureContext = {
       graph,
@@ -1855,6 +1857,13 @@ export class ComfyApp implements IComfyApp {
             undefined,
             { preserveMountedNodeSizes: options.restoreHistory },
           )
+          recordRootGraphIdRefusal({
+            requestedId: graphData.id,
+            graph,
+            workflowGraphs: useWorkflowStore().workflows.map((w) => w.graph),
+            canvasRoot: canvasRootBeforeLoad,
+            reload: contentsBeforeReload !== undefined,
+          })
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
 

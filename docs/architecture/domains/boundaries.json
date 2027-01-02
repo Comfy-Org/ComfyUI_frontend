@@ -1158,6 +1158,7 @@
           "src/lib/litegraph/src/LGraph.linkPresentation.test.ts",
           "src/lib/litegraph/src/LGraph.linkPresentationTransfer.test.ts",
           "src/lib/litegraph/src/LGraph.remintLinkRemap.test.ts",
+          "src/lib/litegraph/src/LGraph.rootIdReload.test.ts",
           "src/lib/litegraph/src/LGraph.roundTrip.test.ts",
           "src/lib/litegraph/src/LGraph.serialise.test.ts",
           "src/lib/litegraph/src/LGraph.serializationReportBudget.test.ts",
