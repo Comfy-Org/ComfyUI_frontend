@@ -42,8 +42,7 @@
       v-else
       :class="
         cn(
-          '-m-1 flex w-fit items-center gap-2 rounded-full p-1',
-          hideLayoutField || 'ml-auto',
+          '-m-1 ml-auto flex w-fit items-center gap-2 rounded-full p-1',
           borderStyle,
         )
       "
@@ -76,7 +75,6 @@ import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useHideLayoutField } from '@/types/widgetTypes'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
@@ -91,7 +89,6 @@ const options = computed(() => widgetOptions(widgetId))
 const modelValue = defineModel<boolean>()
 const inputId = useId()
 
-const hideLayoutField = useHideLayoutField()
 const { t } = useI18n()
 
 const hasLabels = computed(() => {

@@ -129,6 +129,7 @@ function processWidgets({
   showAdvanced = false,
   subgraphId,
   rootGraph = null,
+  mountDomWidgets,
 }: {
   widgetIds: readonly WidgetId[]
   nodeId?: NodeId
@@ -136,6 +137,7 @@ function processWidgets({
   showAdvanced?: boolean
   subgraphId?: string | null
   rootGraph?: LGraph | null
+  mountDomWidgets?: boolean
 }) {
   return computeOnAppGraph({
     nodeData: {
@@ -155,6 +157,7 @@ function processWidgets({
     isGraphReady: rootGraph !== null,
     rootGraph,
     ui: testUi,
+    mountDomWidgets,
   })
 }
 
@@ -1145,6 +1148,24 @@ describe('computeProcessedWidgets', () => {
       minWidth: 0,
     })
   })
+
+  it.for([
+    { renderState: { isDOMWidget: true } },
+    { renderState: { renderer: 'dom' } },
+  ] as const)(
+    'leaves a DOM widget with $renderState to its node when the host does not mount DOM widgets',
+    ({ renderState }) => {
+      const id = widgetId(GRAPH_ID, toNodeId(1), 'custom_ui')
+      registerWidgetState(id, { type: 'unknown' }, renderState)
+
+      const [result] = processWidgets({
+        widgetIds: [id],
+        mountDomWidgets: false,
+      })
+
+      expect(result.vueComponent).toBe(WidgetLegacy)
+    },
+  )
 
   it('treats explicit isDOMWidget false as authoritative', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'custom')

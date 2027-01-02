@@ -13,10 +13,6 @@ import {
 
 import TitleEditor from './TitleEditor.vue'
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { canvas: { setDirty: vi.fn() } },
-}))
-
 vi.mock<unknown>(import('@/composables/element/useAbsolutePosition'), () => ({
   useAbsolutePosition: () => ({ style: ref({}), updatePosition: vi.fn() }),
 }))
@@ -29,6 +25,7 @@ describe('TitleEditor', () => {
     canvas = fromPartial<LGraphCanvas>({
       allow_dragcanvas: true,
       ds: { scale: 1, offset: [0, 0] },
+      setDirty: vi.fn(),
     })
     useCanvasStore().canvas = canvas
     node = new LGraphNode('Original title')

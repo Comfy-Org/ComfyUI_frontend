@@ -33,22 +33,18 @@ import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import SectionWidgets from './SectionWidgets.vue'
 
 const setDirty = vi.fn()
-const getNodeById = vi.fn()
-const animateToBounds = vi.fn()
+const focusNodeInstance = vi.fn()
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
+vi.mock<unknown>(import('@/composables/canvas/useFocusNode'), () => ({
+  useFocusNode: () => ({ focusNodeInstance }),
+}))
 
 const WidgetItemStub = defineComponent({
   inheritAttrs: false,
-  emits: ['update:widget-value', 'reset-to-default'],
-  template: `
-    <button
-      data-testid="widget-edit"
-      @click="$emit('update:widget-value', 'real_model.safetensors')"
-    />
-  `,
+  template: '<div />',
 })
 
 const PropertiesAccordionItemStub = defineComponent({
@@ -126,12 +122,7 @@ describe('SectionWidgets', () => {
   beforeEach(() => {
     useCanvasStore().canvas = fromPartial({
       setDirty,
-      graph: fromPartial({
-        id: 'root',
-        rootGraph: { id: 'root' },
-        getNodeById,
-      }),
-      animateToBounds,
+      graph: fromPartial({ id: 'root', rootGraph: { id: 'root' } }),
     })
   })
 
@@ -143,6 +134,12 @@ describe('SectionWidgets', () => {
       sourceExecutionId,
       hostExecutionId,
     } = createHostWithPromotedModel()
+    vi.mocked(app).rootGraph = host.rootGraph
+    vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
+      name: promotedWidget.name,
+      type: 'COMBO',
+      default: 'real_model.safetensors',
+    })
     const rootGraphId = toRootGraphId(host.rootGraph.id)
     useExecutionErrorStore().recordNodeErrors(rootGraphId, {
       [sourceExecutionId]: nodeError(
@@ -175,7 +172,7 @@ describe('SectionWidgets', () => {
       },
     })
 
-    await user.click(screen.getByTestId('widget-edit'))
+    await user.click(screen.getByRole('button', { name: 'Reset all' }))
 
     expect({
       nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
@@ -228,8 +225,6 @@ describe('SectionWidgets', () => {
 
   it('tracks and locates the node when the Locate button is clicked', async () => {
     const { node, widget } = createSimpleNodeWithWidget()
-    const boundingRect = [0, 0, 100, 100]
-    getNodeById.mockReturnValue({ boundingRect })
     const user = userEvent.setup()
 
     render(SectionWidgets, {
@@ -254,8 +249,7 @@ describe('SectionWidgets', () => {
       button_id: 'right_side_panel_locate_node_clicked',
       element_group: 'right_side_panel_nodes',
     })
-    expect(getNodeById).toHaveBeenCalledWith(node.id)
-    expect(animateToBounds).toHaveBeenCalledWith(boundingRect)
+    expect(focusNodeInstance).toHaveBeenCalledExactlyOnceWith(node)
   })
 
   it.for([
@@ -314,6 +308,7 @@ describe('SectionWidgets', () => {
 
   it('tracks and resets all widgets when the Reset all button is clicked', async () => {
     const { node, widget } = createSimpleNodeWithWidget()
+    app.rootGraph.add(node)
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: widget.name,
       type: 'COMBO',

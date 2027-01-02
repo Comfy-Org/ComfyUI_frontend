@@ -15,10 +15,8 @@ import type { NodeWidgetsListList } from './widgetSections'
 const canvasStore = useCanvasStore()
 
 const nodes = computed(
-  (): LGraphNode[] => (canvasStore.canvas?.graph?.nodes ?? []) as LGraphNode[],
+  (): LGraphNode[] => canvasStore.canvas?.graph?.nodes ?? [],
 )
-
-const searchQuery = ref('')
 
 const { widgetsSectionDataList } = computedSectionDataList(nodes)
 
@@ -30,7 +28,6 @@ const isSearching = ref(false)
 const collapseMap = reactive<Record<string, boolean>>({})
 
 function isSectionCollapsed(nodeId: NodeId): boolean {
-  // Defaults to collapsed when not explicitly set by the user
   return collapseMap[nodeId] ?? true
 }
 
@@ -60,11 +57,7 @@ async function searcher(query: string) {
 </script>
 
 <template>
-  <PanelSearchHeader
-    v-model="searchQuery"
-    :searcher
-    :update-key="widgetsSectionDataList"
-  >
+  <PanelSearchHeader :searcher :update-key="widgetsSectionDataList">
     <CollapseToggleButton
       v-model="isAllCollapsed"
       :expand-label="$t('g.expandAll')"

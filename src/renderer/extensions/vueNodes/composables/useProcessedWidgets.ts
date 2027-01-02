@@ -31,7 +31,10 @@ function getHostNode(nodeData: NodeState): LGraphNode | null {
 export function useProcessedWidgets(
   nodeDataGetter: () => NodeState | undefined,
   widgetIdsGetter: () => readonly WidgetId[] | undefined = () => undefined,
-  { contextMenu = true }: { contextMenu?: boolean } = {},
+  {
+    contextMenu = true,
+    mountDomWidgets = true,
+  }: { contextMenu?: boolean; mountDomWidgets?: boolean } = {},
 ) {
   const canvasStore = useCanvasStore()
   const executionErrorStore = useExecutionErrorStore()
@@ -77,6 +80,7 @@ export function useProcessedWidgets(
       isGraphReady: useApp().isGraphReady,
       rootGraph: useApp().rootGraphOrUndefined ?? null,
       ui,
+      mountDomWidgets,
     }),
   )
 

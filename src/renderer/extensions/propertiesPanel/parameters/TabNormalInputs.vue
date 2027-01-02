@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  deriveWidgetVisibility,
-  isWidgetVisibleOnSurface,
-} from '@/types/widgetVisibility'
 
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
@@ -24,33 +19,8 @@ const { nodes, mustShowNodeTitle } = defineProps<{
 
 const { t } = useI18n()
 
-function isAdvancedPanelWidget(widget: IBaseWidget): boolean {
-  const visibility = widget.visibility ?? deriveWidgetVisibility(widget)
-  return (
-    visibility.surfaces.panel === 'advanced' &&
-    isWidgetVisibleOnSurface(visibility, 'panel', { showAdvanced: true })
-  )
-}
-const searchQuery = ref('')
-
-const { widgetsSectionDataList, includesAdvanced } = computedSectionDataList(
-  () => nodes,
-)
-
-const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
-  if (includesAdvanced.value) {
-    return []
-  }
-  return nodes
-    .map((node) => {
-      const { widgets = [] } = node
-      const advancedWidgets = widgets
-        .filter(isAdvancedPanelWidget)
-        .map((widget) => ({ node, widget }))
-      return { widgets: advancedWidgets, node }
-    })
-    .filter(({ widgets }) => widgets.length > 0)
-})
+const { widgetsSectionDataList, advancedWidgetsSectionDataList } =
+  computedSectionDataList(() => nodes)
 
 const isMultipleNodesSelected = computed(
   () => widgetsSectionDataList.value.length > 1,
@@ -62,10 +32,9 @@ const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
 const isSearching = ref(false)
 
 const collapseMap = reactive<Record<string, boolean>>({})
-const advancedCollapsed = ref(true)
+const advancedCollapseMap = reactive<Record<string, boolean>>({})
 
 function isSectionCollapsed(nodeId: NodeId): boolean {
-  // When not explicitly set, sections are collapsed if multiple nodes are selected
   return collapseMap[nodeId] ?? isMultipleNodesSelected.value
 }
 
@@ -73,21 +42,32 @@ function setSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
   collapseMap[nodeId] = collapsed
 }
 
+function isAdvancedSectionCollapsed(nodeId: NodeId): boolean {
+  return advancedCollapseMap[nodeId] ?? true
+}
+
+function setAdvancedSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
+  advancedCollapseMap[nodeId] = collapsed
+}
+
 const isAllCollapsed = computed({
   get() {
-    const normalAllCollapsed = searchedWidgetsSectionDataList.value.every(
-      ({ node }) => isSectionCollapsed(node.id),
+    return (
+      searchedWidgetsSectionDataList.value.every(({ node }) =>
+        isSectionCollapsed(node.id),
+      ) &&
+      advancedWidgetsSectionDataList.value.every(({ node }) =>
+        isAdvancedSectionCollapsed(node.id),
+      )
     )
-    const hasAdvanced = advancedWidgetsSectionDataList.value.length > 0
-    return hasAdvanced
-      ? normalAllCollapsed && advancedCollapsed.value
-      : normalAllCollapsed
   },
   set(collapse: boolean) {
     for (const { node } of widgetsSectionDataList.value) {
       setSectionCollapsed(node.id, collapse)
     }
-    advancedCollapsed.value = collapse
+    for (const { node } of advancedWidgetsSectionDataList.value) {
+      setAdvancedSectionCollapsed(node.id, collapse)
+    }
   },
 })
 
@@ -104,22 +84,18 @@ const label = computed(() => {
     ? sections[0].widgets.length !== 0
       ? t('rightSidePanel.inputs')
       : t('rightSidePanel.inputsNone')
-    : undefined // SectionWidgets display node titles by default
+    : undefined
 })
 
 const advancedLabel = computed(() => {
   return !mustShowNodeTitle && !isMultipleNodesSelected.value
     ? t('rightSidePanel.advancedInputs')
-    : undefined // SectionWidgets display node titles by default
+    : undefined
 })
 </script>
 
 <template>
-  <PanelSearchHeader
-    v-model="searchQuery"
-    :searcher
-    :update-key="widgetsSectionDataList"
-  >
+  <PanelSearchHeader :searcher :update-key="widgetsSectionDataList">
     <CollapseToggleButton
       v-model="isAllCollapsed"
       :expand-label="$t('g.expandAll')"
@@ -163,12 +139,13 @@ const advancedLabel = computed(() => {
     <SectionWidgets
       v-for="{ widgets, node } in advancedWidgetsSectionDataList"
       :key="`advanced-${node.id}`"
-      v-model:collapse="advancedCollapsed"
+      :collapse="isAdvancedSectionCollapsed(node.id)"
       :node
       :label="advancedLabel"
       :widgets
       :show-locate-button="isMultipleNodesSelected"
       class="border-b"
+      @update:collapse="setAdvancedSectionCollapsed(node.id, $event)"
     />
   </template>
 </template>

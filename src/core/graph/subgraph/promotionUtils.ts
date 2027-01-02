@@ -1,6 +1,10 @@
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  INodeInputSlot,
+  ISubgraphInput,
+} from '@comfyorg/graph-model/slots'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -442,20 +446,11 @@ export function promoteWidget(
   })
 }
 
-/**
- * Removes the host input projecting a linked promotion identified by source.
- * Returns true when an input was found and demoted.
- */
-function demotePromotedInput(
+export function demoteHostInput(
   subgraphNode: SubgraphNode,
-  source: PromotedWidgetSource,
+  hostInput: INodeInputSlot & Partial<ISubgraphInput>,
 ): boolean {
-  const hostInput = findHostInputForPromotion(
-    subgraphNode,
-    source.sourceNodeId,
-    source.sourceWidgetName,
-  )
-  const linkedInput = hostInput?._subgraphSlot
+  const linkedInput = hostInput._subgraphSlot
   if (!linkedInput) return false
   const hostWidgetId = hostInput.widgetId
 
@@ -466,6 +461,18 @@ function demotePromotedInput(
   }
   if (hostWidgetId) useWidgetValueStore().deleteWidget(hostWidgetId)
   return true
+}
+
+function demotePromotedInput(
+  subgraphNode: SubgraphNode,
+  source: PromotedWidgetSource,
+): boolean {
+  const hostInput = findHostInputForPromotion(
+    subgraphNode,
+    source.sourceNodeId,
+    source.sourceWidgetName,
+  )
+  return hostInput ? demoteHostInput(subgraphNode, hostInput) : false
 }
 
 /** Removes the exposed preview entity and its components. */
@@ -624,7 +631,7 @@ export function getPromotableWidgets(node: LGraphNode): IBaseWidget[] {
     : widgets
 }
 
-function nodeWidgets(n: LGraphNode): WidgetItem[] {
+export function nodeWidgets(n: LGraphNode): WidgetItem[] {
   return getPromotableWidgets(n).map((w: IBaseWidget) => [n, w])
 }
 

@@ -2,7 +2,6 @@
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -14,6 +13,7 @@ import { useAppModeWidgetResizing } from '@/components/builder/useAppModeWidgetR
 import { getLoaderDropIndicator } from '@/components/builder/useLoaderDropIndicator'
 import { useResolvedSelectedInputs } from '@/components/builder/useResolvedSelectedInputs'
 import WidgetDescription from '@/components/builder/WidgetDescription.vue'
+import { isWidgetLinked } from '@/composables/graph/widgetValue'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { deriveWidgetRenderState } from '@/lib/litegraph/src/utils/widget'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
@@ -24,7 +24,6 @@ import { useApp } from '@/scripts/appInstance'
 import { draggableItemClass } from '@/scripts/ui/draggableList'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
 import { promptRenameWidget } from '@/utils/widgetUtil'
@@ -48,7 +47,6 @@ const executionErrorStore = useExecutionErrorStore()
 const appModeStore = useAppModeStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const widgetValueStore = useWidgetValueStore()
-const linkStore = useLinkStore()
 const maskEditor = useMaskEditor()
 
 const { onPointerDown, onPointerUp } = useAppModeWidgetResizing(
@@ -80,13 +78,6 @@ function ensureSelectedWidgetState(
   )
 }
 
-function isWidgetInputLinked(node: LGraphNode, widgetName: string): boolean {
-  const graph = node.graph
-  const slot = node.inputs?.findIndex((i) => i.widget?.name === widgetName)
-  if (!graph || slot === undefined || slot < 0) return false
-  return linkStore.isInputSlotConnected(graphScopeOf(graph), node.id, slot)
-}
-
 watchEffect(() => {
   for (const entry of resolvedInputs.value) {
     if (entry.status !== 'resolved') continue
@@ -101,7 +92,7 @@ const mappedSelections = computed((): WidgetEntry[] => {
     const { widgetId, node, widget, config } = entry
     if (node.mode !== LGraphEventMode.ALWAYS) return []
 
-    if (isWidgetInputLinked(node, widget.name)) return []
+    if (isWidgetLinked(node, widget)) return []
     const fullNodeData = nodeToNodeData(node, widgetId)
 
     return [
