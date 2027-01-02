@@ -5143,11 +5143,6 @@
       "count": 22
     }
   },
-  "tools/ci/src/cicd/close-retired-cloud.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "tools/ci/src/cicd/custom-node-install.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
