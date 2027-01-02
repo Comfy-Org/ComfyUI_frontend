@@ -517,6 +517,8 @@ export interface ComfyExtension {
 
   onNodeOutputsUpdated?(
     nodeOutputs: Partial<Record<NodeLocatorId, NodeExecutionOutput>>,
+    app?: ComfyApp,
+    replayedNodes?: ReadonlySet<NodeLocatorId>,
   ): void
 
   [key: string]: unknown

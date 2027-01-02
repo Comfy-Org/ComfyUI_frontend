@@ -460,7 +460,9 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       return
     }
     const write = executedWrite(target.node, outputs, options)
-    if (write) writeInstanceOutput(executionId, target.locatorId, write)
+    if (!write) return
+    writeInstanceOutput(executionId, target.locatorId, write)
+    return target.locatorId
   }
 
   function resolveExecutedNode(

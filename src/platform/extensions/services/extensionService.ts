@@ -47,6 +47,7 @@ function argsWithApp(
   args: readonly unknown[],
   app: ComfyApp,
 ): unknown[] {
+  if (method === 'onNodeOutputsUpdated') return [args[0], app, ...args.slice(1)]
   return graphConfigureHooks.has(method)
     ? [...args.slice(0, -1), app, ...args.slice(-1)]
     : [...args, app]

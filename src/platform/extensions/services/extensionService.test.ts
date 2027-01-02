@@ -1,3 +1,4 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import {
   afterEach,
@@ -102,6 +103,22 @@ describe('extension setting initialization', () => {
       expect(onChange).toHaveBeenCalledExactlyOnceWith(false, undefined)
     },
   )
+})
+
+it('keeps the app in the node output hook’s second argument during replay', () => {
+  const service = useExtensionService()
+  const onNodeOutputsUpdated = vi.fn()
+  service.registerExtension({ name: 'test.nodeOutputs', onNodeOutputsUpdated })
+  const outputs = {}
+  const replayedNodes = new Set([createNodeLocatorId(null, 11)])
+
+  service.invokeExtensions('onNodeOutputsUpdated', outputs)
+  service.invokeExtensions('onNodeOutputsUpdated', outputs, replayedNodes)
+
+  expect(onNodeOutputsUpdated.mock.calls).toEqual([
+    [outputs, useApp()],
+    [outputs, useApp(), replayedNodes],
+  ])
 })
 
 describe('invokeExtensionsAsync', () => {
