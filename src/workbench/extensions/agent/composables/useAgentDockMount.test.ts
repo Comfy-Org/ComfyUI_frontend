@@ -815,6 +815,22 @@ describe('useAgentDockMount', () => {
         }
       })
 
+      it('starts no grant re-reads when disposed before the acceptance read adopts', async () => {
+        vi.useFakeTimers()
+        try {
+          const { consent, store, fetchStatusFresh, scope } =
+            mountWithLateGrant(Number.POSITIVE_INFINITY)
+
+          consent.confirmedAcceptances += 1
+          scope.stop()
+          await vi.advanceTimersByTimeAsync(20_000)
+          expect(fetchStatusFresh).toHaveBeenCalledOnce()
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
       it('keeps re-reading for a late grant after one re-read fails', async () => {
         vi.useFakeTimers()
         try {
