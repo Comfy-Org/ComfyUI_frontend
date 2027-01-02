@@ -612,6 +612,70 @@ describe('LGraphCanvas selection', () => {
       expect(onSelectionChange).toHaveBeenCalledTimes(1)
     })
 
+    it('deleteSelected() recomputes the execution order once, not once per node', () => {
+      const c = addNode(graph, 'C', 600, 40)
+      const d = addNode(graph, 'D', 900, 40)
+      canvas.selectItems([a, b, c])
+      const computeOrder = vi.spyOn(graph, 'computeExecutionOrder')
+
+      canvas.deleteSelected()
+
+      expect(computeOrder).toHaveBeenCalledOnce()
+      expect(graph._nodes_in_order).toEqual([d])
+    })
+
+    it('deleteSelected() does not rebuild the order when nothing was removed', () => {
+      const c = addNode(graph, 'C', 600, 40)
+      c.ignore_remove = true
+      canvas.selectItems([c])
+      const computeOrder = vi.spyOn(graph, 'computeExecutionOrder')
+
+      canvas.deleteSelected()
+
+      expect(computeOrder).not.toHaveBeenCalled()
+      expect(graph.getNodeById(c.id)).toBe(c)
+    })
+
+    it('deleteSelected() rebuilds the order even when a deselection hook throws', () => {
+      canvas.selectItems([a, b])
+      canvas.onNodeDeselected = (node) => {
+        const hasLeftGraph = graph.getNodeById(node.id) == null
+        if (hasLeftGraph) throw new Error('hook failed')
+      }
+
+      expect(() => canvas.deleteSelected()).toThrow('hook failed')
+      expect(graph._nodes_in_order).not.toContain(a)
+    })
+
+    it('deleteSelected() does not broadcast from a deselection hook to removed nodes', () => {
+      const received: { node: LGraphNode; attached: boolean }[] = []
+      const record = (node: LGraphNode) => () => {
+        received.push({ node, attached: node.graph != null })
+      }
+      a.onAction = record(a)
+      b.onAction = record(b)
+      canvas.selectItems([a])
+      canvas.onNodeDeselected = () =>
+        graph.sendEventToAllNodes('onAction', ['ping', {}])
+
+      canvas.deleteSelected()
+
+      expect(received).toContainEqual({ node: b, attached: true })
+      expect(received.filter(({ attached }) => !attached)).toEqual([])
+    })
+
+    it('deleteSelected() keeps broadcasting to a node that a removal callback re-adds', () => {
+      canvas.selectItems([a])
+      graph.onNodeRemoved = (node) => graph.add(node)
+      a.onAction = vi.fn()
+
+      canvas.deleteSelected()
+      graph.sendEventToAllNodes('onAction', ['ping', {}])
+
+      expect(graph.nodes).toContain(a)
+      expect(a.onAction).toHaveBeenCalledOnce()
+    })
+
     it('selectItems() preserves incremental hook state and reports one outer change', () => {
       const sizesSeenByHooks: number[] = []
       canvas.onNodeSelected = () =>

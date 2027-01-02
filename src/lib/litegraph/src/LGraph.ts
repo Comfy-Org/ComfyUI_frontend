@@ -320,6 +320,8 @@ export interface LGraphConfig {
 export interface GraphAddOptions {
   /** If true, skip recomputing execution order after adding the node. */
   skipComputeOrder?: boolean
+  /** Append the node to the current execution order instead of recomputing it. Call {@link LGraph.updateExecutionOrder} after the last add. */
+  deferComputeOrder?: boolean
   /** If true, the node will be semi-transparent and follow the cursor until placed or canceled. */
   ghost?: boolean
   /** Mouse event for ghost placement. Used to position node under cursor. */
@@ -332,6 +334,8 @@ export interface GraphRemoveOptions {
   force?: boolean
   /** Keep the subgraph definitions the node references; the caller re-creates the node elsewhere in the same root graph. */
   preserveSubgraphDefinitions?: boolean
+  /** Drop the node from the current execution order instead of recomputing it. Call {@link LGraph.updateExecutionOrder} after the last removal. */
+  skipComputeOrder?: boolean
 }
 
 export interface LGraphExtra extends Dictionary<unknown> {
@@ -1328,7 +1332,14 @@ export class LGraph
 
     if (this.config.align_to_grid) node.alignToGrid()
 
-    if (!shouldSkipComputeOrder) this.updateExecutionOrder()
+    if (opts.deferComputeOrder) {
+      const isRegistered = node.graph === this
+      if (isRegistered && !this._nodes_in_order.includes(node)) {
+        this._nodes_in_order = [...this._nodes_in_order, node]
+      }
+    } else if (!shouldSkipComputeOrder) {
+      this.updateExecutionOrder()
+    }
 
     this.onNodeAdded?.(node)
     this.events.dispatch('node:added', { node })
@@ -1492,7 +1503,11 @@ export class LGraph
     this.afterChange()
     this.change()
 
-    this.updateExecutionOrder()
+    if (!options.skipComputeOrder) {
+      this.updateExecutionOrder()
+    } else if (node.graph !== this) {
+      this._nodes_in_order = this._nodes_in_order.filter((n) => n !== node)
+    }
   }
 
   /**

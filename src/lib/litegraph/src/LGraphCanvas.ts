@@ -4379,21 +4379,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.emitBeforeChange()
     graph.beforeChange()
 
-    this.withSelectionNotificationsSuppressed(() => {
-      for (const item of toDelete) {
-        if (item instanceof LGraphNode) {
-          const node = item
-          if (node.block_delete) continue
-          node.connectInputToOutput()
-          graph.remove(node)
-          this.onNodeDeselected?.(node)
-        } else if (item instanceof LGraphGroup) {
-          graph.remove(item)
-        } else if (item instanceof Reroute) {
-          graph.removeReroute(item.id)
+    let removedNodes = 0
+    try {
+      this.withSelectionNotificationsSuppressed(() => {
+        for (const item of toDelete) {
+          if (item instanceof LGraphNode) {
+            const node = item
+            if (node.block_delete) continue
+            node.connectInputToOutput()
+            graph.remove(node, { skipComputeOrder: true })
+            const wasRemoved = graph.getNodeById(node.id) !== node
+            if (wasRemoved) removedNodes++
+            this.onNodeDeselected?.(node)
+          } else if (item instanceof LGraphGroup) {
+            graph.remove(item)
+          } else if (item instanceof Reroute) {
+            graph.removeReroute(item.id)
+          }
         }
-      }
-    })
+      })
+    } finally {
+      if (removedNodes > 0) graph.updateExecutionOrder()
+    }
 
     applyCanvasSelection(this, { type: 'selection.clear' })
     this.current_node = null
