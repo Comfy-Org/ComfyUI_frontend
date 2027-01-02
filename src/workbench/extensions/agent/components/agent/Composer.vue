@@ -560,12 +560,6 @@ const comfySkillMentionStatus = computed(() => {
   }
   return undefined
 })
-const showEmptyMentionStatus = computed(
-  () =>
-    !mentionHasResults.value &&
-    !userSkillMentionStatus.value &&
-    !comfySkillMentionStatus.value,
-)
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills'
     ? skillsEmptyLabel()
@@ -575,6 +569,24 @@ const emptyMentionLabel = computed(() =>
           : 'agent.noNodesToReference',
       ),
 )
+
+const mentionStatuses = computed(() => {
+  const catalogs: { label: string; retryable: boolean; retry?: () => void }[] =
+    []
+  if (userSkillMentionStatus.value)
+    catalogs.push({
+      ...userSkillMentionStatus.value,
+      retry: () => skills.ensurePacks(),
+    })
+  if (comfySkillMentionStatus.value)
+    catalogs.push({
+      ...comfySkillMentionStatus.value,
+      retry: () => builtinSkills.refreshSkills(),
+    })
+  return mentionHasResults.value || catalogs.length > 0
+    ? catalogs
+    : [{ label: emptyMentionLabel.value, retryable: false }]
+})
 
 function skillsEmptyLabel(): string {
   if (skills.catalogUnavailable) return t('agent.skillsUnavailable')
@@ -838,20 +850,11 @@ defineExpose({
           @description-dismiss="onDescriptionDismiss"
         />
         <MentionMenuStatus
-          v-if="showEmptyMentionStatus"
-          :label="emptyMentionLabel"
-        />
-        <MentionMenuStatus
-          v-if="userSkillMentionStatus"
-          :label="userSkillMentionStatus.label"
-          :retryable="userSkillMentionStatus.retryable"
-          @retry="skills.ensurePacks()"
-        />
-        <MentionMenuStatus
-          v-if="comfySkillMentionStatus"
-          :label="comfySkillMentionStatus.label"
-          :retryable="comfySkillMentionStatus.retryable"
-          @retry="builtinSkills.refreshSkills()"
+          v-for="status in mentionStatuses"
+          :key="status.label"
+          :label="status.label"
+          :retryable="status.retryable"
+          @retry="status.retry?.()"
         />
       </div>
 
