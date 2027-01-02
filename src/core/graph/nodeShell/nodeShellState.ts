@@ -86,6 +86,18 @@ export function setTrackedNodeState<K extends keyof NodeState>(
 }
 
 /**
+ * Moves a configurable own `id` data property (e.g. an `id` class field on a
+ * node subclass) back through the id accessor. Any other own `id` is left
+ * as it is.
+ */
+export function restoreShadowedNodeId(node: LGraphNode): void {
+  const own = Object.getOwnPropertyDescriptor(node, 'id')
+  if (!own || !('value' in own) || !own.configurable) return
+  Reflect.deleteProperty(node, 'id')
+  node.id = own.value
+}
+
+/**
  * Registers a node's shell state into {@link useNodeDataStore} and adopts the
  * store's proxy as {@link LGraphNode._state}. Call wherever a node joins a
  * graph. Returns `false` on an id collision within the owning root graph —
