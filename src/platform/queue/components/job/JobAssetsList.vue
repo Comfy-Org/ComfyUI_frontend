@@ -6,6 +6,7 @@
     :aria-label="hasJobRows ? $t('g.jobs') : undefined"
     v-bind="$attrs"
     data-testid="job-assets-list"
+    data-part="job-list"
     :class="
       cn('h-full overflow-y-auto', reserveSelectionBarSpace ? 'pb-18' : 'pb-4')
     "
@@ -15,6 +16,7 @@
       <template v-for="{ row, virtualItem } in virtualRows" :key="row.key">
         <div
           v-if="row.type === 'header'"
+          data-part="job-group-label"
           class="px-3 pb-2 text-xs leading-none text-muted-foreground"
           :style="getVirtualRowStyle(virtualItem)"
         >
@@ -32,6 +34,8 @@
             @mouseleave="onJobLeave(row.job.id)"
           >
             <AssetsListItem
+              data-part="job-row"
+              :data-state="row.job.state"
               :class="
                 cn(
                   'size-full shrink-0 cursor-default text-foreground transition-colors hover:bg-accent',

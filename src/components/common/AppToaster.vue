@@ -131,6 +131,7 @@ const icons = {
       :duration="item.duration"
       data-testid="toast"
       :data-toast-kind="item.kind"
+      data-part="toast"
       @escape-key-down="preserveToastOnEscape($event, item.id)"
       @update:open="updateToastOpen(item.id, $event)"
     >
@@ -168,6 +169,7 @@ const icons = {
         (hotkey) => t('toastMessages.notificationsViewportLabel', { hotkey })
       "
       data-testid="toast-viewport"
+      data-part="toaster"
     />
   </ToastProvider>
 </template>

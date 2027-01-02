@@ -1,5 +1,6 @@
 <template>
   <div
+    data-part="job-details"
     class="w-[300px] min-w-[260px] rounded-lg border bg-background shadow-md"
   >
     <div class="flex items-center border-b p-4">

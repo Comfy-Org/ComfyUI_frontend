@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3 p-2">
+  <div data-part="queue-overlay-active" class="flex flex-col gap-3 p-2">
     <div class="flex flex-col gap-1">
       <div
         class="relative h-2 w-full overflow-hidden rounded-full border bg-background"

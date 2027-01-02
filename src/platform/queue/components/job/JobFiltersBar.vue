@@ -1,5 +1,8 @@
 <template>
-  <div class="flex items-center justify-between gap-2 px-3">
+  <div
+    data-part="job-filters"
+    class="flex items-center justify-between gap-2 px-3"
+  >
     <JobFilterTabs
       :selected-job-tab="selectedJobTab"
       :has-failed-jobs="hasFailedJobs"

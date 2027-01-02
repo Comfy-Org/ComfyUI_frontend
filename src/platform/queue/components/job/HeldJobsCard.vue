@@ -3,6 +3,7 @@
     v-if="visible"
     role="status"
     data-testid="held-jobs-card"
+    data-part="held-jobs-card"
     class="mx-3 flex items-start gap-3 rounded-lg border bg-background p-4 shadow-lg"
   >
     <i

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="props.settingGroups.length > 0">
+  <div v-if="props.settingGroups.length > 0" data-part="settings-panel">
     <SettingGroup
       v-for="(group, i) in props.settingGroups"
       :key="group.label"

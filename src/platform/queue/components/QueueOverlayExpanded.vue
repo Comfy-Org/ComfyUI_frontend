@@ -1,5 +1,5 @@
 <template>
-  <div class="flex w-full flex-col gap-4">
+  <div data-part="queue-overlay-expanded" class="flex w-full flex-col gap-4">
     <QueueOverlayHeader
       :header-title="headerTitle"
       :queued-count="queuedCount"
