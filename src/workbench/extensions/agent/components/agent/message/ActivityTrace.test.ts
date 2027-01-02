@@ -188,6 +188,30 @@ describe('ActivityTrace', () => {
     })
   })
 
+  it.for([
+    { part: { command: "bob's_a&b.py" }, label: "Running bob's_a&b.py" },
+    { part: { download: "bob's_a&b.pt" }, label: "Downloading bob's_a&b.pt" },
+    {
+      part: { command: "bob's_a&b.py", state: 'done', ok: true },
+      label: "Ran bob's_a&b.py",
+    },
+    {
+      part: { download: "bob's_a&b.pt", state: 'done', ok: true },
+      label: "Downloaded bob's_a&b.pt",
+    },
+  ] as const)('shows the name as written in "$label"', ({ part, label }) => {
+    renderTrace([
+      {
+        type: 'tool',
+        callId: 'bash-1',
+        name: 'bash',
+        state: 'streaming',
+        ...part,
+      },
+    ])
+    expect(screen.getByText(label)).toBeTruthy()
+  })
+
   describe('command name of a bash call', () => {
     const command = 'python train.py'
 
