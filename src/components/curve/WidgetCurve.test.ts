@@ -1,3 +1,6 @@
+import type { CurveData } from '@comfyorg/graph-model/curve'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,10 +12,7 @@ import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/compo
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-import type { CurveData } from '@comfyorg/graph-model/curve'
 import WidgetCurve from './WidgetCurve.vue'
 
 const i18n = createI18n({

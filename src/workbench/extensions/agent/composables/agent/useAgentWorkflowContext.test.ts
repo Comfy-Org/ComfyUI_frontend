@@ -1,15 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
 import {
   markDocumentCaughtUp,

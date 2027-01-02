@@ -1,5 +1,4 @@
-import { expect, mergeTests } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   nestedSubgraphTopologies,
@@ -7,7 +6,7 @@ import {
 } from '@e2e/fixtures/data/subgraphTopologies'
 import { subgraphBreadcrumbFixture } from '@e2e/fixtures/helpers/SubgraphBreadcrumbHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, subgraphBreadcrumbFixture)
 

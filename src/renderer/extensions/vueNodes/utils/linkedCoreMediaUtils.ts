@@ -1,6 +1,7 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { isInputPreviewOutput } from '@/utils/nodeOutputUtil'
 
 const LINKED_CORE_MEDIA_LOADERS = {

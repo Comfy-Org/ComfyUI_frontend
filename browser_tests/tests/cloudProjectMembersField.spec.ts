@@ -1,6 +1,3 @@
-import type { Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
   waitForCloudApp,
@@ -8,6 +5,8 @@ import {
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Locator } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

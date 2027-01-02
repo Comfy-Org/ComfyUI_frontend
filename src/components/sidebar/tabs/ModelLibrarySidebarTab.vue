@@ -107,33 +107,34 @@
 </template>
 
 <script setup lang="ts">
-import { createTermSearch } from '@/platform/searchRanking/termSearch'
+import Button from '@comfyorg/design-system/button/Button'
+import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import TreeExplorer from '@/components/common/TreeExplorer.vue'
-import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
-import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
+import ElectronDownloadItems from '@/components/sidebar/tabs/modelLibrary/ElectronDownloadItems.vue'
+import ModelPreview from '@/components/sidebar/tabs/modelLibrary/ModelPreview.vue'
 import {
   MODEL_SEARCH_ROW_KEYS,
   modelSearchAgentContext,
 } from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import ElectronDownloadItems from '@/components/sidebar/tabs/modelLibrary/ElectronDownloadItems.vue'
-import ModelPreview from '@/components/sidebar/tabs/modelLibrary/ModelPreview.vue'
 import WorkspaceLibrarySection from '@/components/sidebar/tabs/modelLibrary/WorkspaceLibrarySection.vue'
-import Button from '@comfyorg/design-system/button/Button'
+import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
+import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { isDesktop } from '@/platform/distribution/types'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import type { ComfyModelDef } from '@/stores/modelStore'
 import {
   ModelFolder,
@@ -143,7 +144,6 @@ import {
 } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
-import { isDesktop } from '@/platform/distribution/types'
 import { buildTree } from '@/utils/treeUtil'
 
 const modelStore = useModelStore()

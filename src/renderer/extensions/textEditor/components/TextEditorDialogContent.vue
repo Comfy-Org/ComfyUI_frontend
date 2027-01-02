@@ -14,10 +14,9 @@
 </template>
 
 <script setup lang="ts">
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { TextareaHTMLAttributes } from 'vue'
 import { nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 const {
   readText,

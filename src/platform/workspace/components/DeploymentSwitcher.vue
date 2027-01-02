@@ -81,7 +81,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { cn } from '@comfyorg/tailwind-utils'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
@@ -94,12 +97,9 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   DEPLOYMENT_LISTING_FOCUS_RETRY_MS,
   DEPLOYMENT_START_POLL_MS,
@@ -114,8 +114,8 @@ import {
   COMFY_CLOUD_ROW,
   useDeploymentLabels,
 } from '@/platform/workspace/composables/useDeploymentLabels'
-import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
+import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
 import {
@@ -124,14 +124,14 @@ import {
 } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import type { UnsavedWorkPrompt } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { openCreateCustomDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
-import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
-import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   DEPLOYMENT_SWITCH_CANCELED,

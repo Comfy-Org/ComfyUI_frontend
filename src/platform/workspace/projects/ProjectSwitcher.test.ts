@@ -6,13 +6,13 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,

@@ -23,9 +23,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { computed } from 'vue'
 
 const { name } = defineProps<{ name: string; email: string; you?: boolean }>()
 

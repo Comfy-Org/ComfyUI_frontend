@@ -1,31 +1,31 @@
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import {
-  canManageBillingFact,
-  runDeniedPaymentPastDueFact,
-  serveBillingNotices,
-} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
-import { createI18n } from 'vue-i18n'
-
-import type {
-  BillingPortalOutcome,
-  SubscriptionInfo,
-} from '@/platform/billing/composables/types'
+import type { PlanCommandOutcome } from '@comfyorg/account-core/billing'
 import type {
   BillingStatus,
   BillingTopUpDenial,
   RenewalInvoice,
 } from '@comfyorg/billing-core'
 import type { WorkspaceWithRole } from '@comfyorg/ingest-types'
-import type { PlanCommandOutcome } from '@comfyorg/account-core/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
+import {
+  canManageBillingFact,
+  runDeniedPaymentPastDueFact,
+  serveBillingNotices,
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type {
+  BillingPortalOutcome,
+  SubscriptionInfo,
+} from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 interface Subscription {
   hasFunds: boolean

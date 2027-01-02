@@ -2,19 +2,19 @@ import type {
   CreateDeployBundleResponse,
   DeployToCloudError,
 } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { t } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useInstallationDeploy } from '@/platform/workflow/deploy/composables/useInstallationDeploy'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/scripts/api'))

@@ -1,5 +1,7 @@
-import { expect } from '@playwright/test'
-
+import type {
+  AssetMetadata,
+  AsyncUploadResponse,
+} from '@comfyorg/assets-core/schema'
 import type {
   Asset,
   GetModelFoldersResponse,
@@ -13,11 +15,8 @@ import {
 } from '@e2e/fixtures/data/assetFixtures'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
-import type {
-  AssetMetadata,
-  AsyncUploadResponse,
-} from '@comfyorg/assets-core/schema'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const CLOUD_ASSETS: Asset[] = [STABLE_CHECKPOINT, UNSUPPORTED_QWEN_TTS]

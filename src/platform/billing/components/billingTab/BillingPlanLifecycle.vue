@@ -30,9 +30,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
 import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
@@ -45,6 +42,9 @@ import type {
   PlanLifecycleIntent,
   PlanRowState,
 } from '@comfyorg/account-core/billing'
+import Button from '@comfyorg/design-system/button/Button'
+import { computed, shallowRef } from 'vue'
+
 import BillingPlanConfirmDialog from '@/platform/billing/components/billingTab/BillingPlanConfirmDialog.vue'
 import { usePlanLifecycleCommands } from '@/platform/billing/components/billingTab/usePlanLifecycleCommands'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'

@@ -1,6 +1,6 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { take, uniqBy } from 'es-toolkit'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { productLink } from '@/platform/links/productLink'
 
 export const CURATED_TEMPLATE_IDS = [

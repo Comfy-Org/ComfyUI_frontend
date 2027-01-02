@@ -1,5 +1,3 @@
-import { afterEach, describe, expect, it } from 'vitest'
-
 import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
@@ -10,6 +8,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   catalogRanges,

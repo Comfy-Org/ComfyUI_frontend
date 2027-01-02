@@ -1,6 +1,7 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { isMediaUploadComboInput } from '@comfyorg/object-info-parser'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyExtension } from '@/types/comfy'
 
 const createUploadInput = (

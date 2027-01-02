@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { FAR_VIDEO, test } from '@e2e/fixtures/assetDetailsVideoThumbsFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Asset details filmstrip video thumbnails',

@@ -1,3 +1,4 @@
+import { test as baseTest } from '@/lib/litegraph/src/__fixtures__/testExtensions'
 // oxlint-disable no-empty-pattern
 import type {
   LGraph,
@@ -5,8 +6,6 @@ import type {
   SubgraphEventMap,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-
-import { test as baseTest } from '@/lib/litegraph/src/__fixtures__/testExtensions'
 
 const test = baseTest.extend({
   subgraphState: [

@@ -1,10 +1,9 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
-
 import ColorPickerPanel from '@comfyorg/design-system/color-picker/ColorPickerPanel'
 import type { HSVA } from '@comfyorg/design-system/lib/color-picker/types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
 
 function renderPanel(initial: HSVA, mode: 'hex' | 'rgba' = 'hex') {
   const hsva = ref<HSVA>(initial)

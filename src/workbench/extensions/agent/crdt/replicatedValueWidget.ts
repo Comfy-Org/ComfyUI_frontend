@@ -1,5 +1,5 @@
-import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 
 export function isReplicatedValueWidget(
   widget: IBaseWidget | undefined,

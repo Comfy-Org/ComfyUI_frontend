@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
 
 import { definePublishedPackageConfig } from '@comfyorg/published-package-build'
+import { defineConfig } from 'vite'
 
 export default defineConfig(
   definePublishedPackageConfig({

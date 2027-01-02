@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { zPreviewSubscribeRequest } from '@comfyorg/ingest-types/zod'
+import type { Locator, Page } from '@playwright/test'
 
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test } from './fixtures/test'

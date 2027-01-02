@@ -1,11 +1,11 @@
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   Bounds,
   CompassCorners,
   Point2D,
   Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 interface SnapStep {
   snapToGrid: boolean

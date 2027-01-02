@@ -1,8 +1,10 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia, storeToRefs } from 'pinia'
 import type { Pinia } from 'pinia'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -15,28 +17,8 @@ import {
 import { defineComponent, nextTick, provide, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { testI18n } from '@/utils/__tests__/testI18n'
+import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  createTestCanvasElement,
-  createTestDragAndScale,
-} from '@/utils/__tests__/canvasTestUtils'
-import { app } from '@/scripts/app'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
-import { isLGraphNode } from '@/utils/litegraphUtil'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -44,20 +26,37 @@ import type {
   LGraphCanvas,
   Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
+import { useDialogStore } from '@/stores/dialogStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import {
+  createTestCanvasElement,
+  createTestDragAndScale,
+} from '@/utils/__tests__/canvasTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import {
   nodeError,
   runtimeError,
   validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
-import { useFocusNode } from '@/composables/canvas/useFocusNode'
-import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
-
-import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
+import { testI18n } from '@/utils/__tests__/testI18n'
+import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
+import { isLGraphNode } from '@/utils/litegraphUtil'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

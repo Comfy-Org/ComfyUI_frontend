@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -12,8 +12,8 @@ import type {
 import { openWorkflowOnCloud } from '@/platform/openOnCloud/openWorkflowOnCloud'
 import { serializeRootGraph } from '@/platform/openOnCloud/serializeRootGraph'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { defaultGraph } from '@/scripts/defaultGraph'
 import { api } from '@/scripts/api'
+import { defaultGraph } from '@/scripts/defaultGraph'
 
 const distribution = vi.hoisted(() => ({ isDesktop: false }))
 const revalidateGrant = vi.hoisted(() => vi.fn<() => Promise<boolean>>())

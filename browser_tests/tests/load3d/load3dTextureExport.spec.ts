@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises'
 
-import { expect } from '@playwright/test'
-
 import { load3dViewerTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
 import { embeddedPngSizes } from '@e2e/fixtures/utils/embeddedPngSizes'
+import { expect } from '@playwright/test'
 
 test.describe('Load3D texture export', { tag: '@vue-nodes' }, () => {
   test('exports full resolution textures after the viewer shared the model', async ({

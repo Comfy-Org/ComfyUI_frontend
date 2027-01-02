@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
@@ -11,8 +11,9 @@ import {
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+
 import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()

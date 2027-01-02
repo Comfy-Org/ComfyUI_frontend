@@ -1,7 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import Input from '@comfyorg/design-system/input/Input'
 import Switch from '@comfyorg/design-system/switch/Switch'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import Field from './Field.vue'
 import FieldDescription from './FieldDescription.vue'

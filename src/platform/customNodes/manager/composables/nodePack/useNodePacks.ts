@@ -1,8 +1,8 @@
 import { get, useAsyncState } from '@vueuse/core'
 import type { Ref } from 'vue'
 
-import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { UseNodePacksOptions } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 
 export const useNodePacks = (
   packsIds: string[] | Ref<string[]>,

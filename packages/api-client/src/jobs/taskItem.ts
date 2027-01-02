@@ -1,8 +1,9 @@
-import type { APITaskType, JobListItem, TaskType } from './jobTypes'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
 import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
+
+import type { APITaskType, JobListItem, TaskType } from './jobTypes'
 enum TaskItemDisplayStatus {
   Running = 'Running',
   Pending = 'Pending',

@@ -1,7 +1,7 @@
-import { effectScope, toValue } from 'vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, toValue } from 'vue'
+
 import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { api } from '@/scripts/api'
 

@@ -1,6 +1,6 @@
 import { canSetUpAutoTopUp } from '@comfyorg/account-core/billing'
-
 import { useTelemetry } from '@comfyorg/telemetry'
+
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {

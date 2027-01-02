@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
+import { expect } from '@playwright/test'
 
 test.describe('Save a never-saved workflow', { tag: ['@ui'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {

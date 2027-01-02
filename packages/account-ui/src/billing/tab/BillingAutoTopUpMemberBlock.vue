@@ -44,9 +44,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import type { AutoTopUpStatusLabel } from './autoTopUpCardView'
 import { autoTopUpMemberView } from './autoTopUpMemberView'

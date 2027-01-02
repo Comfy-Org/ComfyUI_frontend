@@ -1,9 +1,9 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   captureCanvasRegion,

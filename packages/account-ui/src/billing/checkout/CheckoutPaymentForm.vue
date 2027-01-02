@@ -43,6 +43,7 @@ import type {
   StripePaymentCopy,
   StripePaymentPhase,
 } from '#/billing/stripe/stripePaymentPhase'
+
 import CheckoutButton from './CheckoutButton.vue'
 
 const {

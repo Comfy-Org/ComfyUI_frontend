@@ -43,16 +43,16 @@
 </template>
 
 <script setup lang="ts">
+import Input from '@comfyorg/design-system/input/Input'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 
 import Loader from '@/components/loader/Loader.vue'
-import Input from '@comfyorg/design-system/input/Input'
 import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   INPUT_EXCLUDED_PROPS,
   filterWidgetProps,

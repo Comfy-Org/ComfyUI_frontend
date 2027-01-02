@@ -1,6 +1,5 @@
-import type { ConsoleMessage, Page, TestInfo } from '@playwright/test'
-
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { ConsoleMessage, Page, TestInfo } from '@playwright/test'
 
 import { CUSTOM_NODE_LOAD_ERROR_TYPE } from '@/platform/telemetry/customNodeLoadTelemetry'
 

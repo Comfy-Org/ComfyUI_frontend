@@ -1,17 +1,16 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+
+import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
+import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-
-import { render, screen } from '@testing-library/vue'
-import { computed } from 'vue'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
-import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
-import { fromPartial } from '@total-typescript/shoehorn'
 import type { WidgetValueBinding } from '@/utils/widgetBinding'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const WidgetGridProbe = {
   props: ['processedWidgets'],

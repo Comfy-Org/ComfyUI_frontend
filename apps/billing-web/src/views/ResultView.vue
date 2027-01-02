@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
-
 import { isTerminal } from '@comfyorg/account-core/billing'
 import {
   CheckoutSteps,
@@ -11,6 +7,9 @@ import {
 } from '@comfyorg/account-ui/billing'
 import type { BillingOutcome } from '@comfyorg/billing-contract'
 import { billingIntentPath } from '@comfyorg/billing-contract'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 
 import HostedSurface from '@/components/HostedSurface.vue'
 import { useHostedCopy } from '@/composables/useHostedCopy'

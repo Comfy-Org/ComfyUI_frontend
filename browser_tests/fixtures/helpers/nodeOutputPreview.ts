@@ -1,8 +1,7 @@
-import type { Page } from '@playwright/test'
-
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { Page } from '@playwright/test'
 
 export const addSaveVideo = async (comfyPage: ComfyPage) =>
   (await comfyPage.nodeOps.addNode('SaveVideo', undefined, { x: 300, y: 150 }))

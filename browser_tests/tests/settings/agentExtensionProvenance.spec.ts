@@ -1,5 +1,4 @@
 import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
-
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { extensionTest as test } from '@e2e/fixtures/extensionFixture'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'

@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 const bookmarksSettingId = 'Comfy.NodeLibrary.Bookmarks.V2'
 const bookmarksCustomizationSettingId =

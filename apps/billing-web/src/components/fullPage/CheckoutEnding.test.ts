@@ -1,12 +1,11 @@
+import type { CapabilityDenialReason } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 
-import type { CapabilityDenialReason } from '@comfyorg/account-core/billing'
-
 import type { EndingScreen } from '@/checkout/endingScreen'
 import { endingOf } from '@/checkout/endingScreen'
-import type { EndingPlan } from '@/components/fullPage/EndingPlanCard.vue'
 import CheckoutEnding from '@/components/fullPage/CheckoutEnding.vue'
+import type { EndingPlan } from '@/components/fullPage/EndingPlanCard.vue'
 import { createBillingI18n } from '@/i18n'
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { MentionMatch } from '@/workbench/extensions/agent/composables/agent/useAgentMentionPicker'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+
 import MentionMenuItem from './MentionMenuItem.vue'
 
 const {

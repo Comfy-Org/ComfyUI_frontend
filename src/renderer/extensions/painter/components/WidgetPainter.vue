@@ -275,21 +275,21 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, useTemplateRef } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Slider from '@comfyorg/design-system/slider/Slider'
-import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import {
-  PAINTER_TOOLS,
-  usePainter,
-} from '@/renderer/extensions/painter/composables/usePainter'
-import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { toHexFromFormat } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useElementSize } from '@vueuse/core'
+import { computed, useTemplateRef } from 'vue'
+
+import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
+import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
+import {
+  PAINTER_TOOLS,
+  usePainter,
+} from '@/renderer/extensions/painter/composables/usePainter'
 
 const { nodeId, widgetId } = defineProps<{
   nodeId: NodeId

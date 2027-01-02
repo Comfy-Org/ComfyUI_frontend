@@ -1,3 +1,10 @@
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  Point2D,
+  PointTuple,
+  Rect,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { clamp, mean } from 'es-toolkit'
 import { computed } from 'vue'
 
@@ -12,13 +19,6 @@ import type {
   SelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type {
-  Point2D,
-  PointTuple,
-  Rect,
-} from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraph, LGraphNode, Reroute } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

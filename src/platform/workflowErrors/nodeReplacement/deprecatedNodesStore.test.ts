@@ -1,3 +1,5 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
@@ -11,8 +13,6 @@ import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplaceme
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { app } from '@/scripts/app'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const deprecatedTypes = new Set([
   'ImageBatch',

@@ -1,6 +1,6 @@
+import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 

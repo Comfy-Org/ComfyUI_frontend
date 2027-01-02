@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
-import BillingPlanRow from './BillingPlanRow.vue'
 import { planRowCopy } from './__fixtures__/copy'
+import BillingPlanRow from './BillingPlanRow.vue'
 
 const meta: Meta<typeof BillingPlanRow> = {
   title: 'Account UI/Billing/BillingPlanRow',

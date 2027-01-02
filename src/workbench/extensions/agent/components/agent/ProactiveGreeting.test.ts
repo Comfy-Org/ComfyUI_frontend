@@ -1,12 +1,13 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { nextTick } from 'vue'
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { i18n } from '@/i18n'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
+
 import EmptyState from './EmptyState.vue'
 
 describe('approved proactive variants', () => {

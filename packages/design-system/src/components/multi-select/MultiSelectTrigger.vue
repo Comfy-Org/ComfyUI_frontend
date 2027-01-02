@@ -47,16 +47,15 @@
 </template>
 
 <script setup lang="ts">
-import type { ClassValue } from 'cva'
-import { ComboboxAnchor, ComboboxTrigger } from 'reka-ui'
-
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
 import {
   selectCountBadgeClass,
   selectDropdownClass,
   selectTriggerVariants,
 } from '@comfyorg/design-system/select.variants'
 import { cn } from '@comfyorg/tailwind-utils'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import type { ClassValue } from 'cva'
+import { ComboboxAnchor, ComboboxTrigger } from 'reka-ui'
 
 defineOptions({ inheritAttrs: false })
 

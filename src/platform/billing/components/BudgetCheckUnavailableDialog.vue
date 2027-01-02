@@ -42,12 +42,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useNow } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Button from '@comfyorg/design-system/button/Button'
 
 const { availableAt, onTryAgain, onClose } = defineProps<{
   availableAt: number

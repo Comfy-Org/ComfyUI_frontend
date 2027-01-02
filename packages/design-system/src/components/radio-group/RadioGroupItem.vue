@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { reactiveOmit } from '@vueuse/core'
 import type { RadioGroupItemEmits, RadioGroupItemProps } from 'reka-ui'
 import {
@@ -7,8 +8,6 @@ import {
   useForwardPropsEmits,
 } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const props = defineProps<
   RadioGroupItemProps & { class?: HTMLAttributes['class'] }

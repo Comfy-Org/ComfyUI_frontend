@@ -1,7 +1,7 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 
 import {
   LOCAL_FREE_USE_PLACEMENT,

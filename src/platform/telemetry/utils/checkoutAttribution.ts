@@ -1,7 +1,7 @@
+import type { CheckoutAttributionMetadata } from '@comfyorg/telemetry/types'
 import { isPlainObject } from 'es-toolkit'
 import { withTimeout } from 'es-toolkit/promise'
 
-import type { CheckoutAttributionMetadata } from '@comfyorg/telemetry/types'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 type GaIdentity = {

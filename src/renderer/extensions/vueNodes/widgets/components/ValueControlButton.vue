@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { camelCase } from 'es-toolkit'
 import { useI18n } from 'vue-i18n'
 
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { mode } = defineProps<{
   mode: ValueControlMode

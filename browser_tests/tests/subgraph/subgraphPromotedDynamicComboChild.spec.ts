@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
-import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Promoted dynamic combo child widget',

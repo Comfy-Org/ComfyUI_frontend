@@ -1,6 +1,5 @@
-import { render, screen } from '@testing-library/vue'
-
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
+import { render, screen } from '@testing-library/vue'
 
 import type { HandoffState } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'

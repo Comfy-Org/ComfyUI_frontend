@@ -1,55 +1,53 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { escapeRegExp } from 'es-toolkit'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import type {
-  DeploymentCompatibility,
-  WorkspaceDeployment,
-  WorkspaceDeploymentList,
-} from '@/platform/workspace/api/workspaceApi'
-
-import enMessages from '@/locales/en/main.json'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import enMessages from '@/locales/en/main.json'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_START_POLL_MS,
   DEPLOYMENT_VERSION_WATCH_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import type {
+  DeploymentCompatibility,
+  WorkspaceDeployment,
+  WorkspaceDeploymentList,
+} from '@/platform/workspace/api/workspaceApi'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type {
   BuildStage,
   FollowedBuild,
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
-import { useDialogStore } from '@/stores/dialogStore'
 import { api } from '@/scripts/api'
-
-import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import DeploymentSwitcher from './DeploymentSwitcher.vue'
 

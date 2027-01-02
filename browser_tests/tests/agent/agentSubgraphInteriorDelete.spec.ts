@@ -1,8 +1,5 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import type { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -12,7 +9,6 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS,
@@ -22,7 +18,9 @@ import {
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)

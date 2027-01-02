@@ -1,5 +1,4 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
+import template from '@e2e/assets/subgraphs/agent-shared-seed.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -9,15 +8,17 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import {
   AGENT_SUBGRAPH_WORKFLOW_ID as workflowId,
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
-import template from '@e2e/assets/subgraphs/agent-shared-seed.json' with { type: 'json' }
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
 import messages from '@/locales/en/main.json' with { type: 'json' }
 
 const rejection = 'Widget edit was rejected and was not saved'

@@ -2,18 +2,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 
-import type {
-  SessionClient,
-  SessionRequestOptions,
-  SessionSnapshot,
-} from '#/core/session'
-import type { AccountCredential, SessionResult } from '#/core/sessionContracts'
 import { makeClient } from '#/core/__fixtures__/sessionClientFixture'
 import {
   manualIdentity,
   mintBody,
   testUser,
 } from '#/core/__fixtures__/sessionFakes'
+import type {
+  SessionClient,
+  SessionRequestOptions,
+  SessionSnapshot,
+} from '#/core/session'
+import type { AccountCredential, SessionResult } from '#/core/sessionContracts'
+
 import type { BillingHttpResponse, BillingResult } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
 import { createCredentialedBillingTransport } from './credentialedTransport'

@@ -1,9 +1,8 @@
+import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 const CONVERSATION_CASE = 'agent-rec-three-sequential-adds'
 const MARKER_NODE_ID = 424242

@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { agentTurnLockTest as test } from '@e2e/fixtures/agentTurnLockFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import { expect } from '@playwright/test'
 
 test.use({ connectWebSocketToServer: false })
 

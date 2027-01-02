@@ -1,3 +1,4 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { watch } from 'vue'
 import type { Ref } from 'vue'
 
@@ -7,7 +8,6 @@ import { getMinimapExecutionStates } from '@/renderer/extensions/minimap/data/mi
 import type { MinimapChange } from '@/renderer/extensions/minimap/types'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 function quantize(value: number): number {
   return Number.isFinite(value) ? Math.round(value * 8) : 0

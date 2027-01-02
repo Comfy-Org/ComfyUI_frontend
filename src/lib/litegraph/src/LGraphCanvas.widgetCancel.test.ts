@@ -1,3 +1,4 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -7,7 +8,6 @@ import {
   pointerEvent,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 function pressLegacyWidget() {
   const graph = new LGraph()

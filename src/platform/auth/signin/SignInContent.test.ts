@@ -1,9 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import SignInContent from '@/platform/auth/signin/SignInContent.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
@@ -11,6 +10,7 @@ import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import SignInContent from '@/platform/auth/signin/SignInContent.vue'
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 

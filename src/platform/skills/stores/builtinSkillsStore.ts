@@ -1,7 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'

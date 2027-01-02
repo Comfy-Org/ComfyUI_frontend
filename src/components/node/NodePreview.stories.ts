@@ -1,6 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import NodePreview from './NodePreview.vue'
 

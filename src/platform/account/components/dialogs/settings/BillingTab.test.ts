@@ -1,60 +1,58 @@
-import { render, screen, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, effectScope, nextTick, reactive, ref } from 'vue'
-import { createI18n } from 'vue-i18n'
-
-import type {
-  BillingCapabilitiesResponse,
-  HostedTopupCheckout,
-  SubscriptionPaymentRecovery,
-  SubscriptionState,
-} from '@comfyorg/ingest-types'
 import { selectBillingBanners } from '@comfyorg/account-ui/billing'
 import type {
   AutoTopUpMemberView,
   BillingBannerKind,
   BillingBannerView,
 } from '@comfyorg/account-ui/billing'
-
-import { i18n } from '@/i18n'
-import enMessages from '@/locales/en/main.json'
-import { onBillingRefresh } from '@/platform/billing/billingRefresh'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import type {
-  BalanceInfo,
-  SubscriptionInfo,
-} from '@/platform/billing/composables/types'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-import {
-  servedBillingNoticeAudience,
-  servedEndingNoticeStartsAt,
-} from '@/platform/billing/composables/__mocks__/servedBillingNotices'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type {
   BillingTopUpDenial,
   Plan,
   RenewalInvoice,
 } from '@comfyorg/billing-core'
+import type {
+  BillingCapabilitiesResponse,
+  HostedTopupCheckout,
+  SubscriptionPaymentRecovery,
+  SubscriptionState,
+} from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, effectScope, nextTick, reactive, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { i18n } from '@/i18n'
+import enMessages from '@/locales/en/main.json'
+import BillingTab from '@/platform/account/components/dialogs/settings/BillingTab.vue'
 import { activateBillingScope } from '@/platform/billing/__tests__/activateBillingScope'
+import { billingApi } from '@/platform/billing/api/billingApi'
+import { onBillingRefresh } from '@/platform/billing/billingRefresh'
+import {
+  servedBillingNoticeAudience,
+  servedEndingNoticeStartsAt,
+} from '@/platform/billing/composables/__mocks__/servedBillingNotices'
+import type {
+  BalanceInfo,
+  SubscriptionInfo,
+} from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
-import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
-import BillingTab from '@/platform/account/components/dialogs/settings/BillingTab.vue'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({

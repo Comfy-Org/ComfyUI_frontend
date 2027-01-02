@@ -1,13 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { ConfigProvider } from 'reka-ui'
-import { describe, expect, it } from 'vitest'
-import { ref } from 'vue'
-
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { ConfigProvider } from 'reka-ui'
+import { describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 
 describe('DialogPortal', () => {
   it('reopens after a later dialog and accepts input', async () => {

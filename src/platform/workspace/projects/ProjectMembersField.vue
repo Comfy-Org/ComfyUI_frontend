@@ -145,18 +145,17 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import type { ProjectMemberInput } from '@comfyorg/ingest-types'
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
 import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutocomplete'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
+import type { ProjectMemberInput } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import MemberIdentity from '@/platform/workspace/projects/MemberIdentity.vue'
 import { chipKeyOutcome } from '@/platform/workspace/projects/chipKeyboard'
+import MemberIdentity from '@/platform/workspace/projects/MemberIdentity.vue'
 import {
   DEFAULT_PROJECT_ROLE,
   projectRoleOptions,

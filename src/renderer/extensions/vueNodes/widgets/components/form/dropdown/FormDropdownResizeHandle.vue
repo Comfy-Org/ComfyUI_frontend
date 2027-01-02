@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTemplateRef } from 'vue'
 
 import { growsRight, resizePanel, roomInViewport } from './resizePanel'
 import type { PanelSide, PanelSize, ResizeHandle } from './resizePanel'

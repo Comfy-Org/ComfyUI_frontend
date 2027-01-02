@@ -1,7 +1,7 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { isTextResult, resultItemSupportsPreview } from './resultItem'
 import { parseNodeOutput, parseTaskOutput } from './resultItemParsing'
 

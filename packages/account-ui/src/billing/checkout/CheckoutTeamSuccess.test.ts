@@ -1,14 +1,13 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-
 import type {
   WorkspaceInvite,
   WorkspaceInviteCommands,
 } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
-import CheckoutTeamSuccess from './CheckoutTeamSuccess.vue'
 import { inviteCopy, successCopy, teamPlan } from './__fixtures__/copy'
+import CheckoutTeamSuccess from './CheckoutTeamSuccess.vue'
 
 function invite(email: string): WorkspaceInvite {
   return {

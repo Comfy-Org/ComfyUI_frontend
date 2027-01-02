@@ -1,12 +1,13 @@
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   getJobApiPrompt,
   getJobWorkflow,
 } from '@/platform/queue/services/jobOutputCache'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{

@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { expect } from '@playwright/test'
 
 const SEQUENTIAL_CASE = 'agent-rec-three-sequential-adds'
 

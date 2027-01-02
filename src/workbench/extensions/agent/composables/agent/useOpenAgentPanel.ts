@@ -1,7 +1,7 @@
+import type { AgentPanelOpenedMetadata } from '@comfyorg/telemetry/types'
 import { storeToRefs } from 'pinia'
 import { onScopeDispose, ref, toRaw } from 'vue'
 
-import type { AgentPanelOpenedMetadata } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'

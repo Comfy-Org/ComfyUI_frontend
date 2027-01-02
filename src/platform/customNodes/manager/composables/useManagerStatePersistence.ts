@@ -1,11 +1,11 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { ManagerState } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import {
   ManagerTab,
   SortableAlgoliaField,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 const STORAGE_KEY = 'Comfy.Manager.UI.State'
 

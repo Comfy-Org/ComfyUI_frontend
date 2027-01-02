@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   ADD_CREDITS_COPY,
   addCreditsRefusalFor,
 } from '@comfyorg/account-core/billing'
+import { describe, expect, it } from 'vitest'
 
 import enMessages from '@/locales/en/main.json'
 import {

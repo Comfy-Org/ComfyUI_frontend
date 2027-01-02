@@ -1,14 +1,12 @@
-import type { Point2D as Position2D } from '@comfyorg/shared-frontend-utils/geometry'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
+import type { Point2D as Position2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   WorkflowOpenSource,
   WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { ComfyList } from '@/platform/queue/legacy/ComfyList'
 import type {
@@ -19,13 +17,16 @@ import {
   setupLegacyAutoQueue,
   updateLegacyAutoQueueStatus,
 } from '@/platform/queue/runtime/legacyAutoQueue'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 
 import { api } from './api'
 import { ComfyDialog as _ComfyDialog } from './ui/dialog'
-import { $el as _$el } from './ui/utils'
 import { ComfySettingsDialog } from './ui/settings'
 import { toggleSwitch } from './ui/toggleSwitch'
+import { $el as _$el } from './ui/utils'
 
 export const ComfyDialog = _ComfyDialog
 export const $el = _$el

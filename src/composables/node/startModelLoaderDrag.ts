@@ -1,5 +1,6 @@
-import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import type { NodeAddSource } from '@comfyorg/telemetry/types'
+
+import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import type { ModelNodeProvider } from '@/stores/modelToNodeStore'
 
 export function startModelLoaderDrag(

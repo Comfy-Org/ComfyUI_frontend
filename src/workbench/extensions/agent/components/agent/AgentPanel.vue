@@ -1,43 +1,43 @@
 <script setup lang="ts">
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
-import { useTimeoutFn } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   AgentFreeUseNoticeMetadata,
   AgentPaywallSurface,
   AgentStopMethod,
 } from '@comfyorg/telemetry/types'
+import { useTimeoutFn } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
-import type { FreeUseVariant } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
-import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
-import type { ActiveTab } from '@/workbench/extensions/agent/types/activeTab'
-import type {
-  WorkflowReference,
-  WorkflowReferenceMetadata,
-  WorkflowReferenceOption,
-} from '@/workbench/extensions/agent/types/workflowReference'
-import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import type { FreeUseVariant } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
+import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
   AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
-import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
-import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
-import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { ActiveTab } from '@/workbench/extensions/agent/types/activeTab'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
+import type {
+  WorkflowReference,
+  WorkflowReferenceMetadata,
+  WorkflowReferenceOption,
+} from '@/workbench/extensions/agent/types/workflowReference'
 import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
+import AgentCostNotice from './AgentCostNotice.vue'
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
 import AgentSkillsScreen from './AgentSkillsScreen.vue'
@@ -46,12 +46,11 @@ import ChatHistoryScreen from './ChatHistoryScreen.vue'
 import Composer from './Composer.vue'
 import ConversationView from './ConversationView.vue'
 import FreeUseNotice from './FreeUseNotice.vue'
-import AgentCostNotice from './AgentCostNotice.vue'
+import AgentPaywallCard from './message/AgentPaywallCard.vue'
 import NewChatScreen from './NewChatScreen.vue'
 import PanelHeader from './PanelHeader.vue'
 import RunNoticeBanner from './RunNoticeBanner.vue'
 import TurnWaitNotice from './TurnWaitNotice.vue'
-import AgentPaywallCard from './message/AgentPaywallCard.vue'
 
 const {
   entries,

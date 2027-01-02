@@ -1,7 +1,6 @@
-import type { Page } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Page } from '@playwright/test'
 
 export async function mockDeployMedia(page: Page): Promise<void> {
   await page.route(

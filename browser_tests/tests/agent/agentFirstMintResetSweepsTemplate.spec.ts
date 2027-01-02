@@ -1,12 +1,8 @@
-import { expect } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { DocResetFrame } from '@comfyorg/ingest-types'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import type { DocResetFrame } from '@comfyorg/ingest-types'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
@@ -16,6 +12,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
 
 const WORKFLOW_ID = 'c9a1e5c2-4f3b-4a8e-9d2f-6b7a8c9d0e1f'
 const THREAD_ID = 'e2b3c4d5-6f7a-4b8c-9d0e-1f2a3b4c5d6e'

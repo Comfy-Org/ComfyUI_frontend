@@ -4,20 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import {
-  listProjectsAtLimit,
-  listProjectsByRole,
-  projectAsOwner,
-} from '@/platform/workspace/api/__fixtures__/projects'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   currentProjectId,
   notifyProjectNotFound,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
+import {
+  listProjectsAtLimit,
+  listProjectsByRole,
+  projectAsOwner,
+} from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })

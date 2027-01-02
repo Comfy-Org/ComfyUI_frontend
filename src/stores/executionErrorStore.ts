@@ -1,22 +1,19 @@
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeError, PromptError } from '@comfyorg/api-client/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import type { EffectScope } from 'vue'
 import { computed, effectScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 
-import { classifyValidationErrorAbsorption } from '@/utils/missingResourceAbsorption'
-import type { MissingResourceAbsorption } from '@/utils/missingResourceAbsorption'
-
 import { useNodeErrorFlagSync } from '@/composables/graph/useNodeErrorFlagSync'
-import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
+import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import {
   ancestorsOf,
   createGraphDiagnostics,
@@ -28,15 +25,17 @@ import {
   withoutSimpleErrors,
 } from '@/platform/execution/diagnostics/nodeErrorClearing'
 import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
-import type { NodeError, PromptError } from '@comfyorg/api-client/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { isMissingNodePromptError } from '@/utils/executionErrorUtil'
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
+import { classifyValidationErrorAbsorption } from '@/utils/missingResourceAbsorption'
+import type { MissingResourceAbsorption } from '@/utils/missingResourceAbsorption'
 
 interface ValidationErrorSurface {
   executionId: NodeExecutionId

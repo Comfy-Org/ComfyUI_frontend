@@ -1,12 +1,13 @@
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-
 import { i18n } from '@/i18n'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   frozenProject,
   listProjectsAtLimit,
@@ -14,8 +15,6 @@ import {
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 

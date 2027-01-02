@@ -32,9 +32,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { projectsOwnerNoticeDismissedKey } from '@/platform/billing/composables/projectsOwnerNoticeDismissal'

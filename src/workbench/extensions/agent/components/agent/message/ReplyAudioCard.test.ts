@@ -1,15 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import { DISTRIBUTION } from '@/platform/distribution/types'
-import { i18n } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { i18n } from '@/i18n'
+import { DISTRIBUTION } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+
 import ReplyAudioCard from './ReplyAudioCard.vue'
 
 vi.mock(import('@/scripts/api'))

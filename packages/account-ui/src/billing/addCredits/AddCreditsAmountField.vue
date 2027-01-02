@@ -48,9 +48,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
 
 import type { AddCreditsUi } from './addCreditsPresentation'
 

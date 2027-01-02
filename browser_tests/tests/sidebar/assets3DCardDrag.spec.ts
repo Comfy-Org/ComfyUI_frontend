@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import { expect } from '@playwright/test'
 
 const PREVIEW_FILENAME = 'preview_3d-thumbnail.png'
 const THREE_D_ASSET: Asset = {

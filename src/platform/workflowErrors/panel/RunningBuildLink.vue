@@ -22,11 +22,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useTimestamp } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import DeploymentSwitcherRowFill from '@/platform/workspace/components/DeploymentSwitcherRowFill.vue'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'

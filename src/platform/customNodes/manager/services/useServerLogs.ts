@@ -1,11 +1,11 @@
+import type { LogsWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { onUnmounted, ref } from 'vue'
 
-import type { LogsWsMessage } from '@comfyorg/api-client/executionTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import { useLogSubscriptionStore } from '@/stores/logSubscriptionStore'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 
 const LOGS_MESSAGE_TYPE = 'logs'
 const MANAGER_WS_TASK_DONE_NAME = 'cm-task-completed'

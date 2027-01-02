@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   deleteSkillPack,
@@ -11,6 +10,7 @@ import {
   SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import type { SkillPack } from '@/platform/skills/types'
+
 import { useSkillPacks } from './useSkillPacks'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

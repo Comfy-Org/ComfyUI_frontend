@@ -9,6 +9,7 @@ import {
   desktopHostTokenRecoveries,
   desktopHostUser,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   localBillingWebEnabled,
   localSurface,
@@ -18,7 +19,6 @@ import {
 } from '@/platform/billing/localBillingWebEnabled'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 
 const REREAD_INTERVAL_MS = 10 * 60_000

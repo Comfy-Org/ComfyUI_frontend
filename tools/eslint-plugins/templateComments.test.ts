@@ -1,6 +1,6 @@
 import { RuleTester } from 'eslint'
-import vueParser from 'vue-eslint-parser'
 import { describe, it } from 'vitest'
+import vueParser from 'vue-eslint-parser'
 
 import templateComments from './templateComments'
 

@@ -1,16 +1,11 @@
-import { computed, ref, toRaw, toValue, watch } from 'vue'
-import type { MaybeRef } from 'vue'
-
-import {
-  createSceneHoverHandlers,
-  useViewportNodeWiring,
-} from '@/extensions/core/load3d/composables/useViewportNodeWiring'
-import { CameraAngleViewport } from '@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import {
   clampState,
   describeCameraAngle,
   roundState,
 } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
+import { CameraAngleViewport } from '@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'
 import {
   CAMERA_ANGLE_WIDGET_NAMES,
   DEFAULT_CAMERA_ANGLE_STATE,
@@ -21,6 +16,11 @@ import type {
   CameraAngleViewMode,
   SubjectFaceLabels,
 } from '@comfyorg/viewport3d/cameraAngle/types'
+import { computed, ref, toRaw, toValue, watch } from 'vue'
+import type { MaybeRef } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import {
   readStateFromWidgets,
   readViewMode,
@@ -28,12 +28,12 @@ import {
   writeViewMode,
 } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
+import {
+  createSceneHoverHandlers,
+  useViewportNodeWiring,
+} from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 
 const IMAGE_INPUT_NAME = 'image'
 const WIDGET_NAMES = Object.values(CAMERA_ANGLE_WIDGET_NAMES)

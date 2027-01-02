@@ -10,9 +10,8 @@ import type {
   PendingBillingOperation,
 } from '@comfyorg/account-core/billing'
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
-import { vi } from 'vitest'
-
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
+import { vi } from 'vitest'
 
 export function serverCode(code: string): BillingServerCode | undefined {
   return readBillingErrorCode({ code, message: 'server text' })

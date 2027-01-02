@@ -1,11 +1,10 @@
-import { render, screen } from '@testing-library/vue'
+import type { SingleSelectProps } from '@comfyorg/design-system/lib/single-select/types'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import userEvent from '@testing-library/user-event'
-import type { ComponentProps } from 'vue-component-type-helpers'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { nextTick, ref } from 'vue'
-
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-import type { SingleSelectProps } from '@comfyorg/design-system/lib/single-select/types'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 const options = [
   { name: 'Option A', value: 'a' },

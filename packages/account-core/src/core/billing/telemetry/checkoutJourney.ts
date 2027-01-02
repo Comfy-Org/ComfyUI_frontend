@@ -1,4 +1,5 @@
 import type { CapabilityDenialReason } from '#/core/billing/capabilityDenials'
+
 import type {
   BillingTelemetryErrorCode,
   BillingTelemetryFailureCategory,

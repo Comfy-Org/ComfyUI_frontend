@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
+import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import {
   NESTED_INNER_ID,
   NESTED_OUTER_ID,
   agentTupleLinkNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
-import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 

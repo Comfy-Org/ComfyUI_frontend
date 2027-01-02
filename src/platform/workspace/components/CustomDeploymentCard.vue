@@ -113,16 +113,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Video from '@comfyorg/design-system/media/Video'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import Video from '@comfyorg/design-system/media/Video'
-import Button from '@comfyorg/design-system/button/Button'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
 import AgentMarks from '@/platform/workflow/deploy/components/AgentMarks.vue'
+import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
 import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'

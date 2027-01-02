@@ -1,3 +1,8 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
   render,
@@ -5,27 +10,22 @@ import {
   waitFor,
   within,
 } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { app } from '@/scripts/app'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { app } from '@/scripts/app'
 import { HideLayoutFieldKey } from '@/types/widgetTypes'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
-import WidgetTextarea from './WidgetTextarea.vue'
 import { registerTestWidget } from './widgetTestUtils'
+import WidgetTextarea from './WidgetTextarea.vue'
 
 vi.mock(import('@/scripts/app'))
 

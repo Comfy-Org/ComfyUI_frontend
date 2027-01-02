@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
-import type { WebSocketRoute } from '@playwright/test'
 
 import type { AgentMessage, AgentRunMode } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -18,6 +12,11 @@ import {
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { WebSocketRoute } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const TURN = {
   thread_id: 'cfed3583-4ff7-4233-9674-0e4547ea9343',

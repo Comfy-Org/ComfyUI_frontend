@@ -6,14 +6,13 @@ import type {
   WorkflowResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-import type { Locator, WebSocketRoute } from '@playwright/test'
-
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Locator, WebSocketRoute } from '@playwright/test'
 
 const ORIGINAL = 'Landscape Study'
 const TARGET = 'Portrait Study'

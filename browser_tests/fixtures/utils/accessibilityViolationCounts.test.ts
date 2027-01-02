@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import { compareViolationCounts } from '@e2e/fixtures/utils/accessibilityViolationCounts'
+import { describe, expect, it } from 'vitest'
 
 type ElementCounts = Parameters<typeof compareViolationCounts>[0]
 

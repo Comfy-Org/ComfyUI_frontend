@@ -1,16 +1,15 @@
-import { datadogRum } from '@datadog/browser-rum'
-
-import type {
-  BillingCapabilitiesResponse,
-  BillingStatusResponse,
-} from '@comfyorg/ingest-types'
 import type { BillingSession } from '@comfyorg/account-core/billing'
-import type { BillingClient } from '@comfyorg/account-ui/billing'
 import type {
   AccountCredential,
   SessionSnapshot,
 } from '@comfyorg/account-core/session'
+import type { BillingClient } from '@comfyorg/account-ui/billing'
+import type {
+  BillingCapabilitiesResponse,
+  BillingStatusResponse,
+} from '@comfyorg/ingest-types'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
+import { datadogRum } from '@datadog/browser-rum'
 
 import type { CheckoutUiVariant } from '@/config/checkoutUi'
 import * as handoffBillingSession from '@/handoff/handoffBillingSession'

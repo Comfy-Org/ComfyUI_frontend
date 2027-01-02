@@ -1,7 +1,6 @@
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
-
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 const NAME = 'delete-during-save'
 const PATH = `workflows/${NAME}.json`

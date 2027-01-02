@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import MenuContent from '@comfyorg/design-system/menu/MenuContent'
+import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   DropdownMenuGroup,
   DropdownMenuRadioGroup,
@@ -7,13 +13,6 @@ import {
 } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
-import MenuContent from '@comfyorg/design-system/menu/MenuContent'
-import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAgentModelSelectionStore } from '@/workbench/extensions/agent/stores/agent/agentModelSelectionStore'

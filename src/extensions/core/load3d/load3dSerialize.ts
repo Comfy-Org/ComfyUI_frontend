@@ -1,12 +1,12 @@
-import { toRaw } from 'vue'
-
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   CameraConfig,
   CameraState,
   Model3DInfo,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { toRaw } from 'vue'
+
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 type Load3dSerializedBase = {

@@ -1,9 +1,9 @@
 import { shallowRef } from 'vue'
 
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { isCloud } from '@/platform/distribution/types'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { isCloud } from '@/platform/distribution/types'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 import { hashPath } from './hashUtil'
 

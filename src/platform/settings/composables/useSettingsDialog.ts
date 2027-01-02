@@ -1,12 +1,11 @@
-import type { Component } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useDialogStore } from '@/stores/dialogStore'
-
 import type {
   SettingDialogProps,
   SettingPanelType,
 } from '@comfyorg/settings-core/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { Component } from 'vue'
+
+import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'global-settings'
 

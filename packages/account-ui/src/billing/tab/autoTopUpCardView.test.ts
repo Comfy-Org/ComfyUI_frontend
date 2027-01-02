@@ -1,14 +1,13 @@
+import type { AutoTopUpOffView } from '@comfyorg/account-core/billing'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import type { AutoTopUpOffView } from '@comfyorg/account-core/billing'
-
-import { autoTopUpViewKey } from './autoTopUpCardView'
-import type { AutoTopUpViewKey } from './autoTopUpCardView'
 import {
   configuredSettings,
   notConfiguredSettings,
 } from './__fixtures__/autoTopUpSettings'
+import { autoTopUpViewKey } from './autoTopUpCardView'
+import type { AutoTopUpViewKey } from './autoTopUpCardView'
 
 describe('autoTopUpViewKey', () => {
   it.for<{

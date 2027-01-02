@@ -1,7 +1,6 @@
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import axios, { AxiosError } from 'axios'
 import { assert, expect, it, vi } from 'vitest'
-
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 
 import { createWebSessionAdapter } from '@/platform/remote/ingest/webSessionAdapter'
 

@@ -1,9 +1,8 @@
+import { tabChatTransitionsTest as test } from '@e2e/fixtures/agentTabChatTransitionsFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { tabChatTransitionsTest as test } from '@e2e/fixtures/agentTabChatTransitionsFixture'
-import { TestIds } from '@e2e/fixtures/selectors'
 
 test.describe('Workflow tab chat status', { tag: ['@cloud', '@agent'] }, () => {
   test('TS-01/TS-03/TS-05/TS-06 shows busy, unseen after background reply, and clears on open', async ({

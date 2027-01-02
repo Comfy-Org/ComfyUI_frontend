@@ -1,38 +1,36 @@
-import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import type {
   LGraphNode,
   LinkConnector,
   SubgraphInput,
   SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
-
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-import {
-  linkIdReservations,
-  mintLinkId,
-} from '@/lib/litegraph/src/idAllocation'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type {
   DefaultConnectionColors,
   ISlotType,
   Positionable,
 } from '@comfyorg/graph-model/interfaces'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
-import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import { findFreeSlotOfType } from '@/lib/litegraph/src/utils/collections'
+
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
+import {
+  linkIdReservations,
+  mintLinkId,
+} from '@/lib/litegraph/src/idAllocation'
+import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { nextUniqueName } from '@/lib/litegraph/src/strings'
+import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
+import { findFreeSlotOfType } from '@/lib/litegraph/src/utils/collections'
 
 import { EmptySubgraphInput } from './EmptySubgraphInput'
 import { SubgraphIONodeBase } from './SubgraphIONodeBase'
-
 import { provideSubgraphInputGuard } from './subgraphTypeGuards'
 
 export class SubgraphInputNode

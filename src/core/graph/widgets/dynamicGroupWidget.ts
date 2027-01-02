@@ -1,23 +1,24 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+
+import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
 import { t } from '@/i18n'
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
 import {
   captureInputLayout,
   inputLink,
   replaceNodeInputs,
 } from '@/lib/litegraph/src/node/slotLinks'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   getWidgetIds,
   resolveNodeRootGraphId,
 } from '@/lib/litegraph/src/utils/widget'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
-import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { deriveWidgetSurfaces } from '@/types/widgetVisibility'

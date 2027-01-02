@@ -1,17 +1,17 @@
 import { copyFile, readFile } from 'node:fs/promises'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
+import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { framedImageAspect } from '@e2e/fixtures/utils/framedImageAspect'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const FRAMED_IMAGES = [

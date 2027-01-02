@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const QUESTION_CASE = 'agent-rec-text-only-answer'
 const SEED_NODE_IDS = ['3', '4', '6', '8', '9'] as const

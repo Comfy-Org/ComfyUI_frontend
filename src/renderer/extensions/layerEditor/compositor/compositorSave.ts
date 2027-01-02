@@ -1,12 +1,13 @@
-import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
+import type { SceneNode } from '@comfyorg/layer-editor/node'
 import { extractLayerState } from '@comfyorg/layer-editor/persistence/compositorLayerState'
+import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { setCompositorWidgetValue } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {
   getCompositorInputsFingerprint,
   setCompositorPreviewOverride,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
-import type { SceneNode } from '@comfyorg/layer-editor/node'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 export interface CompositorLayerStateSession {
   canvasSize: { value: CompactSize }

@@ -1,8 +1,7 @@
+import type { Settings } from '@comfyorg/settings-core/types'
+import { DEFAULT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { DEFAULT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
-import type { Settings } from '@comfyorg/settings-core/types'
 
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'

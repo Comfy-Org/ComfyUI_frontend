@@ -1,15 +1,15 @@
+import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import { AUTH_INIT_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { promiseTimeout, until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 
-import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   fetchWithUnifiedRemint,
   shouldRemintCloudRequest,
 } from '@/platform/auth/unified/remintRetry'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
-import { AUTH_INIT_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 async function trackWsTokenUnavailable(): Promise<void> {
   try {

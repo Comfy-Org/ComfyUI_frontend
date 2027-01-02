@@ -1,7 +1,7 @@
+import type { UserConfigResponse } from '@comfyorg/api-client/types'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { UserConfigResponse } from '@comfyorg/api-client/types'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
 import { loadUserStylesheet } from '@/platform/localUsers/userStylesheet'

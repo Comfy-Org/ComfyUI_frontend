@@ -1,4 +1,3 @@
-import { describe, expect, it, vi } from 'vitest'
 import type { CoreManifestEntry } from '@e2e/fixtures/customNode/manifest'
 import {
   assertCloudManifestShape,
@@ -12,6 +11,7 @@ import {
   sliceHasPromptCombinator,
   sliceHasVideoHelperSuite,
 } from '@e2e/fixtures/customNode/manifest'
+import { describe, expect, it, vi } from 'vitest'
 
 function validEntry(): CoreManifestEntry {
   return {

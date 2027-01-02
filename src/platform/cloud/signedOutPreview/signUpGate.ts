@@ -1,9 +1,9 @@
-import SignUpToContinueDialogContent from '@/platform/cloud/signedOutPreview/SignUpToContinueDialogContent.vue'
 import {
   leaveForSignUp,
   onSignedOutPreviewBlocked,
   signedOutPreviewShareId,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import SignUpToContinueDialogContent from '@/platform/cloud/signedOutPreview/SignUpToContinueDialogContent.vue'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 

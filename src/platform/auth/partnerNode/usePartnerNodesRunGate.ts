@@ -1,19 +1,18 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   scanPartnerNodesInGraph,
   usePartnerNodesInGraph,
 } from '@/composables/node/usePartnerNodesInGraph'
+import type { PartnerNodeInfo } from '@/composables/node/usePartnerNodesInGraph'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { isCloud } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-
-import type { PartnerNodeInfo } from '@/composables/node/usePartnerNodesInGraph'
+import { isCloud } from '@/platform/distribution/types'
 
 type PartnerRunGate = 'sign-in' | 'none'
 type ApiKeyAuthStore = ReturnType<typeof useApiKeyAuthStore>

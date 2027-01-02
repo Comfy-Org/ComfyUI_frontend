@@ -1,6 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { describe, expect, it } from 'vitest'
 
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { ISerialisedNode } from './litegraph'
 import { LGraph, LGraphNode } from './litegraph'
 

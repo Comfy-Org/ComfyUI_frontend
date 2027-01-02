@@ -1,12 +1,12 @@
-import { assert, describe, expect, it, vi } from 'vitest'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { assert, describe, expect, it, vi } from 'vitest'
+
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 import { usePainterDraftStore } from './painterDraftStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 vi.mock(import('@/scripts/api'))
 

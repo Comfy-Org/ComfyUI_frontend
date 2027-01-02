@@ -1,9 +1,9 @@
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
-import { app } from '@/scripts/app'
 import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 

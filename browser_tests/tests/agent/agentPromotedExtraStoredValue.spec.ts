@@ -1,8 +1,3 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -32,6 +27,10 @@ import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowP
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subgraphHostWidgets } from '@e2e/fixtures/utils/subgraphHostInputs'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const REOPENED_MESSAGE_ID = 'c2827000-0000-4000-8000-000000000004'
 const REOPENED_THREAD_ID = 'c2827000-0000-4000-8000-000000000005'

@@ -1,10 +1,12 @@
-import { render, screen, within } from '@testing-library/vue'
+import { microUsdToCredits } from '@comfyorg/shared-frontend-utils/creditsUtil'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { microUsdToCredits } from '@comfyorg/shared-frontend-utils/creditsUtil'
+
 import { i18n, loadLocale } from '@/i18n'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { agentBoundWorkflowIdKey } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
@@ -20,7 +22,6 @@ import {
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 import AgentMessage from './AgentMessage.vue'
-import { agentBoundWorkflowIdKey } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 
 function thinkingMessage(thinkingText?: string): AssistantMessage {
   return {

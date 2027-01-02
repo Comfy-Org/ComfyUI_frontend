@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildSnapIndex, snapMove, snapResize } from './snapSolver'
 import type { VisualBox } from './arrange'
-
+import { buildSnapIndex, snapMove, snapResize } from './snapSolver'
 import type { ResizeEdges, SnapOptions } from './snapSolver'
 
 function box(

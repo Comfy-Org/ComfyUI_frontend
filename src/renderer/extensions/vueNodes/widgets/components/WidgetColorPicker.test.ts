@@ -1,9 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
-import { defineComponent } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
-
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IColorWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
 
 import WidgetColorPicker from './WidgetColorPicker.vue'
 import { registerTestWidget } from './widgetTestUtils'

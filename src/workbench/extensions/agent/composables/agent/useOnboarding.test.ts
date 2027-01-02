@@ -1,8 +1,7 @@
-import { nextTick, ref } from 'vue'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
-
-import type { reportError } from '@comfyorg/telemetry/reportError'
+import { nextTick, ref } from 'vue'
 
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'

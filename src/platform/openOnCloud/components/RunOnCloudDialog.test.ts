@@ -1,8 +1,8 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick } from 'vue'
 

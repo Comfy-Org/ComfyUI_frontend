@@ -1,5 +1,3 @@
-import { vi } from 'vitest'
-
 import type {
   BillingHttpResponse,
   BillingOperationTelemetryEvent,
@@ -31,6 +29,7 @@ import type {
   SessionClient,
   SessionSnapshot,
 } from '@comfyorg/account-core/session'
+import { vi } from 'vitest'
 
 import type { BillingClient } from '#/billing/billingClient'
 

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
 import { useAgentComposerStore } from './agentComposerStore'
 

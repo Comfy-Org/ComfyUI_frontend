@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest'
-
-import { collectRegistrableSlotTypes } from '@/extensions/core/slotDefaultTypes'
 import type {
   ComfyNodeDef,
   ComfyInputsSpec,
 } from '@comfyorg/object-info-parser'
+import { describe, expect, it } from 'vitest'
+
+import { collectRegistrableSlotTypes } from '@/extensions/core/slotDefaultTypes'
 
 function nodeDef(
   input: ComfyInputsSpec,

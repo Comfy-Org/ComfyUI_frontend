@@ -1,15 +1,14 @@
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, effectScope } from 'vue'
 
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
-
+import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import { useAutoTopUpBannerKind } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind'
 import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 

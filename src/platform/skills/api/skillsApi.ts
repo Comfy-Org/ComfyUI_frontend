@@ -5,14 +5,13 @@ import {
 } from '@comfyorg/ingest-types/zod'
 
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
-import { api } from '@/scripts/api'
-
 import type {
   BuiltinSkill,
   SkillPack,
   SkillPackPublishRequest,
 } from '@/platform/skills/types'
 import { MAX_NAME_LENGTH, PACK_NAME_PATTERN } from '@/platform/skills/types'
+import { api } from '@/scripts/api'
 
 const LOOPBACK_ONLY_CODE = 'agent_loopback_only'
 

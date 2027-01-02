@@ -4,10 +4,9 @@ import type {
   ErrorResponse,
   PreviewSubscribeResponse,
 } from '@comfyorg/ingest-types'
+import { createPlan } from '@e2e/fixtures/data/billingPlans'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
-import { createPlan } from '@e2e/fixtures/data/billingPlans'
 
 export const PLAN_CHANGE_FEATURES = {
   billing_control_enabled: true,

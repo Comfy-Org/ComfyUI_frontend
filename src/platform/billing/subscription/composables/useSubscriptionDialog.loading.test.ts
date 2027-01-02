@@ -1,8 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { expect, it, onTestFinished, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogService } from '@/services/dialogService'
 

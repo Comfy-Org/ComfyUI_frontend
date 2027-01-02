@@ -180,6 +180,8 @@
 
 <script setup lang="ts">
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import type {
   RetentionFlowSubscription,
   RetentionOffer,
@@ -187,8 +189,6 @@ import type {
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
 import CancellationStepLayout from '@/platform/billing/subscription/components/CancellationStepLayout.vue'
 import { useCancellationPlan } from '@/platform/billing/subscription/composables/useCancellationPlan'

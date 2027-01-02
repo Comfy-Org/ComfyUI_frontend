@@ -13,11 +13,10 @@
 </template>
 
 <script setup lang="ts">
+import { loadTurnstile } from '@comfyorg/account-core/turnstileScript'
+import SharedTurnstileWidget from '@comfyorg/account-ui/auth/TurnstileWidget'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import SharedTurnstileWidget from '@comfyorg/account-ui/auth/TurnstileWidget'
-import { loadTurnstile } from '@comfyorg/account-core/turnstileScript'
 
 import { getTurnstileSiteKey } from '@/platform/auth/config/turnstile'
 import { useThemeStore } from '@/platform/theme/themeStore'

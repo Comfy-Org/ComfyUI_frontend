@@ -1,6 +1,7 @@
-import type { TWidgetValue } from '@/lib/litegraph/src/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { TWidgetValue } from '@/lib/litegraph/src/litegraph'
 
 export function getOrderedInputSpecs(
   nodeDefImpl: Pick<ComfyNodeDefImpl, 'input_order'>,

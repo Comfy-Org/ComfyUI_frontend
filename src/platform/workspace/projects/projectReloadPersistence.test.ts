@@ -3,33 +3,32 @@ import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
-import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
-
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   ingestApiClient,
   setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
+import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
+import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
 import {
   readDeploymentHint,
   setDeploymentHint,
 } from '@/platform/workspace/deploymentHint'
-import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
-import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
 import {
   hasPendingDeploymentSwitchProject,
   peekDeploymentSwitchProject,

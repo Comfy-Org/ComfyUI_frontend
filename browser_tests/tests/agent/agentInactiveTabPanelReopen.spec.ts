@@ -1,3 +1,8 @@
+import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -6,12 +11,6 @@ import {
   SUBSCRIBE_ACK_TIMEOUT_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
 } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
-
-import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
-import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
-import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 test(
   'reopening Agent on another tab stays free of sync errors and catches up on return (#24969)',

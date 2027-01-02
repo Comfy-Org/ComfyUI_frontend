@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  AgentSkillSelectionSource,
+  AgentStopMethod,
+} from '@comfyorg/telemetry/types'
 import {
   computed,
   nextTick,
@@ -10,11 +17,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import type {
-  AgentSkillSelectionSource,
-  AgentStopMethod,
-} from '@comfyorg/telemetry/types'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import {
   useBuiltinSkillCatalogStatus,
@@ -23,24 +25,17 @@ import {
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useNodeEmphasisSource } from '@/systems/nodeEmphasisSystem'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import InlinePromptEditor from './composer/InlinePromptEditor.vue'
-import PromptQueue from './composer/PromptQueue.vue'
-import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
-import { formatAgentErrorContext } from '@/workbench/extensions/agent/utils/formatAgentErrorContext'
-import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+import type { MentionSection } from '@/workbench/extensions/agent/composables/agent/mentionPickerState'
 import { useAgentMentionPicker } from '@/workbench/extensions/agent/composables/agent/useAgentMentionPicker'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import { useComposer } from '@/workbench/extensions/agent/composables/agent/useComposer'
 import { useSkillMenuDescription } from '@/workbench/extensions/agent/composables/agent/useSkillMenuDescription'
 import { useWorkflowReferencePicker } from '@/workbench/extensions/agent/composables/agent/useWorkflowReferencePicker'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type {
   AttachmentValidationError,
   ComposerAttachment,
 } from '@/workbench/extensions/agent/types/composerAttachment'
-import type { MentionSection } from '@/workbench/extensions/agent/composables/agent/mentionPickerState'
-import { useComposer } from '@/workbench/extensions/agent/composables/agent/useComposer'
-import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
-import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import type {
   PromptSnapshot,
@@ -48,16 +43,20 @@ import type {
   WorkflowReferenceMetadata,
   WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
-import { cn } from '@comfyorg/tailwind-utils'
+import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
+import { formatAgentErrorContext } from '@/workbench/extensions/agent/utils/formatAgentErrorContext'
+import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 
 import AssetTray from './composer/AssetTray.vue'
 import ComposerAddMenu from './composer/ComposerAddMenu.vue'
+import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
+import ComposerSendCluster from './composer/ComposerSendCluster.vue'
 import ComposerSkillsMenu from './composer/ComposerSkillsMenu.vue'
+import InlinePromptEditor from './composer/InlinePromptEditor.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
-import ComposerSendCluster from './composer/ComposerSendCluster.vue'
-import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
+import PromptQueue from './composer/PromptQueue.vue'
 
 const {
   streaming = false,

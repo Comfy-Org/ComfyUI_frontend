@@ -1,8 +1,7 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import Switch from '@comfyorg/design-system/switch/Switch'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 describe('Switch', () => {
   it('exposes its state and requests the opposite value when clicked', async () => {

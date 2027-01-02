@@ -4,6 +4,7 @@ import { fn } from 'storybook/test'
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+
 import InlineErrorReference from './InlineErrorReference.vue'
 
 const meta: Meta<typeof InlineErrorReference> = {

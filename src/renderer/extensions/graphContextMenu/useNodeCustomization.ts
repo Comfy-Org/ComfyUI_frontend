@@ -1,9 +1,8 @@
-import { useI18n } from 'vue-i18n'
-
 import {
   nodeColorChoiceName,
   nodeColorChoices,
 } from '@comfyorg/graph-model/nodeColorChoices'
+import { useI18n } from 'vue-i18n'
 
 import {
   LGraphCanvas,

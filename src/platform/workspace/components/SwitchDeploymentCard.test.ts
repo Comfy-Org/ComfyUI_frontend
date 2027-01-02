@@ -1,26 +1,25 @@
-import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { useExternalLink } from '@/composables/useExternalLink'
 import enMessages from '@/locales/en/main.json'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import {
   loadedEvent,
   reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
-
-import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 
 import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 

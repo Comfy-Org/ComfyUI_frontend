@@ -1,8 +1,5 @@
-import type { Page } from '@playwright/test'
-
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
@@ -10,6 +7,7 @@ import {
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphNewMenuPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Page } from '@playwright/test'
 
 const CONDITIONING_INPUTS = ['positive', 'negative']
 

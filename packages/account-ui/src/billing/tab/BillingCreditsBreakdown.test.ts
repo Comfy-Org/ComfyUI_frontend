@@ -1,13 +1,12 @@
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-
 import type {
   CreditsFlyoutPlan,
   CreditsFlyoutState,
 } from '@comfyorg/account-core/billing'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
 
-import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
 import { creditsBreakdownCopy } from './__fixtures__/creditsCardCopy'
+import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
 
 const PLAN: CreditsFlyoutPlan = {
   kind: 'plan',

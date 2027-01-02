@@ -1,13 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { api } from '@/scripts/api'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   mapInputFileToAssetItem,
   unflattenOutputAssets,
 } from '@/platform/assets/adapters/outputAssetMappers'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
 

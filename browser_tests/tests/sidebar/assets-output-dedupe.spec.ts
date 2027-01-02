@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
+import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 import type { Asset } from '@comfyorg/ingest-types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AssetsHelper, createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
-import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
+import { expect } from '@playwright/test'
 
 const STACK_JOB_ID = '00000000-0000-4000-a000-000000000001'
 const COVER_NODE_ID = '9'

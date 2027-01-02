@@ -96,6 +96,16 @@
 </template>
 
 <script setup lang="ts">
+import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
+import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
+import {
+  selectContentClass,
+  selectDropdownClass,
+  selectItemVariants,
+  selectTriggerVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   SelectContent,
   SelectItem,
@@ -109,19 +119,8 @@ import {
 } from 'reka-ui'
 import { ref } from 'vue'
 
-import {
-  selectContentClass,
-  selectDropdownClass,
-  selectItemVariants,
-  selectTriggerVariants,
-  stopEscapeToDocument,
-} from '@comfyorg/design-system/select.variants'
-import type { SingleSelectProps } from './types'
-import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
-import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import SearchableSingleSelect from './SearchableSingleSelect.vue'
+import type { SingleSelectProps } from './types'
 
 defineOptions({
   inheritAttrs: false,

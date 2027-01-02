@@ -1,5 +1,4 @@
-import { t } from '@/i18n'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   copyToCanvasClipboard,
   pasteFromCanvasClipboard,
@@ -8,7 +7,8 @@ import {
   insertItems,
   serializeItems,
 } from '@/core/graph/clipboard/graphTransfer'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   useCanvasStore,

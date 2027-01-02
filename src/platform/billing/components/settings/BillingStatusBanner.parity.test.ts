@@ -1,18 +1,17 @@
+import { BillingBanner } from '@comfyorg/account-ui/billing'
+import type { BillingBannerCopy } from '@comfyorg/account-ui/billing'
 import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { BillingBanner } from '@comfyorg/account-ui/billing'
-import type { BillingBannerCopy } from '@comfyorg/account-ui/billing'
-
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
 import { serveBillingNotices } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
 
 interface Subscription {
   hasFunds: boolean

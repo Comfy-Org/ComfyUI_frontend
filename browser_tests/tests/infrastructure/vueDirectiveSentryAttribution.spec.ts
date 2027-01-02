@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   expectVueDirectiveContext,
@@ -8,6 +6,7 @@ import {
   stubSentryDsnAndEnvelopes,
   waitForCrashEnvelope,
 } from '@e2e/fixtures/utils/sentryEnvelopeHelpers'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

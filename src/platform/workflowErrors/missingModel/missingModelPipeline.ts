@@ -1,8 +1,18 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { st } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
 import { isCloud } from '@/platform/distribution/types'
+import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
 import {
   enrichWithEmbeddedMetadata,
   hasPendingVerification,
@@ -10,25 +20,16 @@ import {
   verifyAssetSupportedCandidates,
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import type { MissingModelWorkflowData } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import type { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import type {
   MissingModelCandidate,
   MissingModelPipelineResult,
 } from '@/platform/workflowErrors/missingModel/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import type { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   getNodeByExecutionId,
   isCandidateScopeActive,

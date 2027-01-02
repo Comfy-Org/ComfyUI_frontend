@@ -1,7 +1,7 @@
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { t } from '@/i18n'

@@ -1,11 +1,11 @@
-import { afterEach, assert, describe, expect, it } from 'vitest'
-
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { afterEach, assert, describe, expect, it } from 'vitest'
+
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 function sourceAndTarget() {
   const graph = new LGraph()

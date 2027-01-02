@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
-
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const SEVERED_LINK_ID = 1

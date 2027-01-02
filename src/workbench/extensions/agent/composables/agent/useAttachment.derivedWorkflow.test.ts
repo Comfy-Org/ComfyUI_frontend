@@ -1,8 +1,10 @@
 import { setImmediate } from 'node:timers/promises'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { deriveWorkflowFile } from '@/workbench/extensions/agent/utils/derivedWorkflowAttachment'
+
 import { MAX_TURN_ATTACHMENTS, useAttachment } from './useAttachment'
 
 vi.mock(

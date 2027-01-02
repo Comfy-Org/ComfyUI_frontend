@@ -1,7 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 
 import { getFirebaseConfigSource } from '@/platform/auth/config/firebase'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { isLoopbackHost } from '@/utils/loopbackHost'
 
 import { useRemoteConfigStore } from './remoteConfigStore'

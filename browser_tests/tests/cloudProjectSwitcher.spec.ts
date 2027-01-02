@@ -8,8 +8,6 @@ import type {
   Project,
 } from '@comfyorg/ingest-types'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { expect } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
   waitForCloudApp,
@@ -21,6 +19,7 @@ import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMo
 import { mockWorkspaceUserdata } from '@e2e/fixtures/helpers/CloudWorkspaceUserdataMockHelper'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

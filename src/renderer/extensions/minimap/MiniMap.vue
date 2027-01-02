@@ -102,14 +102,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { ref, useTemplateRef, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useMinimap } from '@/renderer/extensions/minimap/composables/useMinimap'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import MiniMapPanel from './MiniMapPanel.vue'
 

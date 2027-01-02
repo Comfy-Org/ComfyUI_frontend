@@ -3,20 +3,20 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
 import { collapseRenamedLinkBadgeStack } from '@/lib/litegraph/src/canvas/linkBadges'
 import {
   clearLinkSelection,
   selectSocketLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
-import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
 import {
   isSubgraphInputNode,
   sourceNodeById,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 
 import {
   defaultOutputLabel,

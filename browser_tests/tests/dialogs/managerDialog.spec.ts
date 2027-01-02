@@ -1,13 +1,8 @@
-import type { Locator } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
   operations as RegistryOperations,
 } from '@comfyorg/registry-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
@@ -33,6 +28,10 @@ import {
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { Locator } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 

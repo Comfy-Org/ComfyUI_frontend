@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { SkillPacksApiError } from './skillsApi'
 import { skillFetchReporting, skillPacksReporting } from './skillPacksReporting'
+import { SkillPacksApiError } from './skillsApi'
 
 describe('skillPacksReporting', () => {
   it('keeps a 401 (ended or not yet established session) out of Sentry', () => {

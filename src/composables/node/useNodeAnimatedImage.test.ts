@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useNodeAnimatedImage } from '@/composables/node/useNodeAnimatedImage'
-import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { isDOMWidget } from '@/scripts/domWidget'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()

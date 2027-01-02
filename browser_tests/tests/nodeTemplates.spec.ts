@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
-import type { TestInfo } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import {
   autogrowBeforeGroupSlot,
   linkInputsOnly,
   toLegacyFormat,
 } from '@e2e/fixtures/data/nodeTemplatesOlderInputLayouts'
 import { nodeTemplatesFixture as test } from '@e2e/fixtures/nodeTemplatesFixture'
+import type { TestInfo } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 type NodeMode = 'vue' | 'litegraph'
 

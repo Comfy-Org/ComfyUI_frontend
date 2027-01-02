@@ -5,6 +5,8 @@ import {
   noComfyPageSetupCall,
   preferInitialSettings,
 } from './comfyPageSetup.ts'
+import { noConditionalTestLogic } from './conditionalTestLogic.ts'
+import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
 import { useGlobalPinia } from './globalPinia.ts'
 import {
   noJsExtensionImports,
@@ -15,12 +17,10 @@ import {
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
 import { noComments } from './noComments.ts'
-import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
-import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
+import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
-import { noConditionalTestLogic } from './conditionalTestLogic.ts'
 import { noThrowInExpectPoll } from './playwrightPoll.ts'
 import { noPositionalBooleanParams } from './positionalBoolean.ts'
 import {
@@ -40,6 +40,7 @@ import {
   noUnsafeErrorAssertion,
   noVitestMockMethodNames,
 } from './restrictedSyntax.ts'
+import { tsExpectErrorAssertsCompilerError } from './tsExpectError.ts'
 import {
   noImportActual,
   noMockedInExpect,
@@ -50,7 +51,6 @@ import {
   noRedundantLiteGraphCleanup,
   noRedundantVitestCleanup,
 } from './vitestCleanup.ts'
-import { tsExpectErrorAssertsCompilerError } from './tsExpectError.ts'
 import { noUnreadHoistedMockState } from './vitestHoisted.ts'
 import { noRenderInWatchEffect } from './watchEffectRendering.ts'
 

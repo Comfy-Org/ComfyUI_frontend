@@ -1,16 +1,16 @@
 import { readFile } from 'node:fs/promises'
 
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { nativeLoraDraftReady } from '@e2e/fixtures/helpers/nativeLoraDraftReady'
-import { assetPath } from '@e2e/fixtures/utils/paths'
 import {
   clearPersistedDraftStorage,
   readPersistedDraftPayloads,
 } from '@e2e/fixtures/utils/draftStorage'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.describe('Workflow draft storage inspection', () => {
   test.use({ initialSettings: { 'Comfy.Workflow.Persist': false } })

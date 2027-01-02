@@ -1,6 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import Input from '@comfyorg/design-system/input/Input'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import Label from './Label.vue'
 

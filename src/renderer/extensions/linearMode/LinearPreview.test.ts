@@ -1,23 +1,22 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { render, screen } from '@testing-library/vue'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import userEvent from '@testing-library/user-event'
-import { computed, defineComponent } from 'vue'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useAppMode } from '@/composables/useAppMode'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
-import { app } from '@/scripts/app'
-
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import LinearPreview from './LinearPreview.vue'
+import { app } from '@/scripts/app'
+
 import type { OutputSelection } from './linearModeTypes'
+import LinearPreview from './LinearPreview.vue'
 
 const outputHistoryState = vi.hoisted(() => ({
   isWorkflowActive: false,

@@ -1,8 +1,7 @@
-import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
-import { delay } from 'es-toolkit'
-
 import type { AutoTopUpActivationOutcome } from '@comfyorg/account-core/billing'
+import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { delay } from 'es-toolkit'
 
 import type { TopupPurchaseReceipt } from '@/platform/billing/sdk/topupOperationView'
 

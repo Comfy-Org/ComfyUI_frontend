@@ -1,10 +1,8 @@
-import type { Locator } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import { agentTest } from '@e2e/fixtures/agentPanelFixture'
+import type { Locator } from '@playwright/test'
 
 const PREVIEW_TYPE = 'PreviewAny'
 export const PREVIEW_NODE_ID = 711

@@ -44,23 +44,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
-import GradientSlider from '@comfyorg/design-system/slider/GradientSlider'
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
+import GradientSlider from '@comfyorg/design-system/slider/GradientSlider'
 import type { ColorStop } from '@comfyorg/graph-model/interfaces'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type {
   IWidgetGradientSliderOptions,
   IWidgetOptions,
 } from '@comfyorg/graph-model/widgets'
-import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+
 import {
   numericFormatOptions,
   precisionOption,
 } from '@/lib/litegraph/src/utils/numericWidget'
-
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
@@ -68,7 +67,8 @@ import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetHeight } from '@/types/widgetTypes'
+
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 

@@ -1,7 +1,6 @@
-import { mergeTests } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { mergeTests } from '@playwright/test'
 
 const CLOUD_REMOTE_CONFIG_MODULE =
   /\/(?:src\/extensions\/core\/cloudRemoteConfig\.ts|assets\/cloudRemoteConfig-[\w-]+\.js)(?:\?.*)?$/

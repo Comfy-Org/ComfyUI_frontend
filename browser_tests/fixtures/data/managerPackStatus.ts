@@ -1,9 +1,10 @@
-import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
   operations as RegistryOperations,
 } from '@comfyorg/registry-types'
+
+import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 
 export const FLAGGED_PACK_ID = 'flagged-pack'
 export const BANNED_PACK_ID = 'banned-pack'

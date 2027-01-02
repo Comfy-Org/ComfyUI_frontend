@@ -69,28 +69,28 @@
 </template>
 
 <script setup lang="ts">
-import type { CheckboxCheckedState } from 'reka-ui'
-import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import Message from '@comfyorg/design-system/message/Message'
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import {
   filterByQuery,
   sortByText,
 } from '@comfyorg/design-system/lib/table/tableUtils'
 import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
+import Message from '@comfyorg/design-system/message/Message'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
-import { useToast } from '@/components/ui/toast/toastStore'
 import type { SettingWriteOutcome } from '@comfyorg/settings-core/settingStore'
+import { storeToRefs } from 'pinia'
+import type { CheckboxCheckedState } from 'reka-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import ExtensionListTable from '@/platform/extensions/components/ExtensionListTable.vue'
 import ExtensionPathTable from '@/platform/extensions/components/ExtensionPathTable.vue'
-import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 
 const { t } = useI18n()
 

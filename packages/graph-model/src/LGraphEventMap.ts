@@ -1,3 +1,5 @@
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type {
   LGraph,
   LGraphNode,
@@ -5,12 +7,8 @@ import type {
   ResolvedConnection,
   Subgraph,
 } from './entityRegistry'
-
-import type { SerializedNodeId } from './nodeId'
-
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-
 import type { NodeSlotType } from './globalEnums'
+import type { SerializedNodeId } from './nodeId'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,

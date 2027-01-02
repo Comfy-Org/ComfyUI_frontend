@@ -5,11 +5,11 @@ import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrit
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { applyPromotedWidgetControl } from './promotedWidgetControl'

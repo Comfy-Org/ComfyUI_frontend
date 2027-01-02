@@ -1,10 +1,9 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
   comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { test as simulacraTest } from '@e2e/fixtures/ecosystemSimulacraFixture'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, simulacraTest)
 

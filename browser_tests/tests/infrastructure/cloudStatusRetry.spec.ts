@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Request } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
   waitForCloudApp,
@@ -15,6 +12,8 @@ import {
   recordFinishedCapabilityReads,
   routeUnavailableGets,
 } from '@e2e/fixtures/utils/statusRetryRoutes'
+import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

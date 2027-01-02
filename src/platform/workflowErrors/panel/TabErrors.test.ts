@@ -1,36 +1,35 @@
-import { getActivePinia } from 'pinia'
-import type { Pinia } from 'pinia'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
+import type { Pinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorsTabRequestStore } from './errorsTabRequestStore'
-import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
 import type { WorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
-
-import TabErrors from './TabErrors.vue'
 import { app } from '@/scripts/app'
+import type { useComfyRegistryService } from '@/services/comfyRegistryService'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+
+import { useErrorsTabRequestStore } from './errorsTabRequestStore'
+import TabErrors from './TabErrors.vue'
 vi.mock(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: () =>
     fromAny<ReturnType<typeof useComfyRegistryService>, unknown>({

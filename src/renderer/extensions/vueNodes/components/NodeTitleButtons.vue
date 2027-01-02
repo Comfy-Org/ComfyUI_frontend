@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+
 import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 
 const { buttons } = defineProps<{ buttons: LGraphButton[] }>()

@@ -2,6 +2,7 @@ import type { JobId } from '@comfyorg/api-client/executionTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
+import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import type {
   JobAssetsResult,
   JobDetail,
@@ -10,7 +11,6 @@ import type {
   JobStatus,
   RawJobListItem,
 } from './jobTypes'
-import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import {
   zJobAssetsResponse,
   zJobDetail,

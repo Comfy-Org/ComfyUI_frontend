@@ -1,9 +1,3 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { assert } from 'vitest'
-import type { VNode } from 'vue'
-import { nextTick } from 'vue'
-
 import type {
   AutoReloadSettings,
   AutoTopUpReader,
@@ -19,19 +13,24 @@ import type {
   TopupQuoteResult,
   TopupResult,
 } from '@comfyorg/account-core/billing'
-import type { AccountCredential } from '@comfyorg/account-core/session'
 import {
   OPERATION_POLL_BUDGET,
   OPERATION_POLL_TIMING,
   readBillingErrorCode,
 } from '@comfyorg/account-core/billing'
+import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { assert } from 'vitest'
+import type { VNode } from 'vue'
+import { nextTick } from 'vue'
 
 import { provideWebSessionCloudRead } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
-import { AUTO_TOP_UP_SETTINGS_KEY } from '@/session/autoTopUpSettings'
 import { createBillingI18n } from '@/i18n'
+import { AUTO_TOP_UP_SETTINGS_KEY } from '@/session/autoTopUpSettings'
 import type {
   FakeBillingClient,
   FakeBillingClientOptions,

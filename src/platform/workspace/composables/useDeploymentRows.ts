@@ -1,4 +1,3 @@
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { partition } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import type { MaybeRefOrGetter } from 'vue'
@@ -9,6 +8,7 @@ import { formatCredits } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDeploymentLabels'
@@ -34,8 +34,8 @@ import {
   isSupersededUpdate,
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { recommendedDeploymentId } from '@/platform/workspace/recommendedDeployment'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 
 type DeploymentSectionKey = 'runOn' | 'current' | 'compatible' | 'incompatible'

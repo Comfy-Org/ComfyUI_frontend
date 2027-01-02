@@ -1,10 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   LGraph,
   LGraphCanvas,
@@ -18,7 +18,6 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { isNonNullish } from '@/utils/typeGuardUtil'
-
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { captureNodeReference } from '@/workbench/extensions/agent/utils/captureNodeReference'

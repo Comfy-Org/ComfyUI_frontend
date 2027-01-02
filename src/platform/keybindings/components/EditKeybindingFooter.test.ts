@@ -1,18 +1,18 @@
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
-import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
 
-import EditKeybindingFooter from './EditKeybindingFooter.vue'
 import { EDIT_KEYBINDING_DIALOG_KEY } from './editKeybindingDialogState'
 import type { EditKeybindingDialogState } from './editKeybindingDialogState'
+import EditKeybindingFooter from './EditKeybindingFooter.vue'
 
 const ctrlK = { key: 'k', ctrl: true }
 

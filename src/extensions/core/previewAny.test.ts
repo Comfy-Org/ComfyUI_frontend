@@ -1,7 +1,7 @@
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

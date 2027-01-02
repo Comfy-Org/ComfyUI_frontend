@@ -1,12 +1,11 @@
-import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
-
+import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorOpenedMetadata,
   PromptEditorSurfaceVariant,
 } from '@comfyorg/telemetry/types'
-import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'

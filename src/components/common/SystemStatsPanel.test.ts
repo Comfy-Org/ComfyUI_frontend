@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/vue'
+import type { SystemStats } from '@comfyorg/api-client/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import type { SystemStats } from '@comfyorg/api-client/types'
 
 import SystemStatsPanel from './SystemStatsPanel.vue'
 

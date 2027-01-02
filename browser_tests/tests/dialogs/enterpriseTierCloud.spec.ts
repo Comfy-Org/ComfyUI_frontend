@@ -1,12 +1,10 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
 import type {
   BillingCapabilities,
   BillingStatusResponse,
 } from '@comfyorg/ingest-types'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
+import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import {
   CLOUD_REMOTE_CONFIG,
   DEFAULT_TEAM_MEMBERS,
@@ -14,10 +12,11 @@ import {
   TEAM_BILLING_STATUS,
   TEAM_WORKSPACE,
 } from '@e2e/fixtures/data/cloudWorkspace'
-import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

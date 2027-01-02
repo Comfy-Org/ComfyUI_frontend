@@ -1,15 +1,8 @@
-import { expect } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
-
-import type { Page, Request } from '@playwright/test'
 import type {
   CreateSessionResponse,
   DeleteSessionResponse,
   WebSessionResponse,
 } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { CurrentUserPopover } from '@e2e/fixtures/components/CurrentUserPopover'
 import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
@@ -24,6 +17,11 @@ import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMo
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { member } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL ?? 'http://localhost:8188'
 

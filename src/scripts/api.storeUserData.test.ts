@@ -1,6 +1,6 @@
+import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
 import { describe, expect, it, vi } from 'vitest'
 
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 
 const { reportError } = await import('@comfyorg/telemetry/reportError')

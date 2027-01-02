@@ -15,6 +15,8 @@
 </template>
 
 <script setup lang="ts">
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -25,6 +27,7 @@ import {
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   getSurveyCompletedStatus,
   submitSurvey,
@@ -34,12 +37,9 @@ import {
   restoreSurveyReplayRequest,
 } from '@/platform/onboarding/onboardingReplay'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
-import DynamicSurveyForm from './survey/DynamicSurveyForm.vue'
 import { defaultOnboardingSurvey } from './survey/defaultSurveySchema'
+import DynamicSurveyForm from './survey/DynamicSurveyForm.vue'
 
 const router = useRouter()
 const userCheckRoute = () => ({

@@ -1,11 +1,10 @@
-import { mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
   jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import { mergeTests } from '@playwright/test'
 
 const VIDEO_COUNT = 40
 export const FAR_VIDEO = `clip-${VIDEO_COUNT}.mp4`

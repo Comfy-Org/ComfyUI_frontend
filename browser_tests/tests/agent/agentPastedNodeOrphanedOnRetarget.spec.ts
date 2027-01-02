@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const SEED_CASE = 'agent-rec-set-widget-existing'
 

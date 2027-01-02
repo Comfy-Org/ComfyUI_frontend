@@ -1,11 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
-import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
-import { TestIds } from '@e2e/fixtures/selectors'
-
 import { OutputHistoryComponent } from '@e2e/fixtures/components/OutputHistory'
 import { WorkflowActionsDropdown } from '@e2e/fixtures/components/WorkflowActionsDropdown'
 import { AppModeWidgetHelper } from '@e2e/fixtures/helpers/AppModeWidgetHelper'
@@ -13,7 +7,11 @@ import { BuilderFooterHelper } from '@e2e/fixtures/helpers/BuilderFooterHelper'
 import { BuilderSaveAsHelper } from '@e2e/fixtures/helpers/BuilderSaveAsHelper'
 import { BuilderSelectHelper } from '@e2e/fixtures/helpers/BuilderSelectHelper'
 import { BuilderStepsHelper } from '@e2e/fixtures/helpers/BuilderStepsHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { MobileAppHelper } from '@e2e/fixtures/helpers/MobileAppHelper'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly workflow: WorkflowHelper

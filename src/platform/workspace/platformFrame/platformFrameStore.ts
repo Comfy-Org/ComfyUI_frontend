@@ -1,23 +1,24 @@
-import { defineStore } from 'pinia'
-import { computed, getCurrentScope, ref, shallowRef, watch } from 'vue'
-import type { ComputedRef } from 'vue'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   CustomDeploymentEntry,
   CustomDeploymentFailedStep,
 } from '@comfyorg/telemetry/types'
+import { defineStore } from 'pinia'
+import { computed, getCurrentScope, ref, shallowRef, watch } from 'vue'
+import type { ComputedRef } from 'vue'
+
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n, t } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { isCloud } from '@/platform/distribution/types'
-import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
+import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
-import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import {
   trackDeploymentCreateClicked,
@@ -25,6 +26,7 @@ import {
   trackBuildFailed,
   trackDeploymentSwitchClicked,
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
 import {
   advanceBuild,
   followingListed,
@@ -59,7 +61,6 @@ import type {
   BuildOwner,
   FollowedBuild,
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
 import {
   dropBuildModels,
   finishBuildModels,
@@ -86,7 +87,6 @@ import { captureOpenWorkflow } from '@/platform/workspace/platformWorkflowHandof
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { createUuidv4 } from '@/utils/uuid'

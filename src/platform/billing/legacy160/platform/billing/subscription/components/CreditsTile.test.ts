@@ -1,38 +1,38 @@
+import type {
+  BillingEventsResponse,
+  BillingTopUpDenial,
+  TeamCreditStopSummary,
+} from '@comfyorg/billing-core'
 import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick, reactive, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { autoTopUpCard } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
 import {
   autoTopUpEnabledFact,
   canManageAutoTopUpFact,
   paymentRecoveryAvailableFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick, reactive, ref } from 'vue'
-import { createI18n } from 'vue-i18n'
-
+import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
 import type {
   BalanceInfo,
   SubscriptionInfo,
 } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 import CreditsTile from '@/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.vue'
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type {
-  BillingEventsResponse,
-  BillingTopUpDenial,
-  TeamCreditStopSummary,
-} from '@comfyorg/billing-core'
-import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 
 type Balance = Pick<
   BalanceInfo,

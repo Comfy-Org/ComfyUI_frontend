@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
 
 import type { MockCloud } from './fixtures/cloud'

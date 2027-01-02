@@ -1,16 +1,15 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { resolveNodeDefText } from '@/i18n'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
+import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
   IWidget,
 } from '@/lib/litegraph/src/litegraph'
-
-import { resolveNodeDefText } from '@/i18n'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import {
   LGraph,
   LGraphCanvas,

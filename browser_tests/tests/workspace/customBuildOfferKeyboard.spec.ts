@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   MISSING_PACK_WORKFLOW,
   bootCloudWithoutBuilds,
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Custom Build offer from the keyboard',

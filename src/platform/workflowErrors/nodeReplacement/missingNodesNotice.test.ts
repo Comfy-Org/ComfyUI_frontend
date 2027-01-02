@@ -1,4 +1,4 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
@@ -7,7 +7,7 @@ import {
   showMissingNodesNotice,
 } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 
 const NODES: MissingNodeType[] = [{ type: 'BiRefNet', isReplaceable: false }]
 const ROOT = toRootGraphId('5b0c2d14-7e3f-4a8b-9c6d-1e2f3a4b5c6d')

@@ -1,8 +1,5 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import {
   EXISTING_NODES,
   INCOMING_NODES,
@@ -13,6 +10,8 @@ import {
   WORKFLOW_ID,
 } from '@e2e/fixtures/data/agentTitleBarOverlap'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page, WebSocketRoute } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 function readNodeBoxes(page: Page) {
   return page.evaluate(() => {

@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { expect } from '@playwright/test'
 
 const EDITED_CASE = 'agent-rec-set-widget-existing'
 const KSAMPLER_NODE_ID = '3'

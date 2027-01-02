@@ -1,4 +1,5 @@
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type {
   QuadNodeDebugInfo,
   SpatialIndexDebugInfo,

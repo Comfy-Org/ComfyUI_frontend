@@ -1,8 +1,7 @@
-import { createMemoryHistory } from 'vue-router'
-
 import type { WebEntryBounceTarget } from '@comfyorg/account-core/billing'
 import type { BillingEnvironment } from '@comfyorg/billing-contract'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
+import { createMemoryHistory } from 'vue-router'
 
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 

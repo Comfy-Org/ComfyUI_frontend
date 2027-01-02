@@ -5,8 +5,8 @@ import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyExtension } from '@/types/comfy'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
-import ChatWidget from './ChatWidget.vue'
 import { useChatSessionStore } from './chatSessionStore'
+import ChatWidget from './ChatWidget.vue'
 
 export const chatExtension: ComfyExtension = {
   name: 'Comfy.Chat',

@@ -1,12 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { zGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { z } from 'zod'
 
 import { zAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { zGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 export const mintedIds: { thread_id: true; message_id: true } = {
   thread_id: true,

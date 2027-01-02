@@ -1,10 +1,9 @@
-import type { Page } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { Page } from '@playwright/test'
 
 test('Dragging a typed output reveals compatible widget input slots @vue-nodes', async ({
   comfyPage,

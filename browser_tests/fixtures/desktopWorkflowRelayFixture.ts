@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 
+import { liveOpenOnCloudLoginFixture as base } from '@e2e/fixtures/liveOpenOnCloudFixture'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expect } from '@playwright/test'
 
 import type { DesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
-import { liveOpenOnCloudLoginFixture as base } from '@e2e/fixtures/liveOpenOnCloudFixture'
-import { assetPath } from '@e2e/fixtures/utils/paths'
 
 export const desktopWorkflowRelayFixture = base.extend<{
   relayState: 'valid' | 'missing' | 'expired'

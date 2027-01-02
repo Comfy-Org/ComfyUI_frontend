@@ -1,10 +1,10 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
-
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   filterTemplatesByCategoryKey,
   templateCategoryFilters,
 } from '@comfyorg/shared-frontend-utils/templateCategories'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import {
   buildCorpus,
   runGoldenQuery,
@@ -14,9 +14,9 @@ import type {
   GoldenQuery,
   IndexCategory,
 } from '@comfyorg/shared-frontend-utils/templateSearchGolden'
-import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
 

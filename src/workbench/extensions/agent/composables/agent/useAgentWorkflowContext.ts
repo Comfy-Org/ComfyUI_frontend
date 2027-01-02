@@ -1,15 +1,14 @@
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type {
   AgentCanvasStaleCause,
   AgentCrdtStatus,

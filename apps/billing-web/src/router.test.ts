@@ -1,18 +1,17 @@
+import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
+import type { BillingSource } from '@comfyorg/billing-contract'
 import { render, screen } from '@testing-library/vue'
 import { createMemoryHistory } from 'vue-router'
 import type { Router } from 'vue-router'
 
-import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
-import type { BillingSource } from '@comfyorg/billing-contract'
-
 import App from '@/App.vue'
 import { safeReturnTo } from '@/auth/returnTo'
 import { recordBillingEntry, useBillingEntry } from '@/entry/billingEntry'
+import type { HandoffState } from '@/handoff/handoffTab'
+import { handoffTab } from '@/handoff/handoffTab'
 import { createBillingI18n } from '@/i18n'
 import { createBillingRouter, TOPUP_RETURN_PATH } from '@/router'
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'
-import type { HandoffState } from '@/handoff/handoffTab'
-import { handoffTab } from '@/handoff/handoffTab'
 import { createFakeBillingClient } from '@/test/fakeBillingClient'
 
 const ENTRY_QUERY = 'product=comfyui&return_to=comfyui_workspace'

@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { createToastId } from '@/types/toastId'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { createToastId } from '@/types/toastId'
 
 const RECONNECT_TOAST_DELAY_MS = 2000
 const VISIBILITY_REGAINED_TOAST_DELAY_MS = 5000

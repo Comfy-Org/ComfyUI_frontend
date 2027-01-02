@@ -1,11 +1,10 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import { createCloudAssetsFixture } from '@e2e/fixtures/assetApiFixture'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(createCloudAssetsFixture([]), templateApiFixture)
 

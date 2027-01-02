@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+
 import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
 import { useExecutionStore } from '@/stores/executionStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,

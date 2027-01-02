@@ -1,9 +1,7 @@
-import { expect } from '@playwright/test'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { nodeGraphPosition } from '@e2e/fixtures/utils/nodeGraphPosition'
+import { expect } from '@playwright/test'
 
 const NODE_GAP_PX = 1
 const DRAG_DISTANCE_PX = 300

@@ -1,18 +1,17 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 import { computed } from 'vue'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
+import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
+import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
+import { billingBannerCopy } from './__fixtures__/bannerCopy'
 import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import BillingBanner from './BillingBanner.vue'
 import type {
   BillingBannerAction,
   BillingBannerView,
 } from './billingBannerView'
-import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
-import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
-import { billingBannerCopy } from './__fixtures__/bannerCopy'
 
 const OVER_LIMIT: BillingBannerView = {
   kind: 'autoTopUpSkipped',

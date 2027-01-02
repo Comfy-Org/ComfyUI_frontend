@@ -1,11 +1,11 @@
-import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import * as distribution from '@/platform/distribution/types'
 import { registerLocalMcpSurface } from '@/platform/localMcp/registerLocalMcpSurface'
-import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { LOCAL_MCP_TAB_ID } from '@/platform/localMcp/useLocalMcpSidebarTab'
+import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
