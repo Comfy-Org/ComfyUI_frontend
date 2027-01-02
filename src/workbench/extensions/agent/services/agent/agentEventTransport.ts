@@ -198,6 +198,12 @@ function updateComparePairs(
   return true
 }
 
+function updateCommand(part: ToolPart, command: string | undefined): boolean {
+  if (!command || part.command === command) return false
+  part.command = command
+  return true
+}
+
 function updateDownload(
   part: ToolPart,
   data: AgentToolCallEvent['data'],
@@ -544,6 +550,7 @@ export function createAgentEventTransport(
     }
     changed = updateSkill(part, data.skill) || changed
     changed = updateDownload(part, data) || changed
+    changed = updateCommand(part, data.command) || changed
     changed = updateComparePairs(part, data.compare_pairs) || changed
     if (data.status !== 'running') {
       changed =

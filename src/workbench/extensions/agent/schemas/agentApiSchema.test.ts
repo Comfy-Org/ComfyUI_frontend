@@ -242,6 +242,33 @@ describe('agentApiSchema contract subtleties', () => {
     },
   )
 
+  it.for([
+    { label: 'a command name', command: 'pip install', kept: 'pip install' },
+    { label: 'a non-string command', command: 42, kept: undefined },
+    { label: 'an empty command', command: '', kept: undefined },
+    { label: 'an escape character', command: 'a\u001bb', kept: undefined },
+    {
+      label: 'an over-long command',
+      command: 'a'.repeat(256),
+      kept: undefined,
+    },
+  ])('keeps the tool-call frame that carries $label', ({ command, kept }) => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        command,
+        message_id: 'm1',
+        thread_id: 't1',
+      },
+    })
+
+    assert(parsed.type === 'agent_tool_call')
+    expect(parsed.data.command).toBe(kept)
+  })
+
   it('drops a download longer than the contract allows', () => {
     const parsed = zAgentWsEvent.parse({
       type: 'agent_tool_call',

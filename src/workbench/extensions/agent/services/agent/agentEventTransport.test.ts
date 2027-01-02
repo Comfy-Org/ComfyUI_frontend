@@ -755,6 +755,31 @@ describe('agentEventTransport text and tool parts', () => {
     })
   })
 
+  it('keeps the command name from the running frame through completion', () => {
+    const frame = (data: Record<string, unknown>) =>
+      zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          message_id: 'm',
+          thread_id: 't',
+          ...data,
+        },
+      })
+
+    const message = drive([
+      frame({ status: 'running', command: 'python train.py' }),
+      frame({ status: 'success' }),
+    ])
+
+    expect(toolParts(message)[0]).toMatchObject({
+      command: 'python train.py',
+      state: 'done',
+      ok: true,
+    })
+  })
+
   it('carries download progress from re-sent running frames and drops it at the end', () => {
     const frame = (data: Record<string, unknown>) =>
       zAgentWsEvent.parse({

@@ -7811,6 +7811,8 @@
     "toolDownloadingModelBytes": "Downloading {file} ({size})",
     "toolDownloadedModel": "Downloaded {file}",
     "toolFailedDownload": "Failed to download {file}",
+    "toolRunningCommand": "Running {command}",
+    "toolRanCommand": "Ran {command}",
     "toolSwitchedTabs": "Switched tabs",
     "toolSwitchingTabs": "Switching tabs",
     "toolSavedPreference": "Saved a preference",

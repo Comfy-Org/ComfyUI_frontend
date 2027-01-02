@@ -264,7 +264,7 @@ export const StepsArriving: Story = {
 }
 
 export const LongRunningCommand: Story = {
-  name: 'PM-2919 A long command shows how long it has run',
+  name: 'PM-2919 A long command shows its name and how long it has run',
   args: {
     message: message(
       [
@@ -275,6 +275,7 @@ export const LongRunningCommand: Story = {
           name: 'bash',
           state: 'streaming',
           startedAtMs: Date.now() - 632_000,
+          command: 'python train.py',
         },
       ],
       true,

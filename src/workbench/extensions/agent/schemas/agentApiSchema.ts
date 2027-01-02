@@ -114,8 +114,15 @@ const zSkillName = z
   .transform((skill) => Array.from(skill).slice(0, SKILL_NAME_MAX).join(''))
   .nullish()
 
+const hasNoControlCharacter = (name: string | undefined) =>
+  name === undefined || !/\p{Cc}/u.test(name)
+
 const zDownloadName = zGeneratedAgentToolCallData.shape.download
-  .refine((name) => name === undefined || !/\p{Cc}/u.test(name))
+  .refine(hasNoControlCharacter)
+  .catch(undefined)
+
+const zCommandName = zGeneratedAgentToolCallData.shape.command
+  .refine(hasNoControlCharacter)
   .catch(undefined)
 
 /**
@@ -297,6 +304,7 @@ const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({
     skill: zSkillName,
     download: zDownloadName,
+    command: zCommandName,
     download_bytes:
       zGeneratedAgentToolCallData.shape.download_bytes.catch(undefined),
     download_total_bytes:

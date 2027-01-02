@@ -40,4 +40,50 @@ test.describe('Running tool call time', { tag: ['@cloud', '@ui'] }, () => {
     })
     await expect(agentPanel.activityRows).toHaveText(['Bash'])
   })
+
+  test('names each command while it runs and after it finishes', async ({
+    acceptedTurns,
+    agentPanel,
+    getAgentSocket,
+  }) => {
+    await agentPanel.open()
+    await agentPanel.sendMessage('Train a style on my photos')
+    await expect.poll(() => acceptedTurns.length).toBe(1)
+    const ws = await getAgentSocket()
+    const turn = {
+      tool_name: 'bash',
+      message_id: acceptedTurns[0].message_id,
+      thread_id: acceptedTurns[0].thread_id,
+    }
+    const install = { ...turn, tool_call_id: 'install', command: 'pip install' }
+    const train = { ...turn, tool_call_id: 'train', command: 'python train.py' }
+
+    pushAgentEvent(ws, {
+      type: 'agent_tool_call',
+      data: { ...install, status: 'running' },
+    })
+    await expect(agentPanel.activityRows).toHaveText(['Running pip install'])
+
+    pushAgentEvent(ws, {
+      type: 'agent_tool_call',
+      data: { ...install, status: 'success' },
+    })
+    pushAgentEvent(ws, {
+      type: 'agent_tool_call',
+      data: { ...train, status: 'running' },
+    })
+    await expect(agentPanel.activityRows).toHaveText([
+      'Ran pip install',
+      'Running python train.py',
+    ])
+
+    pushAgentEvent(ws, {
+      type: 'agent_tool_call',
+      data: { ...train, status: 'error' },
+    })
+    await expect(agentPanel.activityRows).toHaveText([
+      'Ran pip install',
+      'python train.py failed',
+    ])
+  })
 })

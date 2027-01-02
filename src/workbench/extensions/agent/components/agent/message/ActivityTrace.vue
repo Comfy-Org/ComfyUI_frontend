@@ -29,6 +29,8 @@ const { t } = useI18n()
 
 const rows = computed(() => foldActivity(parts))
 
+const PLAIN_TEXT = { escapeParameter: false }
+
 const LABEL = 'text-muted-foreground min-w-0 text-sm/5'
 const LABEL_STREAMING = `${LABEL} agent-shimmer-text`
 
@@ -63,7 +65,8 @@ function downloadProgressLabel(
   file: string,
 ): string {
   const received = row.downloadBytes
-  if (received === undefined) return t('agent.toolDownloadingModel', { file })
+  if (received === undefined)
+    return t('agent.toolDownloadingModel', { file }, PLAIN_TEXT)
   const total = row.downloadTotalBytes
   if (total !== undefined) {
     const percent = Math.min(
@@ -71,24 +74,47 @@ function downloadProgressLabel(
       Number((BigInt(received) * 100n) / BigInt(total)),
     )
     if (percent >= 1)
-      return t('agent.toolDownloadingModelPercent', { file, percent })
+      return t(
+        'agent.toolDownloadingModelPercent',
+        { file, percent },
+        PLAIN_TEXT,
+      )
   }
-  if (received === 0) return t('agent.toolDownloadingModel', { file })
-  return t('agent.toolDownloadingModelBytes', {
-    file,
-    size: formatSize(received),
-  })
+  if (received === 0)
+    return t('agent.toolDownloadingModel', { file }, PLAIN_TEXT)
+  return t(
+    'agent.toolDownloadingModelBytes',
+    {
+      file,
+      size: formatSize(received),
+    },
+    PLAIN_TEXT,
+  )
 }
 
 function downloadLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
   file: string,
 ): string {
-  const activeLabel = t('agent.toolDownloadingModel', { file })
+  const activeLabel = t('agent.toolDownloadingModel', { file }, PLAIN_TEXT)
   if (row.state === 'streaming') return downloadProgressLabel(row, file)
-  if (row.ok === true) return t('agent.toolDownloadedModel', { file })
-  if (row.ok === false) return t('agent.toolFailedDownload', { file })
-  return t('agent.toolOutcomeUnknown', { tool: activeLabel })
+  if (row.ok === true)
+    return t('agent.toolDownloadedModel', { file }, PLAIN_TEXT)
+  if (row.ok === false)
+    return t('agent.toolFailedDownload', { file }, PLAIN_TEXT)
+  return t('agent.toolOutcomeUnknown', { tool: activeLabel }, PLAIN_TEXT)
+}
+
+function commandLabel(
+  row: Extract<ActivityRow, { kind: 'tool' }>,
+  command: string,
+): string {
+  const activeLabel = t('agent.toolRunningCommand', { command }, PLAIN_TEXT)
+  if (row.state === 'streaming') return activeLabel
+  if (row.ok === true) return t('agent.toolRanCommand', { command }, PLAIN_TEXT)
+  if (row.ok === false)
+    return t('agent.toolFailed', { tool: command }, PLAIN_TEXT)
+  return t('agent.toolOutcomeUnknown', { tool: activeLabel }, PLAIN_TEXT)
 }
 
 function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
@@ -108,6 +134,7 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
     })
   if (row.name === 'load_skill' && row.skill) return skillLabel(row, row.skill)
   if (row.download) return downloadLabel(row, row.download)
+  if (row.command) return commandLabel(row, row.command)
   if (row.state === 'streaming' || row.ok === true)
     return toolLabel(row.name, row.state, t)
   return settledToolLabel(row)
@@ -134,8 +161,8 @@ function isCanvasConfirmed(row: Extract<ActivityRow, { kind: 'tool' }>) {
   )
 }
 
-function downloadTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
-  return row.download ? labelOf(row) : undefined
+function fullLabelTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
+  return row.download || row.command ? labelOf(row) : undefined
 }
 
 /** A finished turn can keep a call nobody saw end; its clock must not run on. */
@@ -152,6 +179,7 @@ function rowSignature(row: ActivityRow): string {
         row.download,
         row.downloadBytes,
         row.downloadTotalBytes,
+        row.command,
         row.state,
         row.ok,
         row.partialEdits,
@@ -202,7 +230,7 @@ function rowSignature(row: ActivityRow): string {
         </div>
         <template v-else>
           <div class="flex min-w-0 flex-col">
-            <span :class="toolLabelClass(row)" :title="downloadTitle(row)">{{
+            <span :class="toolLabelClass(row)" :title="fullLabelTitle(row)">{{
               labelOf(row)
             }}</span>
             <span

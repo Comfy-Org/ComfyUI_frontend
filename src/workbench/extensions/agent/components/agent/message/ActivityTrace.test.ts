@@ -188,6 +188,64 @@ describe('ActivityTrace', () => {
     })
   })
 
+  it.for([
+    { part: { command: "bob's_a&b.py" }, label: "Running bob's_a&b.py" },
+    { part: { download: "bob's_a&b.pt" }, label: "Downloading bob's_a&b.pt" },
+    {
+      part: { command: "bob's_a&b.py", state: 'done', ok: true },
+      label: "Ran bob's_a&b.py",
+    },
+    {
+      part: { download: "bob's_a&b.pt", state: 'done', ok: true },
+      label: "Downloaded bob's_a&b.pt",
+    },
+  ] as const)('shows the name as written in "$label"', ({ part, label }) => {
+    renderTrace([
+      {
+        type: 'tool',
+        callId: 'bash-1',
+        name: 'bash',
+        state: 'streaming',
+        ...part,
+      },
+    ])
+    expect(screen.getByText(label)).toBeTruthy()
+  })
+
+  describe('command name of a bash call', () => {
+    const command = 'python train.py'
+
+    it.for([
+      { state: 'streaming', ok: undefined, label: `Running ${command}` },
+      { state: 'done', ok: true, label: `Ran ${command}` },
+      { state: 'done', ok: false, label: `${command} failed` },
+      {
+        state: 'done',
+        ok: undefined,
+        label: `Running ${command} — outcome unknown`,
+      },
+    ] as const)('reads "$label"', ({ state, ok, label }) => {
+      renderTrace([
+        { type: 'tool', callId: 'bash-1', name: 'bash', command, state, ok },
+      ])
+      expect(screen.getByText(label).title).toBe(label)
+    })
+
+    it('names a row that was already on screen without a name', async () => {
+      const part: ToolPart = {
+        type: 'tool',
+        callId: 'bash-1',
+        name: 'bash',
+        state: 'streaming',
+      }
+      const { rerender } = renderTrace([part])
+      expect(screen.getByText('Bash')).toBeTruthy()
+
+      await rerender({ parts: [{ ...part, command }] })
+      expect(screen.getByText(`Running ${command}`)).toBeTruthy()
+    })
+  })
+
   describe('elapsed time of a running call', () => {
     const START = 1_000_000
 
