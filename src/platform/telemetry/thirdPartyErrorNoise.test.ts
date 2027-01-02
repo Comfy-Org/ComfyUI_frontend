@@ -474,3 +474,72 @@ describe('native media controls errors', () => {
     expect(sentryThirdPartyErrorFilter(event, {})).toBe(event)
   })
 })
+
+describe('foreign focus listener errors', () => {
+  const MESSAGE =
+    "undefined is not an object (evaluating 'e[t].asLatin1String')"
+  const dialogFrame = {
+    function: 'focusAutofocusTarget',
+    abs_path:
+      'https://cloud.comfy.org/packages/design-system/src/components/dialog/DialogContent.vue',
+  }
+
+  function thrown(
+    type: string,
+    value: string,
+    frames: Array<Record<string, unknown>>,
+  ): ErrorEvent {
+    return {
+      type: undefined,
+      exception: { values: [{ type, value, stacktrace: { frames } }] },
+    }
+  }
+
+  it('drops the lookup thrown inside native focus() from the dialog', () => {
+    const event = thrown('TypeError', MESSAGE, [
+      dialogFrame,
+      { function: 'focus', filename: '[native code]' },
+    ])
+    expect(sentryThirdPartyErrorFilter(event, {})).toBeNull()
+  })
+
+  it.for([
+    {
+      case: 'a located frame throws it',
+      event: thrown('TypeError', MESSAGE, [
+        dialogFrame,
+        {
+          function: 'encode',
+          abs_path: 'https://cloud.comfy.org/assets/vendor.js',
+        },
+      ]),
+    },
+    {
+      case: 'another property is read',
+      event: thrown(
+        'TypeError',
+        "undefined is not an object (evaluating 'e[t].value')",
+        [dialogFrame, { function: 'focus', filename: '[native code]' }],
+      ),
+    },
+    {
+      case: 'it is not a TypeError',
+      event: thrown('Error', MESSAGE, [
+        dialogFrame,
+        { function: 'focus', filename: '[native code]' },
+      ]),
+    },
+    {
+      case: 'it has no stack',
+      event: {
+        type: undefined,
+        exception: { values: [{ type: 'TypeError', value: MESSAGE }] },
+      },
+    },
+  ] satisfies Array<{ case: string; event: ErrorEvent }>)(
+    'keeps the error when $case',
+    ({ event }) => {
+      expect(sentryThirdPartyErrorFilter(event, {})).toBe(event)
+    },
+  )
+})
