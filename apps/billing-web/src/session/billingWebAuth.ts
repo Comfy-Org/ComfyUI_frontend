@@ -1,8 +1,3 @@
-import {
-  createCredentialedBillingTransport,
-  createSessionBillingTransport,
-  sessionBillingScopeSource,
-} from '@comfyorg/account-core/billing'
 import type { WebSessionMode } from '@comfyorg/account-core/billing'
 /**
  * The one place billing-web decides, once per page load, whether it runs on
@@ -244,36 +239,4 @@ export function createModeBillingClient(): BillingWebClient {
   return mode.value === 'web-session'
     ? createWebSessionBillingClient(unifiedSession())
     : createBillingWebClient(billingWebSessionClient())
-}
-
-export function c16OwnerSession() {
-  if (isHandoffTab() || billingWebLivePhase.value !== 'authenticated') return
-  const resolveUrl = (route: string) => CLOUD_BASE_URL + '/api' + route
-  if (mode.value === 'web-session') {
-    const { scopeSource, webSession } = unifiedSession()
-    return {
-      mode: mode.value,
-      scopeSource,
-      connect: (fetchImpl: typeof fetch) =>
-        createCredentialedBillingTransport({
-          resolveUrl,
-          scopeSource,
-          webSession,
-          fetchImpl,
-        }),
-    }
-  }
-  if (mode.value !== 'session-client') return
-  const session = billingWebSessionClient()
-  return {
-    mode: mode.value,
-    scopeSource: sessionBillingScopeSource(session),
-    connect: (fetchImpl: typeof fetch, workspace: string) =>
-      createSessionBillingTransport({
-        resolveUrl,
-        session,
-        fetchImpl,
-        workspaceId: () => workspace,
-      }),
-  }
 }

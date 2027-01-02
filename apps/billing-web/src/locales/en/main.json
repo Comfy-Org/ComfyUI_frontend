@@ -1,25 +1,4 @@
 {
-  "c16": {
-    "title": "C16 · Development Sandbox · Cloud #22415",
-    "checking": "Checking the signed-in owner and bound workspace…",
-    "denied": "Unavailable. Open Billing from the approved workspace in this tab as its owner.",
-    "start": "Read settings for the bound workspace.",
-    "ready": "Unconfigured. Verify the sandbox worker and payment source separately.",
-    "busy": "Checking the bound workspace…",
-    "quoted": "Preview matched 4,220 credits for $20.00 before tax. The preview cannot verify the tax or payment.",
-    "enabled": "Enabled settings read back. Check the worker, payment and grant separately.",
-    "disabled": "Disabled settings read back. Verify there is no pending work.",
-    "hold": "Hold. Reconcile the workspace and any pending operation. Do not repeat a save.",
-    "terms": "{plan} · Threshold {threshold} · Target {target} · $21.73 monthly limit including tax · {spent} cents counted",
-    "read": "Read settings",
-    "preview": "Check preview",
-    "confirmEnable": "I verified the owner, worker, default card address only, idle baseline and $21.73 total. I authorize one simulated reload for this workspace.",
-    "confirmRecovery": "I reconciled the uncertain enable and verified no write or payment remains in progress. Disable only these freshly verified settings.",
-    "confirmDisable": "I verified this workspace and reconciled pending work. Disable settings here only.",
-    "enable": "Enable C16 · $21.73",
-    "disable": "Disable reloads",
-    "caution": "Development Sandbox only. A save can trigger a reload immediately. Disabling cannot cancel a payment already in progress."
-  },
   "auth": {
     "signIn": {
       "heading": "Sign in to your account",

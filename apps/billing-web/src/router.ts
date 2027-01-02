@@ -20,7 +20,6 @@ import type { Component } from 'vue'
 import type { LocationQuery, RouterHistory, RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
 
-import { c16Path, onPreview } from '@/c16/location'
 import { platformPlansUrl } from '@/checkout/platformLinks'
 import { TOPUP_RETURN_PATH } from '@/checkout/topupRequest'
 import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
@@ -284,13 +283,6 @@ export function createBillingRouter(
   leave: (href: string) => void = leaveForHost,
 ) {
   const router = createRouter({ history, routes })
-  if (onPreview()) {
-    router.addRoute({
-      name: 'c16-reload',
-      path: c16Path,
-      component: () => import('@/c16/C16Route.vue'),
-    })
-  }
   let latestNavigation = 0
 
   function recordUnknownReturn(): boolean {
@@ -381,29 +373,19 @@ export function createBillingRouter(
     return authenticated || HANDOFF_PATH
   }
 
-  async function requireSession(path: string, fullPath: string) {
-    const phase = await readPhase()
-    if (path === SIGN_IN_PATH || phase === 'authenticated') return true
-    return { path: SIGN_IN_PATH, query: { returnTo: fullPath } }
-  }
-
-  function ownerEntryAllowed(fullPath: string) {
-    return onPreview() && fullPath === c16Path && handoffTab.value === undefined
-  }
-
   router.beforeEach(async (to) => {
     latestNavigation += 1
     if (to.meta.public) {
       recordBillingEntry(undefined)
       return true
     }
-    const ownerRoute = to.name === 'c16-reload'
-    if (ownerRoute && !ownerEntryAllowed(to.fullPath)) return APP_ENTRY_PATH
     if (handoffTab.value !== undefined) return guardHandoffTab(to)
-    if (ownerRoute || to.path === APP_ENTRY_PATH) recordBillingEntry(undefined)
+    if (to.path === APP_ENTRY_PATH) recordBillingEntry(undefined)
     else if (to.path !== SIGN_IN_PATH && !(await readEntry(to.fullPath)))
       return false
-    return requireSession(to.path, to.fullPath)
+    const phase = await readPhase()
+    if (to.path === SIGN_IN_PATH || phase === 'authenticated') return true
+    return { path: SIGN_IN_PATH, query: { returnTo: to.fullPath } }
   })
 
   return router
