@@ -27,6 +27,7 @@ import { load3dLazyExtension } from './load3d/load3dLazy'
 import { noteNodeExtension } from './noteNode'
 import { painterExtension } from './painter'
 import { previewAnyExtension } from './previewAny'
+import { primitiveComboExtension } from './primitiveCombo'
 import { rerouteNodeExtension } from './rerouteNode'
 import { saveImageExtraOutputExtension } from './saveImageExtraOutput'
 import { saveTextExtension } from './saveText'
@@ -63,6 +64,7 @@ const baseCoreExtensions: ComfyExtension[] = [
   noteNodeExtension,
   painterExtension,
   previewAnyExtension,
+  primitiveComboExtension,
   saveTextExtension,
   rerouteNodeExtension,
   saveImageExtraOutputExtension,
