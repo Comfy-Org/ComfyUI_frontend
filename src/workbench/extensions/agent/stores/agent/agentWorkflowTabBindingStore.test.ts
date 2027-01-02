@@ -520,6 +520,72 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.matchesWorkflow('wf-first', replacement)).toBe(false)
   })
 
+  describe('a saved file whose tab closed', () => {
+    const filePath = 'workflows/Portrait.json'
+
+    async function closeBoundFile() {
+      const workflows = useWorkflowStore()
+      const bindings = useAgentWorkflowTabBindingStore()
+      const file = savedTab(filePath, DRAFT_GRAPH_ID)
+      workflows.attachWorkflow(file, 0)
+      await nextTick()
+      bindings.bind('wf-draft', filePath)
+      await workflows.closeWorkflow(workflows.getWorkflowByPath(filePath)!)
+      await nextTick()
+      return { workflows, bindings }
+    }
+
+    function serveFile(graphId: string): void {
+      vi.spyOn(api, 'getUserData').mockResolvedValue(
+        new Response(JSON.stringify({ ...blankGraph, id: graphId })),
+      )
+    }
+
+    it('is found for its chat while no tab claims to hold it', async () => {
+      const { bindings } = await closeBoundFile()
+      serveFile(DRAFT_GRAPH_ID)
+
+      expect(bindings.tabPathFor('wf-draft')).toBeUndefined()
+      expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+      expect((await bindings.closedFileFor('wf-draft'))?.path).toBe(filePath)
+    })
+
+    it('is found after a reload', async () => {
+      const { bindings } = await closeBoundFile()
+      serveFile(DRAFT_GRAPH_ID)
+      bindings.$dispose()
+      const reloaded = useAgentWorkflowTabBindingStore()
+
+      expect(reloaded.tabPathFor('wf-draft')).toBeUndefined()
+      expect((await reloaded.closedFileFor('wf-draft'))?.path).toBe(filePath)
+    })
+
+    it('is not found once another document was written over it', async () => {
+      const { bindings } = await closeBoundFile()
+      serveFile(OTHER_GRAPH_ID)
+
+      expect(await bindings.closedFileFor('wf-draft')).toBeNull()
+    })
+
+    it('takes its chat back when it opens again', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      workflows.attachWorkflow(savedTab(filePath, DRAFT_GRAPH_ID), 0)
+      await nextTick()
+
+      expect(bindings.workflowIdFor(filePath)).toBe('wf-draft')
+      expect(bindings.tabPathFor('wf-draft')).toBe(filePath)
+    })
+
+    it('leaves its chat behind when the file that opens is another document', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      workflows.attachWorkflow(savedTab(filePath, OTHER_GRAPH_ID), 0)
+      await nextTick()
+
+      expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+      expect(bindings.tabPathFor('wf-draft')).toBeUndefined()
+    })
+  })
+
   it('keeps in-session binds for saved drafts that share a default name', async () => {
     const workflows = useWorkflowStore()
     const first = workflows.createTemporary()

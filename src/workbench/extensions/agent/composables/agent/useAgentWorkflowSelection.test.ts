@@ -1548,6 +1548,36 @@ describe('historical workflow restoration', () => {
       expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
     })
 
+    it('opens the file the user saved the draft as after its tab closed', async () => {
+      const { selection, workflows, bindings, panel, serverDrafts } = setup()
+      const content = JSON.stringify(serverGraph)
+      const file = new ComfyWorkflow({
+        path: 'workflows/Portrait.json',
+        modified: 1,
+        size: content.length,
+      })
+      file.originalContent = content
+      workflows.attachWorkflow(file)
+      workflows.openWorkflowsInBackground({ right: [file.path] })
+      await nextTick()
+      bindings.bind('wf-draft', file.path)
+      await workflows.closeWorkflow(workflows.getWorkflowByPath(file.path)!)
+      await nextTick()
+      serverDrafts.set('wf-draft', serverGraph)
+      vi.spyOn(api, 'getUserData').mockImplementation(
+        async () => new Response(content),
+      )
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(panel.selectedWorkflow?.path).toBe(file.path)
+      expect(panel.selectedWorkflow?.isTemporary).toBe(false)
+      expect(workflows.activeWorkflow?.path).toBe(file.path)
+    })
+
     it('falls back to the newest saved version when the agent has no draft of it', async () => {
       const { selection, panel, bindings, listCloudWorkflows, savedContents } =
         setup()

@@ -41,6 +41,7 @@ interface PersistedBinding {
   copyId?: string
   /** The original a Save As copy came from, so a reload can find it again. */
   saveAsSource?: SaveAsSource
+  closed?: true
 }
 
 interface SaveAsSource {
@@ -85,8 +86,15 @@ function isSaveAsSource(value: unknown): value is SaveAsSource {
 
 function isPersistedBinding(value: unknown): value is PersistedBinding {
   if (typeof value !== 'object' || value === null) return false
-  const { tabPath, graphId, confirmedAt, followsSaveAs, copyId, saveAsSource } =
-    value as Record<string, unknown>
+  const {
+    tabPath,
+    graphId,
+    confirmedAt,
+    followsSaveAs,
+    copyId,
+    saveAsSource,
+    closed,
+  } = value as Record<string, unknown>
   return (
     typeof tabPath === 'string' &&
     (graphId === null || isNonEmptyString(graphId)) &&
@@ -95,6 +103,7 @@ function isPersistedBinding(value: unknown): value is PersistedBinding {
     (!('legacyFingerprint' in value) || isValidUuid(value.legacyFingerprint)) &&
     (followsSaveAs === undefined || followsSaveAs === true) &&
     (copyId === undefined || isNonEmptyString(copyId)) &&
+    (closed === undefined || closed === true) &&
     (saveAsSource === undefined ||
       (followsSaveAs === true && isSaveAsSource(saveAsSource)))
   )
@@ -330,16 +339,81 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     useEventListener(window, 'storage', syncFromStorage)
 
     function recordFor(workflowId: string): PersistedBinding | undefined {
-      return Object.hasOwn(tabByWorkflow.value, workflowId)
+      const record = Object.hasOwn(tabByWorkflow.value, workflowId)
         ? tabByWorkflow.value[workflowId]
         : undefined
+      return record?.closed ? undefined : record
     }
 
     function recordIdFor(tabPath: string): string | undefined {
       for (const [workflowId, record] of Object.entries(tabByWorkflow.value)) {
-        if (record.tabPath === tabPath) return workflowId
+        if (record.tabPath === tabPath && !record.closed) return workflowId
       }
       return undefined
+    }
+
+    function isSameFile(
+      record: PersistedBinding,
+      graphId: string | undefined,
+    ): boolean {
+      return (
+        graphId !== undefined &&
+        record.graphId !== null &&
+        areWorkflowIdsEquivalent(graphId, record.graphId)
+      )
+    }
+
+    function closeRecord(workflowId: string, tab: ComfyWorkflow): void {
+      const record = tabByWorkflow.value[workflowId]
+      if (
+        tab.isTemporary ||
+        record.followsSaveAs ||
+        record.legacyFingerprint !== undefined ||
+        !isValidUuid(record.graphId) ||
+        record.graphId === zeroUuid
+      ) {
+        unbind(record.tabPath)
+        return
+      }
+      boundInstances.delete(workflowId)
+      refusedInstances.delete(workflowId)
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [workflowId]: {
+          tabPath: record.tabPath,
+          graphId: record.graphId,
+          confirmedAt: Date.now(),
+          closed: true,
+        },
+      }
+    }
+
+    function reclaimClosedRecord(tab: ComfyWorkflow): void {
+      if (tab.isTemporary || recordIdFor(tab.path) !== undefined) return
+      const closed = Object.entries(tabByWorkflow.value).find(
+        ([, record]) =>
+          record.closed &&
+          record.tabPath === tab.path &&
+          isSameFile(record, graphIdOf(tab)),
+      )
+      if (closed !== undefined) bind(closed[0], tab.path)
+    }
+
+    /** The saved file whose closed tab held the workflow, while the file still holds that document. */
+    async function closedFileFor(
+      workflowId: string,
+    ): Promise<ComfyWorkflow | null> {
+      const record = Object.hasOwn(tabByWorkflow.value, workflowId)
+        ? tabByWorkflow.value[workflowId]
+        : undefined
+      if (!record?.closed) return null
+      const file = workflows.getWorkflowByPath(record.tabPath)
+      if (file === null || file.isTemporary) return null
+      const content = await api
+        .getUserData(file.path)
+        .then((response) => (response.status === 200 ? response.text() : null))
+        .catch(() => null)
+      return isSameFile(record, graphIdIn(content)) ? file : null
     }
 
     function rememberOwner(workflowId: string, tab: ComfyWorkflow): void {
@@ -537,10 +611,11 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (workflowId === undefined) return
       if (refusedInstances.get(workflowId)?.tab === toRaw(tab))
         refusedInstances.delete(workflowId)
-      if (isVerifiedOwner(workflowId, tab)) unbind(path)
+      if (isVerifiedOwner(workflowId, tab)) closeRecord(workflowId, tab)
     }
 
     function adoptOpenTab({ tab, path }: OpenTab, restamp = true): void {
+      reclaimClosedRecord(tab)
       const workflowId = recordIdFor(path)
       if (workflowId === undefined || boundInstances.has(workflowId)) return
       const record = tabByWorkflow.value[workflowId]
@@ -905,6 +980,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
 
     function verifyLoadedOwner(tab: ComfyWorkflow): void {
       if (!tab.isLoaded) return
+      reclaimClosedRecord(tab)
       const id = recordIdFor(tab.path)
       if (id === undefined) return
       if (ownsLoadedGraph(id, tab)) {
@@ -1184,6 +1260,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       saveAsCopyTabFor,
       unbind,
       unbindWorkflow,
+      closedFileFor,
       matchesWorkflow,
       tabPathFor,
       workflowIdFor,

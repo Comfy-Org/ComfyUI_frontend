@@ -499,6 +499,12 @@ export function useAgentWorkflowSelection({
         cause: 'restore_not_listed',
         startupTabRestoreSettled,
       }
+    if (row.latest_version < 1) {
+      const file = await bindingStore.closedFileFor(workflowId)
+      if (!isCurrent()) return { outcome: 'superseded' }
+      if (file !== null)
+        return { outcome: 'open', target: file, skipExactPath: true }
+    }
     return {
       outcome: 'rebuild',
       row,
