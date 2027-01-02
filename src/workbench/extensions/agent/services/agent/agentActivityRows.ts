@@ -18,6 +18,8 @@ interface ToolRow {
   partialEdits?: ToolPart['partialEdits']
   count: number
   canvasConfirmed?: boolean
+  /** When the call this row is still running was first seen; absent once done. */
+  runningSinceMs?: number
 }
 
 interface ThinkingRow {
@@ -54,6 +56,10 @@ function foldCanvasConfirmed(
   return previous ?? next
 }
 
+function runningSince(part: ToolPart): number | undefined {
+  return part.state === 'streaming' ? part.startedAtMs : undefined
+}
+
 function thinkingRow(part: ThinkingPart): ThinkingRow {
   const row: ThinkingRow = {
     kind: 'thinking',
@@ -75,6 +81,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
     if (previous) {
       previous.count += 1
       if (part.state === 'streaming') previous.state = 'streaming'
+      previous.runningSinceMs ??= runningSince(part)
       previous.downloadBytes = part.downloadBytes
       previous.downloadTotalBytes = part.downloadTotalBytes
       if (part.ok !== undefined) previous.ok = part.ok
@@ -96,6 +103,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         partialEdits: part.partialEdits,
         runApprovalBlocked: part.runApprovalBlocked,
         canvasConfirmed: part.canvasConfirmed,
+        runningSinceMs: runningSince(part),
         count: 1,
       })
     }

@@ -17,6 +17,8 @@ import {
   toolUsesOutcomeCopy,
 } from '@/workbench/extensions/agent/services/agent/agentToolGlyph'
 
+import ToolRowMeta from './ToolRowMeta.vue'
+
 const { parts, live = false } = defineProps<{
   parts: readonly ActivityPart[]
   /** The turn is still running, so a newly mounted row is a real arrival. */
@@ -136,6 +138,11 @@ function downloadTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
   return row.download ? labelOf(row) : undefined
 }
 
+/** A finished turn can keep a call nobody saw end; its clock must not run on. */
+function liveSince(row: Extract<ActivityRow, { kind: 'tool' }>) {
+  return live ? row.runningSinceMs : undefined
+}
+
 function rowSignature(row: ActivityRow): string {
   return row.kind === 'tool'
     ? JSON.stringify([
@@ -150,6 +157,7 @@ function rowSignature(row: ActivityRow): string {
         row.partialEdits,
         row.runApprovalBlocked,
         row.canvasConfirmed,
+        row.runningSinceMs,
         row.count,
       ])
     : `think:${row.state}:${row.truncated === true}:${row.text}`
@@ -203,11 +211,7 @@ function rowSignature(row: ActivityRow): string {
               >{{ t('agent.canvasConfirmed') }}</span
             >
           </div>
-          <span
-            v-if="row.count > 1"
-            class="mt-0.5 shrink-0 text-xs text-muted-foreground"
-            >×{{ row.count }}</span
-          >
+          <ToolRowMeta :count="row.count" :running-since-ms="liveSince(row)" />
         </template>
       </div>
     </div>

@@ -263,6 +263,25 @@ export const StepsArriving: Story = {
   }),
 }
 
+export const LongRunningCommand: Story = {
+  name: 'PM-2919 A long command shows how long it has run',
+  args: {
+    message: message(
+      [
+        ...trace,
+        {
+          type: 'tool',
+          callId: 'c4',
+          name: 'bash',
+          state: 'streaming',
+          startedAtMs: Date.now() - 632_000,
+        },
+      ],
+      true,
+    ),
+  },
+}
+
 export const MissingOutputFile: Story = {
   name: 'PM-2224 Reply links an output file that was never written',
   args: {
