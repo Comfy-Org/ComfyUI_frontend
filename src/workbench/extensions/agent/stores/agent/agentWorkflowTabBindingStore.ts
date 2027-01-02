@@ -42,6 +42,8 @@ interface PersistedBinding {
   /** The original a Save As copy came from, so a reload can find it again. */
   saveAsSource?: SaveAsSource
   closed?: true
+  /** The chat a Save As copy kept when its original started another one. */
+  carriedChat?: string
 }
 
 interface SaveAsSource {
@@ -94,6 +96,7 @@ function isPersistedBinding(value: unknown): value is PersistedBinding {
     copyId,
     saveAsSource,
     closed,
+    carriedChat,
   } = value as Record<string, unknown>
   return (
     typeof tabPath === 'string' &&
@@ -104,6 +107,7 @@ function isPersistedBinding(value: unknown): value is PersistedBinding {
     (followsSaveAs === undefined || followsSaveAs === true) &&
     (copyId === undefined || isNonEmptyString(copyId)) &&
     (closed === undefined || closed === true) &&
+    (carriedChat === undefined || isNonEmptyString(carriedChat)) &&
     (saveAsSource === undefined ||
       (followsSaveAs === true && isSaveAsSource(saveAsSource)))
   )
@@ -885,6 +889,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           ...(record.followsSaveAs && { followsSaveAs: true }),
           ...(record.copyId !== undefined && { copyId: record.copyId }),
           ...(record.saveAsSource && { saveAsSource: record.saveAsSource }),
+          ...(record.carriedChat !== undefined && {
+            carriedChat: record.carriedChat,
+          }),
         }
       }
       tabByWorkflow.value = next
@@ -1097,6 +1104,28 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         : undefined
     }
 
+    /** Gives a Save As copy its own record and chat, and the original its id back. */
+    function settleSaveAs(
+      workflowId: string,
+      copyId: string,
+      chatId: string,
+    ): void {
+      const source = saveAsSources.get(workflowId)?.tab
+      const copyPath = recordFor(workflowId)?.tabPath
+      if (source === undefined || copyPath === undefined) return
+      saveAsSources.delete(workflowId)
+      bind(copyId, copyPath)
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [copyId]: { ...tabByWorkflow.value[copyId], carriedChat: chatId },
+      }
+      bind(workflowId, source.path)
+    }
+
+    function carriedChatFor(workflowId: string): string | undefined {
+      return recordFor(workflowId)?.carriedChat
+    }
+
     /** Routes the copy's own id to its tab without moving the chat. */
     function routeSaveAsCopy(tab: ComfyWorkflow, copyId: string): void {
       const carrier = saveAsCarrierFor(tab)
@@ -1185,6 +1214,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           ...fingerprints,
           ...(keepsSaveAs && { followsSaveAs: true }),
           ...(copyId !== undefined && { copyId }),
+          ...(current?.tabPath === tabPath &&
+            current.carriedChat !== undefined && {
+              carriedChat: current.carriedChat,
+            }),
           ...(keepsSaveAs &&
             current.saveAsSource && { saveAsSource: current.saveAsSource }),
         },
@@ -1256,6 +1289,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       bind,
       followsSaveAs,
       saveAsCarrierFor,
+      settleSaveAs,
+      carriedChatFor,
       routeSaveAsCopy,
       saveAsCopyTabFor,
       unbind,
