@@ -9,6 +9,7 @@ import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -107,7 +108,7 @@ function onCloseAutoFocus(event: Event): void {
     >
       <MenuItem
         v-if="canOpenAssets"
-        class="mb-0.5"
+        class="mb-0.5 cursor-pointer"
         @select="emit('openAssets')"
       >
         <i aria-hidden="true" class="icon-[comfy--image-ai-edit]" />
@@ -120,6 +121,7 @@ function onCloseAutoFocus(event: Event): void {
           <MenuItem
             :disabled="!!nodeReferenceDisabledReason"
             :aria-description="nodeReferenceDisabledReason"
+            :class="cn(!nodeReferenceDisabledReason && 'cursor-pointer')"
             @select="emit('selectNodes', $event)"
           >
             <i aria-hidden="true" class="icon-[comfy--node]" />
@@ -134,7 +136,7 @@ function onCloseAutoFocus(event: Event): void {
         v-model:open="workflowSubmenuOpen"
         @update:open="onWorkflowSubmenuOpenChange"
       >
-        <MenuSubTrigger>
+        <MenuSubTrigger class="cursor-pointer">
           <i aria-hidden="true" class="icon-[comfy--workflow]" />
           <span class="flex-1 text-left whitespace-nowrap">
             {{ t('agent.workflows') }}
@@ -147,7 +149,10 @@ function onCloseAutoFocus(event: Event): void {
           max-height="compact"
           class="agent-scope"
         >
-          <MenuItem @select.prevent="workflowSubmenuOpen = false">
+          <MenuItem
+            class="cursor-pointer"
+            @select.prevent="workflowSubmenuOpen = false"
+          >
             <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
             <span>{{ t('g.back') }}</span>
           </MenuItem>
@@ -155,6 +160,7 @@ function onCloseAutoFocus(event: Event): void {
             v-for="workflow in workflows"
             :key="workflow.id ?? workflow.tabPath"
             :disabled="workflowSelecting"
+            :class="cn(!workflowSelecting && 'cursor-pointer')"
             @select.prevent="pickWorkflow(workflow)"
           >
             <i aria-hidden="true" class="icon-[comfy--workflow]" />
@@ -193,7 +199,11 @@ function onCloseAutoFocus(event: Event): void {
         @manage="emit('manageSkills')"
       />
       <MenuSeparator v-if="canAttach" class="mb-px" />
-      <MenuItem v-if="canAttach" @select="emit('attach')">
+      <MenuItem
+        v-if="canAttach"
+        class="cursor-pointer"
+        @select="emit('attach')"
+      >
         <i-lucide:paperclip class="size-4 shrink-0" />
         <span class="whitespace-nowrap">{{ t('agent.attachFiles') }}</span>
       </MenuItem>

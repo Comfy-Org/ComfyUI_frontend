@@ -45,7 +45,7 @@ watch(open, (isOpen) => {
 
 <template>
   <MenuSub v-model:open="open">
-    <MenuSubTrigger>
+    <MenuSubTrigger class="cursor-pointer">
       <i aria-hidden="true" class="icon-[lucide--book-open-text]" />
       <span class="flex-1 text-left whitespace-nowrap">
         {{ t('agent.skills') }}
