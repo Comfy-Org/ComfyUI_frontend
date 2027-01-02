@@ -9,6 +9,7 @@
 import type { JobId } from '@comfyorg/api-client/executionTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { zQueueInfo } from '@comfyorg/ingest-types/zod'
 
 import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import type {
@@ -271,6 +272,30 @@ export async function fetchJobDetail(
   } catch (error) {
     if (signal?.aborted) return undefined
     console.error(`Failed to fetch job detail for job ${jobId}:`, error)
+    return undefined
+  }
+}
+
+export async function fetchActiveJobWorkflow(
+  fetchApi: (url: string) => Promise<Response>,
+  jobId: JobId,
+): Promise<JobDetail['workflow']> {
+  try {
+    const res = await fetchApi('/queue')
+    if (!res.ok) {
+      console.warn(`Failed to read the queue for job ${jobId}: ${res.status}`)
+      return undefined
+    }
+
+    const { queue_running = [], queue_pending = [] } = zQueueInfo.parse(
+      await res.json(),
+    )
+    const entry = [...queue_running, ...queue_pending].find(
+      ([, id]) => id === jobId,
+    )
+    return entry && { extra_data: entry[3] }
+  } catch (error) {
+    console.error(`Failed to read the queue for job ${jobId}:`, error)
     return undefined
   }
 }

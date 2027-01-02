@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 
@@ -29,26 +30,32 @@ const job: JobListItem = {
   priority: 1,
 }
 
+const workflow: ComfyWorkflowJSON = {
+  last_node_id: 0,
+  last_link_id: 0,
+  nodes: [],
+  links: [],
+  groups: [],
+  config: {},
+  extra: {},
+  version: 0.4,
+}
+
+function queueEntry(id: string, extraData: object) {
+  return [1, id, {}, extraData, []]
+}
+
 describe('legacy queue and history lists', () => {
   beforeEach(() => {
     vi.spyOn(api, 'getHistory').mockResolvedValue([])
     vi.spyOn(api, 'getQueue').mockResolvedValue({ Running: [], Pending: [] })
     vi.spyOn(api, 'getJobDetail').mockResolvedValue(undefined)
+    vi.spyOn(api, 'fetchApi').mockResolvedValue(Response.json({}))
     vi.spyOn(api, 'interrupt').mockResolvedValue(undefined)
     vi.spyOn(api, 'deleteItem').mockResolvedValue(true)
   })
 
   it('loads with legacy view flags and restores outputs after the workflow finishes loading', async () => {
-    const workflow: ComfyWorkflowJSON = {
-      last_node_id: 0,
-      last_link_id: 0,
-      nodes: [],
-      links: [],
-      groups: [],
-      config: {},
-      extra: {},
-      version: 0.4,
-    }
     const outputs = { '1': { images: [{ filename: 'image.png' }] } }
     vi.mocked(api.getHistory).mockResolvedValue([job])
     vi.mocked(api.getJobDetail).mockResolvedValue({
@@ -93,6 +100,7 @@ describe('legacy queue and history lists', () => {
     vi.mocked(api.getHistory).mockResolvedValue([job])
     vi.mocked(api.getJobDetail).mockResolvedValue({
       ...job,
+      workflow: { extra_data: { extra_pnginfo: { workflow } } },
       outputs: { '1': { images: [{ filename: 'image.png' }] } },
     })
     vi.mocked(app.loadGraphData).mockResolvedValueOnce(false)
@@ -103,32 +111,125 @@ describe('legacy queue and history lists', () => {
       within(list.element).getByRole('button', { name: 'Load' }),
     )
 
+    await vi.waitFor(() => expect(app.loadGraphData).toHaveBeenCalledOnce())
     expect(host.restoreOutputs).not.toHaveBeenCalled()
   })
 
-  it('retains the legacy load call when job details have no embedded workflow', async () => {
-    vi.mocked(api.getHistory).mockResolvedValue([job])
-    vi.mocked(api.getJobDetail).mockResolvedValue(job)
-    const { list, host } = createList('history')
-    await list.show()
+  it.for([
+    { section: 'Running', status: 'in_progress', entries: 'queue_running' },
+    { section: 'Pending', status: 'pending', entries: 'queue_pending' },
+  ] as const)(
+    'loads the workflow of a $section job, which its job detail leaves out',
+    async ({ section, status, entries }) => {
+      const activeJob = { ...job, status }
+      vi.mocked(api.getQueue).mockResolvedValue({
+        Running: [],
+        Pending: [],
+        [section]: [activeJob],
+      })
+      vi.mocked(api.getJobDetail).mockResolvedValue(activeJob)
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        Response.json({
+          queue_running: [],
+          queue_pending: [],
+          [entries]: [
+            queueEntry('another-job', {}),
+            queueEntry('job-1', { extra_pnginfo: { workflow } }),
+          ],
+        }),
+      )
+      const { list } = createList()
+      await list.show()
 
-    await userEvent.click(
-      within(list.element).getByRole('button', { name: 'Load' }),
-    )
+      await userEvent.click(
+        within(list.element).getByRole('button', { name: 'Load' }),
+      )
 
-    await vi.waitFor(() =>
-      expect(app.loadGraphData).toHaveBeenCalledWith(
-        undefined,
-        true,
-        false,
-        null,
-        {
-          initiator: 'user',
-        },
-      ),
-    )
-    expect(host.restoreOutputs).not.toHaveBeenCalled()
-  })
+      await vi.waitFor(() =>
+        expect(app.loadGraphData).toHaveBeenCalledExactlyOnceWith(
+          workflow,
+          true,
+          false,
+          null,
+          { initiator: 'user' },
+        ),
+      )
+      expect(useToast().toasts).toEqual([])
+    },
+  )
+
+  it.for([
+    {
+      problem: 'a finished job stores no workflow',
+      type: 'history',
+      status: 'completed',
+      queue: () => Response.json({}),
+    },
+    {
+      problem: 'a running job was submitted without a workflow',
+      type: 'queue',
+      status: 'in_progress',
+      queue: () => Response.json({ queue_running: [queueEntry('job-1', {})] }),
+    },
+    {
+      problem: 'the queue answers with an error status',
+      type: 'queue',
+      status: 'in_progress',
+      queue: () =>
+        Response.json(
+          {
+            queue_running: [
+              queueEntry('job-1', { extra_pnginfo: { workflow } }),
+            ],
+          },
+          { status: 500 },
+        ),
+    },
+    {
+      problem: 'the queue request fails',
+      type: 'queue',
+      status: 'in_progress',
+      queue: () => Promise.reject(new TypeError('Failed to fetch')),
+    },
+  ] as const)(
+    'keeps the canvas and warns when $problem',
+    async ({ type, status, queue }) => {
+      const listedJob = { ...job, status }
+      vi.mocked(api.getHistory).mockResolvedValue([listedJob])
+      vi.mocked(api.getQueue).mockResolvedValue({
+        Running: [listedJob],
+        Pending: [],
+      })
+      vi.mocked(api.getJobDetail).mockResolvedValue({
+        ...listedJob,
+        outputs: { '1': { images: [{ filename: 'image.png' }] } },
+      })
+      vi.mocked(api.fetchApi).mockImplementation(async () => queue())
+      const { list, host } = createList(type)
+      await list.show()
+
+      await userEvent.click(
+        within(list.element).getByRole('button', { name: 'Load' }),
+      )
+
+      await vi.waitFor(() =>
+        expect({
+          canvasLoads: vi.mocked(app.loadGraphData).mock.calls,
+          toasts: useToast().toasts,
+        }).toEqual({
+          canvasLoads: [],
+          toasts: [
+            expect.objectContaining({
+              kind: 'warning',
+              description:
+                "Couldn't open this job as a workflow. Try again in a moment.",
+            }),
+          ],
+        }),
+      )
+      expect(host.restoreOutputs).not.toHaveBeenCalled()
+    },
+  )
 
   it.for([
     {
