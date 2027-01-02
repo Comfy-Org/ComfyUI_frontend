@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-import type { AgentMessage, AgentRunMode } from '@comfyorg/ingest-types'
+import type {
+  AgentMessage,
+  AgentRunMode,
+  WorkflowResponse,
+} from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
@@ -474,6 +478,70 @@ test.describe(
         content: ORIGINAL_FOLLOW_UP,
         workflowId: originalId,
       })
+    })
+  },
+)
+
+test.describe(
+  'Agent chat of a draft the user saved to a file',
+  { tag: ['@cloud', '@agent'] },
+  () => {
+    async function closeSavedDraft(
+      page: Page,
+      workflowSelection: WorkflowSelection,
+    ) {
+      const draftRow: WorkflowResponse = {
+        id: TURN.workflow_id,
+        name: PROMPT,
+        latest_version: 0,
+        created_by: 'user-1',
+        created_at: '2027-01-02T00:00:00Z',
+        updated_at: '2027-01-02T00:00:00Z',
+      }
+      await page.route(`**/api/workflows/${TURN.workflow_id}`, (route) =>
+        route.fulfill(jsonRoute(draftRow)),
+      )
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      await chat.topbar.newWorkflowButton.click()
+      await expect(chat.topbar.tabs).toHaveCount(2)
+      await chat.topbar.closeWorkflowTab(SAVED_NAME)
+      await expect(chat.topbar.tabs).toHaveCount(1)
+      await expect(chat.panel.userMessageBubbles).toHaveCount(0)
+      return chat
+    }
+
+    test('reopens the saved file from Chat History after its tab closes', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const { panel, topbar, savedTab } = await closeSavedDraft(
+        page,
+        workflowSelection,
+      )
+
+      await panel.openChatFromHistory(PROMPT)
+
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(topbar.tabs).toHaveCount(2)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+    })
+
+    test('shows the chat again when the saved file is opened from the sidebar', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const { panel, topbar, savedTab } = await closeSavedDraft(
+        page,
+        workflowSelection,
+      )
+
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      await sidebar.getPersistedItem(SAVED_NAME).click()
+      await sidebar.close()
+
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
     })
   },
 )

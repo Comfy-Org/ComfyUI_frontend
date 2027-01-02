@@ -1,3 +1,4 @@
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, toRaw } from 'vue'
 
@@ -10,6 +11,10 @@ import {
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
@@ -518,6 +523,151 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.tabPathFor('wf-first')).toBeUndefined()
     expect(bindings.workflowIdFor(replacement.path)).toBeUndefined()
     expect(bindings.matchesWorkflow('wf-first', replacement)).toBe(false)
+  })
+
+  describe('a saved file whose tab closed', () => {
+    const filePath = 'workflows/Portrait.json'
+
+    async function closeBoundFile() {
+      const workflows = useWorkflowStore()
+      const bindings = useAgentWorkflowTabBindingStore()
+      const file = savedTab(filePath, DRAFT_GRAPH_ID)
+      workflows.attachWorkflow(file, 0)
+      await nextTick()
+      bindings.bind('wf-draft', filePath)
+      await workflows.closeWorkflow(workflows.getWorkflowByPath(filePath)!)
+      await nextTick()
+      return { workflows, bindings }
+    }
+
+    function serveFile(graphId: string): void {
+      vi.spyOn(api, 'getUserData').mockResolvedValue(
+        new Response(JSON.stringify({ ...blankGraph, id: graphId })),
+      )
+    }
+
+    it('is found for its chat while no tab claims to hold it', async () => {
+      const { bindings } = await closeBoundFile()
+      serveFile(DRAFT_GRAPH_ID)
+
+      expect(bindings.tabPathFor('wf-draft')).toBeUndefined()
+      expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+      expect(await bindings.closedFileFor('wf-draft')).toMatchObject({
+        outcome: 'found',
+        file: { path: filePath },
+      })
+    })
+
+    it('is found after a reload', async () => {
+      const { bindings } = await closeBoundFile()
+      serveFile(DRAFT_GRAPH_ID)
+      bindings.$dispose()
+      const reloaded = useAgentWorkflowTabBindingStore()
+
+      expect(reloaded.tabPathFor('wf-draft')).toBeUndefined()
+      expect(await reloaded.closedFileFor('wf-draft')).toMatchObject({
+        outcome: 'found',
+        file: { path: filePath },
+      })
+    })
+
+    it('is not found once another document was written over it', async () => {
+      const { bindings } = await closeBoundFile()
+      serveFile(OTHER_GRAPH_ID)
+
+      expect(await bindings.closedFileFor('wf-draft')).toEqual({
+        outcome: 'none',
+      })
+    })
+
+    it('reports a read that failed apart from a file that is gone', async () => {
+      const { bindings } = await closeBoundFile()
+      const read = vi.spyOn(api, 'getUserData')
+
+      read.mockResolvedValueOnce(new Response(null, { status: 503 }))
+      expect(await bindings.closedFileFor('wf-draft')).toMatchObject({
+        outcome: 'failed',
+      })
+      read.mockResolvedValueOnce(new Response(null, { status: 404 }))
+      expect(await bindings.closedFileFor('wf-draft')).toEqual({
+        outcome: 'none',
+      })
+    })
+
+    it('is not found when the chat is bound again while its file is read', async () => {
+      const { bindings } = await closeBoundFile()
+      vi.spyOn(api, 'getUserData').mockImplementation(async () => {
+        bindings.bind('wf-draft', 'workflows/Elsewhere.json')
+        return new Response(
+          JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID }),
+        )
+      })
+
+      expect(await bindings.closedFileFor('wf-draft')).toEqual({
+        outcome: 'none',
+      })
+    })
+
+    it('is not read from user data when it belongs to a project', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      onTestFinished(clearProjectWorkflowMeta)
+      setProjectWorkflowMeta(
+        workflows.getWorkflowByPath(filePath)!.instanceId,
+        { id: 'wf-project', projectId: 'project-1', latestVersion: 1 },
+      )
+      serveFile(DRAFT_GRAPH_ID)
+
+      expect(await bindings.closedFileFor('wf-draft')).toEqual({
+        outcome: 'none',
+      })
+      expect(api.getUserData).not.toHaveBeenCalled()
+    })
+
+    it('leaves its chat behind when the tab shows a draft of another document', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      const tab = savedTab(filePath, DRAFT_GRAPH_ID)
+      const draft = { ...blankGraph, id: OTHER_GRAPH_ID }
+      tab.changeTracker = new ChangeTracker(tab, draft)
+      workflows.attachWorkflow(tab, 0)
+      await nextTick()
+
+      expect(tab.activeState?.id).toBe(OTHER_GRAPH_ID)
+      expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+      expect(bindings.holdsRecordedDocument('wf-draft', tab)).toBe(false)
+    })
+
+    it('leaves its chat behind when another tab is renamed onto its path', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      const other = savedTab('workflows/Other.json', DRAFT_GRAPH_ID)
+      workflows.attachWorkflow(other, 0)
+      await nextTick()
+      workflows.getWorkflowByPath(other.path)!.path = filePath
+      await nextTick()
+
+      expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+      expect(storedBindings()).not.toHaveProperty('wf-draft')
+    })
+
+    it('takes its chat back when it opens again', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      workflows.attachWorkflow(savedTab(filePath, DRAFT_GRAPH_ID), 0)
+      await nextTick()
+
+      expect(bindings.workflowIdFor(filePath)).toBe('wf-draft')
+      expect(bindings.tabPathFor('wf-draft')).toBe(filePath)
+    })
+
+    it.for([OTHER_GRAPH_ID, '', zeroUuid])(
+      'leaves its chat behind when the file that opens has the id "%s"',
+      async (graphId) => {
+        const { workflows, bindings } = await closeBoundFile()
+        workflows.attachWorkflow(savedTab(filePath, graphId), 0)
+        await nextTick()
+
+        expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+        expect(bindings.tabPathFor('wf-draft')).toBeUndefined()
+      },
+    )
   })
 
   it('keeps in-session binds for saved drafts that share a default name', async () => {

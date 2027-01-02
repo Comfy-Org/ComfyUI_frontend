@@ -94,6 +94,17 @@ A persisted binding is keyed by tab path and proven by document identity.
   the record's (it claimed the record unloaded, then loaded another document)
   does not move it. A rename of a tab that does not own the
   record moves nothing, and a closed owner has already released its record.
+- Closing the tab of a saved file marks its record `closed` instead of dropping
+  it. A chat that started in an unsaved workflow keeps the Agent draft's
+  server id after the user saves that draft to a file, and the server has no
+  path for that id, so without the record Chat History rebuilds the old draft
+  next to the file and the file opens with a blank chat. A closed record
+  resolves no tab: `tabPathFor` and `workflowIdFor` skip it. It is claimed
+  again only by a tab at that path that holds the same document id, and Chat
+  History opens the file only after reading that id from it. Drafts, Save As
+  copies and records without a UUID still drop their record on close.
+  Rejected: keeping the record live, because document sync and navigation read
+  a live record as an open tab.
 - A record follows its verified owner through Save As of a saved workflow.
   That Save As opens the copy in a new tab (new path, new graph id, and a new
   cloud id by name) and leaves the original tab open with its edits. The user
