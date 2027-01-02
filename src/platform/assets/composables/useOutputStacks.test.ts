@@ -10,6 +10,11 @@ import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
+import {
+  associateHistoryOutputs,
+  createHistoryOutputRequests,
+} from './historyOutputRequests'
+
 vi.mock(import('@/platform/assets/adapters/outputAssetResolver'), {
   spy: true,
 })
@@ -276,6 +281,31 @@ describe('useOutputStacks', () => {
 
       expect(listedIds()).toEqual([job.id])
     })
+
+    it('reopens a history job without the files of its dropped load', async () => {
+      const { search, job, listedIds, toggleStack } = setup()
+      associateHistoryOutputs(
+        getOutputAssetMetadata(job.user_metadata)!,
+        createHistoryOutputRequests()('job-1', [], true),
+      )
+      const before = createDeferred<AssetItem[]>()
+      const after = createDeferred<AssetItem[]>()
+      vi.mocked(resolveOutputAssetItems)
+        .mockReturnValueOnce(before.promise)
+        .mockReturnValueOnce(after.promise)
+      const openingBefore = toggleStack(job)
+
+      search.value = 'cat'
+      search.value = ''
+      const openingAfter = toggleStack(job)
+      before.resolve([file('dog')])
+      await openingBefore
+      expect(listedIds()).toEqual([job.id])
+
+      after.resolve([file('cat')])
+      await openingAfter
+      expect(listedIds()).toEqual([job.id, 'cat'])
+    })
   })
 
   describe('when the files of a job change', () => {
@@ -522,6 +552,30 @@ describe('useOutputStacks', () => {
 
     expect(isStackExpanded(parent)).toBe(false)
     expect(assetItems.value.map((item) => item.asset.id)).toEqual([parent.id])
+  })
+
+  it('requires complete descriptors for a history stack and retries an empty load', async () => {
+    const parent = createAsset()
+    const metadata = getOutputAssetMetadata(parent.user_metadata)!
+    associateHistoryOutputs(
+      metadata,
+      createHistoryOutputRequests()('job-1', [], true),
+    )
+    const child = createAsset({ id: 'child', name: 'child.png' })
+    vi.mocked(resolveOutputAssetItems)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([child])
+    const stacks = useOutputStacks({ assets: ref([parent]) })
+
+    await stacks.toggleStack(parent)
+    expect(stacks.isStackExpanded(parent)).toBe(false)
+    expect(resolveOutputAssetItems).toHaveBeenLastCalledWith(
+      metadata,
+      expect.objectContaining({ requireComplete: true }),
+    )
+    await stacks.toggleStack(parent)
+    expect(stacks.isStackExpanded(parent)).toBe(true)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(2)
   })
 
   it('does not expand when resolving children throws', async () => {

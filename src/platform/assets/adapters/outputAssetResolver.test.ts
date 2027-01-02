@@ -5,7 +5,10 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
-import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import {
+  resolveOutputAssetItems,
+  resolveOutputAssetResolution,
+} from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { buildAssetDeletionPlan } from '@/platform/assets/utils/assetDeletionPlan'
@@ -16,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   getJobDetail: vi.fn(),
   getPreviewableOutputsFromJobDetail: vi.fn(),
   getJobAssets: vi.fn(),
+  hasCompleteJobAssets: vi.fn(() => true),
   isCloud: false,
 }))
 
@@ -23,6 +27,10 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobDetail: mocks.getJobDetail,
   getPreviewableOutputsFromJobDetail: mocks.getPreviewableOutputsFromJobDetail,
   getJobAssets: mocks.getJobAssets,
+  getJobAssetsResult: async (jobId: string) => ({
+    assets: await mocks.getJobAssets(jobId),
+    complete: mocks.hasCompleteJobAssets(),
+  }),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -274,7 +282,7 @@ describe('resolveOutputAssetItems', () => {
       outputCount: 3,
       allOutputs: [previewOutput],
     }
-    const jobDetail = { id: 'job-1' }
+    const jobDetail = { id: 'job-1', outputs: {} }
 
     mocks.getJobDetail.mockResolvedValue(jobDetail)
     mocks.getPreviewableOutputsFromJobDetail.mockReturnValue([
@@ -293,6 +301,27 @@ describe('resolveOutputAssetItems', () => {
       'preview.png',
       'full.png',
     ])
+  })
+
+  it('uses the current preview for a successful empty detail response', async () => {
+    const metadata: OutputAssetMetadata = {
+      jobId: 'empty-detail',
+      subfolder: 'sub',
+      outputCount: 2,
+      allOutputs: [createOutput({ filename: 'current.png' })],
+    }
+    const fallbackItems = [createAsset({ id: 'old', name: 'old.png' })]
+    mocks.getJobDetail.mockResolvedValue({ id: 'empty-detail', outputs: {} })
+    mocks.getPreviewableOutputsFromJobDetail.mockReturnValue([])
+    const result = await resolveOutputAssetResolution(metadata, {
+      fallbackItems,
+    })
+    expect(result.items.map(({ name }) => name)).toEqual(['current.png'])
+    mocks.getJobDetail.mockResolvedValue(undefined)
+    const unavailable = await resolveOutputAssetResolution(metadata, {
+      fallbackItems,
+    })
+    expect(unavailable).toEqual({ items: fallbackItems, complete: false })
   })
 
   it('reverses outputs and excludes the correct key simultaneously', async () => {
@@ -504,6 +533,27 @@ describe('resolveOutputAssetItems', () => {
       subfolder: 'sub',
       filename: 'a.png',
     })}`
+
+    it('reports enrichment that has no complete asset list as partial', async () => {
+      mocks.getJobAssets.mockResolvedValue([])
+      mocks.hasCompleteJobAssets.mockReturnValueOnce(false)
+      const result = await resolveOutputAssetResolution(singleOutputMetadata)
+      expect(result.complete).toBe(false)
+      expect(result.items.map(({ id }) => id)).toEqual([singleOutputId])
+    })
+
+    it.for([true, false])(
+      'preserves completeness %s for nonempty Cloud results',
+      async (complete) => {
+        mocks.getJobAssets.mockResolvedValue([
+          { id: 'asset-real', name: 'a.png' },
+        ])
+        mocks.hasCompleteJobAssets.mockReturnValueOnce(complete)
+        const result = await resolveOutputAssetResolution(singleOutputMetadata)
+        expect(result.complete).toBe(complete)
+        expect(result.items[0].id).toBe('asset-real')
+      },
+    )
 
     it('overlays real asset id and preview matched by filename', async () => {
       mocks.getJobAssets.mockResolvedValue([
@@ -864,7 +914,10 @@ describe('resolveOutputAssetItems', () => {
         allOutputs: [previewOutput],
       }
 
-      mocks.getJobDetail.mockResolvedValue({ id: 'job-cloud-full' })
+      mocks.getJobDetail.mockResolvedValue({
+        id: 'job-cloud-full',
+        outputs: {},
+      })
       mocks.getPreviewableOutputsFromJobDetail.mockReturnValue([
         fullOutput,
         previewOutput,

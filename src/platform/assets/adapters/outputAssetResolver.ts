@@ -1,13 +1,19 @@
-import type { JobOutputAsset } from '@comfyorg/api-client/jobs/jobTypes'
+import type {
+  JobAssetsResult,
+  JobOutputAsset,
+} from '@comfyorg/api-client/jobs/jobTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 
+import { getHistoryOutputSource } from '@/platform/assets/composables/historyOutputRequests'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 import { isCloud } from '@/platform/distribution/types'
 import {
   getJobAssets,
+  getJobAssetsResult,
   getJobDetail,
   getPreviewableOutputsFromJobDetail,
 } from '@/platform/queue/services/jobOutputCache'
@@ -56,6 +62,7 @@ type ResolveOutputAssetItemsOptions = {
   excludeAssetId?: string
   excludeOutputKey?: string
   fallbackItems?: AssetItem[]
+  requireComplete?: boolean
 }
 
 function shouldLoadFullOutputs(
@@ -240,17 +247,26 @@ function createUniquePairing(
 async function enrichWithJobAssets(
   jobId: string,
   items: AssetItem[],
-): Promise<AssetItem[]> {
-  if (!items.length) return items
+  loadAssets: LoadAssets,
+): Promise<OutputAssetResolution> {
+  if (!items.length) return { items, complete: true }
 
   let jobAssets: JobOutputAsset[]
+  let complete: boolean
   try {
-    jobAssets = await getJobAssets(jobId)
+    const result = await loadAssets(jobId)
+    if (Array.isArray(result)) {
+      jobAssets = result
+      complete = false
+    } else {
+      jobAssets = result.assets
+      complete = result.complete
+    }
   } catch (error) {
     console.error(`Failed to enrich job ${jobId} with assets:`, error)
-    return items
+    return { items, complete: false }
   }
-  if (!jobAssets.length) return items
+  if (!jobAssets.length) return { items, complete: false }
 
   const matchByName = createUniquePairing(
     items,
@@ -265,7 +281,7 @@ async function enrichWithJobAssets(
     (asset) => nodeScopedName(asset.name, asset.node_id),
   )
 
-  return items.map((item) => {
+  const enriched = items.map((item) => {
     const knownAssetId = getStoredOutputIdentity(item)?.assetId
     if (knownAssetId) {
       const ownAsset = jobAssets.find(({ id }) => id === knownAssetId)
@@ -278,36 +294,95 @@ async function enrichWithJobAssets(
       )
     return match ? overlayJobAsset(item, match) : item
   })
+  return { items: enriched, complete }
 }
 
-export async function resolveOutputAssetItems(
+export function mapResolvedHistoryAssetItems(
+  asset: AssetItem,
   metadata: OutputAssetMetadata,
+  outputs: AugmentedResultItem[],
+): AssetItem[] {
+  return mapOutputsToAssetItems({
+    jobId: metadata.jobId,
+    outputs: [...filterPreviewableResults(outputs)].reverse(),
+    createdAt: asset.created_at,
+    executionTimeInSeconds: metadata.executionTimeInSeconds,
+    workflow: metadata.workflow,
+  })
+}
+
+async function loadFullOutputs(
+  metadata: OutputAssetMetadata,
+): Promise<AugmentedResultItem[] | undefined> {
+  const source = getHistoryOutputSource(metadata)
+  if (source) {
+    const resolved = await source.load()
+    return resolved && filterPreviewableResults(resolved)
+  }
+  const detail = await getJobDetail(metadata.jobId)
+  return detail?.outputs === undefined
+    ? undefined
+    : getPreviewableOutputsFromJobDetail(detail)
+}
+
+type OutputAssetResolution = {
+  items: AssetItem[]
+  /** False when outputs or asset enrichment fell back to partial data. */
+  complete: boolean
+}
+
+/** Resolves a job's outputs and reports whether the result is complete. */
+export async function resolveOutputAssetResolution(
+  metadata: OutputAssetMetadata,
+  options: ResolveOutputAssetItemsOptions = {},
+): Promise<OutputAssetResolution> {
+  return resolveOutputs(metadata, getJobAssetsResult, options)
+}
+
+type LoadAssets = (jobId: string) => Promise<JobAssetsResult | JobOutputAsset[]>
+
+async function resolveOutputs(
+  metadata: OutputAssetMetadata,
+  loadAssets: LoadAssets,
   {
     createdAt,
     excludeAssetId,
     excludeOutputKey,
     fallbackItems,
+    requireComplete,
   }: ResolveOutputAssetItemsOptions = {},
-): Promise<AssetItem[]> {
+): Promise<OutputAssetResolution> {
   let outputsToDisplay = metadata.allOutputs ?? []
   if (shouldLoadFullOutputs(metadata.outputCount, outputsToDisplay.length)) {
-    const jobDetail = await getJobDetail(metadata.jobId)
-    if (!jobDetail && fallbackItems) return fallbackItems
-    const previewableOutputs = getPreviewableOutputsFromJobDetail(jobDetail)
-    if (previewableOutputs.length) {
-      outputsToDisplay = previewableOutputs
-    }
+    const resolved = await loadFullOutputs(metadata)
+    if (resolved !== undefined) {
+      if (resolved.length) outputsToDisplay = resolved
+    } else if (requireComplete && getHistoryOutputSource(metadata))
+      return { items: [], complete: false }
+    else if (fallbackItems) return { items: fallbackItems, complete: false }
+    else return { ...(await mapAndEnrich()), complete: false }
   }
+  return mapAndEnrich()
 
-  const items = mapOutputsToAssetItems({
-    jobId: metadata.jobId,
-    outputs: [...outputsToDisplay].reverse(),
-    createdAt,
-    executionTimeInSeconds: metadata.executionTimeInSeconds,
-    workflow: metadata.workflow,
-    excludeAssetId,
-    excludeOutputKey,
-  })
+  async function mapAndEnrich() {
+    const items = mapOutputsToAssetItems({
+      jobId: metadata.jobId,
+      outputs: [...outputsToDisplay].reverse(),
+      createdAt,
+      executionTimeInSeconds: metadata.executionTimeInSeconds,
+      workflow: metadata.workflow,
+      excludeAssetId,
+      excludeOutputKey,
+    })
+    return isCloud
+      ? enrichWithJobAssets(metadata.jobId, items, loadAssets)
+      : { items, complete: true }
+  }
+}
 
-  return isCloud ? enrichWithJobAssets(metadata.jobId, items) : items
+export async function resolveOutputAssetItems(
+  metadata: OutputAssetMetadata,
+  options: ResolveOutputAssetItemsOptions = {},
+): Promise<AssetItem[]> {
+  return (await resolveOutputs(metadata, getJobAssets, options)).items
 }

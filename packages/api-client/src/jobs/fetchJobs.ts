@@ -6,9 +6,11 @@
  * All distributions use the /jobs endpoint.
  */
 
-import type { JobId } from '@comfyorg/api-client/executionTypes'
+import type { JobId, TaskOutput } from '@comfyorg/api-client/executionTypes'
+import { zResultItem } from '@comfyorg/api-client/executionTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { isPlainObject } from 'es-toolkit'
 
 import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import type {
@@ -256,6 +258,7 @@ export async function fetchJobDetail(
   fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
   jobId: JobId,
   signal?: AbortSignal,
+  options?: Pick<FetchJobsOptions, 'throwOnError'>,
 ): Promise<JobDetail | undefined> {
   try {
     const res = await fetchApi(`/jobs/${encodeURIComponent(jobId)}`, {
@@ -263,6 +266,12 @@ export async function fetchJobDetail(
     })
 
     if (!res.ok) {
+      if (options?.throwOnError) {
+        if (signal?.aborted || res.status === 404) return undefined
+        return Promise.reject(
+          new JobsApiError(`Failed to fetch job detail: ${res.status}`),
+        )
+      }
       console.warn(`Job not found for job ${jobId}`)
       return undefined
     }
@@ -270,9 +279,102 @@ export async function fetchJobDetail(
     return zJobDetail.parse(await res.json())
   } catch (error) {
     if (signal?.aborted) return undefined
+    if (options?.throwOnError)
+      return Promise.reject(new JobsApiError('Failed to read job detail'))
     console.error(`Failed to fetch job detail for job ${jobId}:`, error)
     return undefined
   }
+}
+
+const outputDescriptorSchema = zResultItem.passthrough()
+
+function parseOutputDescriptor(item: unknown, mediaType: string) {
+  if (typeof item === 'string' && mediaType === 'text') return item
+  const parsed = outputDescriptorSchema.safeParse(item)
+  if (
+    !parsed.success ||
+    (parsed.data.filename === undefined &&
+      !(mediaType === 'text' && typeof parsed.data.content === 'string'))
+  ) {
+    return undefined
+  }
+  const data = parsed.data
+  if (typeof data.format !== 'string') delete data.format
+  if (!Number.isFinite(data.frame_rate)) delete data.frame_rate
+  return data
+}
+
+function parseDescriptorList(items: unknown[], mediaType: string) {
+  const descriptors = []
+  for (const item of items) {
+    const parsed = parseOutputDescriptor(item, mediaType)
+    if (parsed === undefined) return undefined
+    descriptors.push(parsed)
+  }
+  return descriptors
+}
+
+function parseNodeOutputDescriptors(
+  outputs: unknown,
+): TaskOutput[string] | undefined {
+  if (!isPlainObject(outputs)) return undefined
+  const entries: [string, unknown][] = []
+  for (const [mediaType, items] of Object.entries(outputs)) {
+    if (mediaType === 'text' && typeof items === 'string') {
+      entries.push([mediaType, items])
+      continue
+    }
+    if (!Array.isArray(items)) return undefined
+    if (mediaType === 'animated') {
+      if (!items.every((item) => typeof item === 'boolean')) return undefined
+      entries.push([mediaType, items])
+      continue
+    }
+    const descriptors = parseDescriptorList(items, mediaType)
+    if (!descriptors) return undefined
+    entries.push([mediaType, descriptors])
+  }
+  return Object.fromEntries(entries)
+}
+
+export async function fetchJobOutputDescriptors(
+  fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
+  jobId: JobId,
+  signal?: AbortSignal,
+  revision?: string,
+): Promise<TaskOutput | undefined> {
+  const response = await fetchApi(
+    `/jobs/${encodeURIComponent(jobId)}/outputs`,
+    {
+      signal,
+    },
+  )
+  if (response.status === 404) return undefined
+  if (!response.ok) {
+    return Promise.reject(
+      new JobsApiError(`Failed to fetch job outputs: ${response.status}`),
+    )
+  }
+  const data: unknown = await response.json()
+  if (
+    !isPlainObject(data) ||
+    data.id !== jobId ||
+    !isPlainObject(data.outputs)
+  ) {
+    return Promise.reject(
+      new JobsApiError('Invalid job output descriptor response'),
+    )
+  }
+  if (revision !== undefined && data.output_revision !== revision)
+    return undefined
+  const entries: [string, TaskOutput[string]][] = []
+  for (const [nodeId, outputs] of Object.entries(data.outputs)) {
+    const node = parseNodeOutputDescriptors(outputs)
+    if (!node)
+      return Promise.reject(new JobsApiError('Invalid node output descriptors'))
+    entries.push([nodeId, node])
+  }
+  return Object.fromEntries(entries)
 }
 
 // Server caps the page size at 500; a single job's outputs fit well within a

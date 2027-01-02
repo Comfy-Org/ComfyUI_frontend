@@ -3,6 +3,8 @@ import { computed, ref, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { getHistoryOutputSource } from '@/platform/assets/composables/historyOutputRequests'
+import type { HistoryOutputSource } from '@/platform/assets/composables/historyOutputRequests'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
@@ -17,18 +19,28 @@ type UseOutputStacksOptions = {
   search?: MaybeRefOrGetter<string>
 }
 
+type StackFiles = string | HistoryOutputSource
+
 type OutputStack = {
-  files: string
+  files: StackFiles
   children: AssetItem[]
 }
 
 type StackLoad = {
-  files: string
+  files: StackFiles
   children: Promise<AssetItem[]>
   isListed: Promise<boolean>
 }
 
-function describeFiles(asset: AssetItem): string {
+function getHistorySource(asset: AssetItem): HistoryOutputSource | undefined {
+  const metadata = getOutputAssetMetadata(asset.user_metadata)
+  return metadata ? getHistoryOutputSource(metadata) : undefined
+}
+
+function describeFiles(asset: AssetItem): StackFiles {
+  const source = getHistorySource(asset)
+  if (source) return source
+
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   return JSON.stringify([
     asset.name,
@@ -50,6 +62,27 @@ function withParentCanModify(
   if (typeof child.can_modify === 'boolean') return child
   if (typeof canModify !== 'boolean') return child
   return { ...child, can_modify: canModify }
+}
+
+function withHistoryParentDetails(
+  child: AssetItem,
+  parent: AssetItem,
+): AssetItem {
+  if (!getHistorySource(parent)) return child
+  const { executionTimeInSeconds, workflow } =
+    getOutputAssetMetadata(parent.user_metadata) ?? {}
+  if (
+    child.created_at === parent.created_at &&
+    child.user_metadata?.executionTimeInSeconds === executionTimeInSeconds &&
+    child.user_metadata?.workflow === workflow
+  )
+    return child
+  return {
+    ...child,
+    created_at: parent.created_at,
+    updated_at: parent.created_at,
+    user_metadata: { ...child.user_metadata, executionTimeInSeconds, workflow },
+  }
 }
 
 export function useOutputStacks({
@@ -92,7 +125,10 @@ export function useOutputStacks({
       for (const child of listedChildren(asset, jobId)) {
         items.push({
           id: child.id,
-          asset: withParentCanModify(child, asset.can_modify),
+          asset: withParentCanModify(
+            withHistoryParentDetails(child, asset),
+            asset.can_modify,
+          ),
           isChild: true,
         })
       }
@@ -134,6 +170,14 @@ export function useOutputStacks({
     )
   }
 
+  function findReplacement(
+    jobId: string,
+    files: StackFiles,
+  ): AssetItem | undefined {
+    const current = assets.value.find((asset) => getStackJobId(asset) === jobId)
+    return current && describeFiles(current) !== files ? current : undefined
+  }
+
   function followFiles(asset: AssetItem) {
     const jobId = getStackJobId(asset)
     if (!jobId) return
@@ -173,6 +217,8 @@ export function useOutputStacks({
     const isListed = children.then((resolved) => {
       if (loadsByJobId.get(jobId)?.children !== children) return false
       loadsByJobId.delete(jobId)
+      const replacement = findReplacement(jobId, files)
+      if (!resolved.length && replacement) return loadStack(replacement)
       return listChildren(jobId, { files, children: resolved })
     })
     loadsByJobId.set(jobId, { files, children, isListed })
@@ -212,6 +258,7 @@ export function useOutputStacks({
       return await resolveOutputAssetItems(metadata, {
         createdAt: asset.created_at,
         ...cover,
+        ...(getHistoryOutputSource(metadata) ? { requireComplete: true } : {}),
       })
     } catch (error) {
       console.error('Failed to resolve stack children:', error)
