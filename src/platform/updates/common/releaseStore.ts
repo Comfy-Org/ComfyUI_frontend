@@ -1,4 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   VersionUpdateSurface,
   VersionUpdateSurfaceAction,
@@ -6,8 +7,9 @@ import type {
 import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { compare, valid } from 'semver'
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, ref, watch } from 'vue'
 
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
@@ -27,7 +29,6 @@ export const useReleaseStore = defineStore('release', () => {
   const error = ref<string | null>(null)
 
   // Services
-  const releaseService = useReleaseService()
   const systemStatsStore = useSystemStatsStore()
   const settingStore = useSettingStore()
   const onboardingTourStore = useOnboardingTourStore()
@@ -204,21 +205,57 @@ export const useReleaseStore = defineStore('release', () => {
       return false
     }
 
-    if (
-      releaseVersion.value === recentRelease.value.version &&
-      releaseStatus.value === "what's new seen"
-    ) {
-      return false
-    }
-
-    return true
+    return !hasSeenWhatsNew(recentRelease.value)
   })
+
+  // Dismissed notes are remembered by their CMS document ID, which every
+  // locale of a note shares and a republish keeps. A targeted note can share
+  // its version with the general note, so it never inherits the general
+  // note's dismissal through the version check below. That check remains for
+  // untargeted notes, which covers dismissals recorded before document IDs
+  // were stored and APIs that do not send them yet.
+  function hasSeenWhatsNew(release: ReleaseNote): boolean {
+    if (release.document_id && seenNoteIds().includes(release.document_id)) {
+      return true
+    }
+    if (release.targeted) return false
+    return (
+      releaseStatus.value === "what's new seen" &&
+      releaseVersion.value === release.version
+    )
+  }
+
+  // Bounded so the setting cannot grow without limit; the oldest entries are
+  // dropped first, and only notes still being served can matter.
+  const MAX_SEEN_NOTE_IDS = 20
+
+  function seenNoteIds(): string[] {
+    const stored: unknown = settingStore.get('Comfy.Release.SeenNoteIds')
+    // A stored value can predate this setting or come back malformed.
+    return Array.isArray(stored)
+      ? stored.filter((id): id is string => typeof id === 'string')
+      : []
+  }
+
+  function rememberSeenNote(documentId: string): string[] {
+    return [
+      ...seenNoteIds().filter((id) => id !== documentId),
+      documentId,
+    ].slice(-MAX_SEEN_NOTE_IDS)
+  }
 
   const shownSurfaces = new Set<string>()
   const resolvedSurfaces = new Set<string>()
 
-  function surfaceKey(surface: VersionUpdateSurface, version: string): string {
-    return `${surface}:${version}`
+  function noteKey(version: string): string {
+    const release = recentRelease.value
+    const documentId =
+      release?.version === version ? release.document_id?.trim() : undefined
+    return documentId ? `${version}:${documentId}` : version
+  }
+
+  function surfaceKey(surface: VersionUpdateSurface, note: string): string {
+    return `${surface}:${note}`
   }
 
   function reportSurfaceShown(
@@ -227,7 +264,7 @@ export const useReleaseStore = defineStore('release', () => {
   ): void {
     const release = recentRelease.value
     if (release?.version !== version) return
-    const key = surfaceKey(surface, version)
+    const key = surfaceKey(surface, noteKey(version))
     if (shownSurfaces.has(key)) return
     const telemetry = useTelemetry()
     if (!telemetry) return
@@ -244,8 +281,9 @@ export const useReleaseStore = defineStore('release', () => {
     surface: VersionUpdateSurface,
     version: string,
     action: VersionUpdateSurfaceAction,
+    note: string = noteKey(version),
   ): void {
-    const key = surfaceKey(surface, version)
+    const key = surfaceKey(surface, note)
     if (!shownSurfaces.has(key) || resolvedSurfaces.has(key)) return
     const telemetry = useTelemetry()
     if (!telemetry) return
@@ -295,66 +333,159 @@ export const useReleaseStore = defineStore('release', () => {
   }
 
   function handleWhatsNewSeen(version: string): void {
-    if (version !== recentRelease.value?.version) {
+    const release = recentRelease.value
+    if (!release || version !== release.version) {
       return
     }
 
+    const documentId = release.document_id
+    const note = noteKey(version)
+    // Closing a targeted note records only its ID. Writing the version as
+    // seen would also hide the general note of that version, which the
+    // person has not seen.
+    const markVersionSeen = !(release.targeted && documentId)
     settingStore.setManyInBackground({
-      'Comfy.Release.Version': version,
-      'Comfy.Release.Status': "what's new seen",
-      'Comfy.Release.Timestamp': Date.now(),
+      ...(markVersionSeen
+        ? {
+            'Comfy.Release.Version': version,
+            'Comfy.Release.Status': "what's new seen",
+            'Comfy.Release.Timestamp': Date.now(),
+          }
+        : {}),
+      ...(documentId
+        ? { 'Comfy.Release.SeenNoteIds': rememberSeenNote(documentId) }
+        : {}),
     })
-    reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen')
+    reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen', note)
+  }
+
+  // Bumped when the signed-in Cloud user changes, so a response fetched for
+  // the previous user is discarded instead of shown to the next one.
+  let fetchGeneration = 0
+  const storeScope = getCurrentScope()
+  let watchingSignedInUser = false
+
+  // Release notes on Cloud can be targeted to the signed-in user, so a
+  // logout or account switch must not keep showing the previous user's notes.
+  // The request token comes from the Firebase account, which can change while
+  // the web session still reports the previous user, so both are watched.
+  // Armed on the first Cloud fetch rather than at store creation, so merely
+  // creating this store never instantiates the auth store.
+  function watchSignedInUser(authStore: ReturnType<typeof useAuthStore>) {
+    if (watchingSignedInUser) return
+    watchingSignedInUser = true
+    const start = () =>
+      watch(
+        () =>
+          JSON.stringify([
+            authStore.userId ?? null,
+            authStore.currentUser?.uid ?? null,
+          ]),
+        (next, prev) => {
+          if (next === prev) return
+          fetchGeneration++
+          releases.value = []
+          error.value = null
+          isLoading.value = false
+          void fetchReleases()
+        },
+      )
+    if (storeScope) storeScope.run(start)
+    else start()
+  }
+
+  async function cohortTargetingAuthHeader() {
+    if (!isCloud) return null
+    const authStore = useAuthStore()
+    watchSignedInUser(authStore)
+    return authStore.getAuthHeader().catch((cause: unknown) => {
+      reportError(cause, {
+        errorType: 'release_notes_auth_header_failed',
+        surface: 'auth',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+      })
+      return null
+    })
+  }
+
+  function shouldSkipFetch(): boolean {
+    if (isLoading.value) return true
+    if (!isCloud && !showVersionUpdates.value) return true
+    // Skip fetching if API nodes are disabled via argv
+    return !!systemStatsStore.systemStats?.system.argv?.includes(
+      '--disable-api-nodes',
+    )
+  }
+
+  interface ReleaseFetchResult {
+    fetched: ReleaseNote[] | null
+    error: string | null
+  }
+
+  async function requestReleases(): Promise<ReleaseFetchResult> {
+    // Ensure system stats are loaded
+    if (!systemStatsStore.systemStats) {
+      await until(systemStatsStore.isInitialized)
+    }
+
+    const authHeader = await cohortTargetingAuthHeader()
+
+    // Each request gets its own service so its error cannot be overwritten by
+    // a request made for another account.
+    const releaseService = useReleaseService()
+    const fetched = await releaseService.getReleases(
+      {
+        project: isCloud ? 'cloud' : 'comfyui',
+        current_version: currentVersion.value,
+        form_factor: systemStatsStore.getFormFactor(),
+        locale: stringToLocale(locale.value),
+      },
+      {
+        deployEnvironment:
+          systemStatsStore.systemStats?.system.deploy_environment,
+        ...(authHeader && { authHeader }),
+      },
+    )
+    return { fetched, error: fetched ? null : releaseService.error.value }
+  }
+
+  // A targeted note without a document ID could never be remembered as
+  // closed, so it is dropped and the general note shows instead.
+  function isDismissible(release: ReleaseNote): boolean {
+    return !release.targeted || !!release.document_id?.trim()
+  }
+
+  function applyFetchedReleases({
+    fetched,
+    error: fetchError,
+  }: ReleaseFetchResult) {
+    if (fetched) {
+      releases.value = fetched.filter(isDismissible)
+    } else if (fetchError) {
+      error.value = fetchError
+    }
   }
 
   // Fetch releases from API
   async function fetchReleases(): Promise<void> {
-    if (isLoading.value) {
-      return
-    }
+    if (shouldSkipFetch()) return
 
-    if (!isCloud && !showVersionUpdates.value) {
-      return
-    }
-
-    // Skip fetching if API nodes are disabled via argv
-    if (
-      systemStatsStore.systemStats?.system.argv?.includes('--disable-api-nodes')
-    ) {
-      return
-    }
+    const generation = fetchGeneration
+    const isCurrent = () => generation === fetchGeneration
     isLoading.value = true
     error.value = null
 
     try {
-      // Ensure system stats are loaded
-      if (!systemStatsStore.systemStats) {
-        await until(systemStatsStore.isInitialized)
-      }
-
-      const fetchedReleases = await releaseService.getReleases(
-        {
-          project: isCloud ? 'cloud' : 'comfyui',
-          current_version: currentVersion.value,
-          form_factor: systemStatsStore.getFormFactor(),
-          locale: stringToLocale(locale.value),
-        },
-        {
-          deployEnvironment:
-            systemStatsStore.systemStats?.system.deploy_environment,
-        },
-      )
-
-      if (fetchedReleases) {
-        releases.value = fetchedReleases
-      } else if (releaseService.error.value) {
-        error.value = releaseService.error.value
-      }
+      const result = await requestReleases()
+      if (isCurrent()) applyFetchedReleases(result)
     } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'Unknown error occurred'
+      if (isCurrent()) {
+        error.value =
+          err instanceof Error ? err.message : 'Unknown error occurred'
+      }
     } finally {
-      isLoading.value = false
+      if (isCurrent()) isLoading.value = false
     }
   }
 

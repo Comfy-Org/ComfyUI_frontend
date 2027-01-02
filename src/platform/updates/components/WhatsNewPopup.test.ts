@@ -17,7 +17,10 @@ import { nextTick, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { gateWhatsNewDelivery } from '@/platform/messaging/whatsNewDelivery'
+import {
+  gateWhatsNewDelivery,
+  whatsNewDeliveryKey,
+} from '@/platform/messaging/whatsNewDelivery'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 
 import WhatsNewPopup from './WhatsNewPopup.vue'
@@ -78,6 +81,7 @@ const delivery = vi.hoisted(() => ({
 vi.mock(import('@/platform/messaging/whatsNewDelivery'), async () => {
   const { computed, toValue } = await import('vue')
   return {
+    whatsNewDeliveryKey: vi.fn(({ version }: { version: string }) => version),
     defaultWhatsNewDeliveryDeps: vi.fn(),
     gateWhatsNewDelivery: vi.fn((wanted) => ({
       ...delivery,
@@ -168,6 +172,42 @@ describe('WhatsNewPopup', () => {
     expect(toValue(wanted)).toBe('1.2.3')
   })
 
+  it('waits until visible before asking for a second note of the same version', async () => {
+    vi.mocked(whatsNewDeliveryKey).mockImplementation(
+      ({ version, document_id }) =>
+        document_id ? `${version}:${document_id}` : version,
+    )
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        document_id: 'doc-general',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+
+    const { rerender } = renderComponent({ isVisible: true })
+    const [wanted] = vi.mocked(gateWhatsNewDelivery).mock.lastCall!
+    expect(toValue(wanted)).toBe('1.2.3:doc-general')
+
+    await rerender({ isVisible: false })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 2,
+        version: '1.2.3',
+        document_id: 'doc-team',
+        content: '# Team note',
+      } as ReleaseNote,
+    })
+    await nextTick()
+    expect(toValue(wanted)).toBeNull()
+
+    await rerender({ isVisible: true })
+    expect(toValue(wanted)).toBe('1.2.3:doc-team')
+    expect(screen.getByText(/Team note/)).toBeInTheDocument()
+  })
+
   it('calls handleWhatsNewSeen when close button is clicked', async () => {
     Object.assign(useReleaseStore(), { shouldShowPopup: true })
     Object.assign(useReleaseStore(), {
@@ -251,6 +291,85 @@ describe('WhatsNewPopup', () => {
     await user.click(screen.getByRole('button', { name: /close/i }))
 
     expect(onDismissed).toHaveBeenCalled()
+  })
+
+  it('shows again when a different note arrives after being closed', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+
+    const user = userEvent.setup()
+    renderComponent()
+    await user.click(screen.getByRole('button', { name: /close/i }))
+    expect(screen.queryByRole('button', { name: /close/i })).toBeNull()
+
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 2,
+        version: '1.2.3',
+        content: '# Targeted note',
+      } as ReleaseNote,
+    })
+
+    expect(await screen.findByRole('button', { name: /close/i })).toBeTruthy()
+  })
+
+  it('keeps a note that arrives while the previous close is being saved', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        document_id: 'doc-general',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+    useReleaseStore().handleWhatsNewSeen = vi.fn(() => {
+      Object.assign(useReleaseStore(), {
+        recentRelease: {
+          id: 2,
+          version: '1.2.3',
+          document_id: 'doc-team',
+          content: '# Team note',
+        } as ReleaseNote,
+      })
+    })
+
+    const user = userEvent.setup()
+    renderComponent()
+    await user.click(screen.getByRole('button', { name: /close/i }))
+
+    expect(await screen.findByText(/Team note/)).toBeInTheDocument()
+  })
+
+  it('reports a new note of the same version while the popup stays open', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        document_id: 'doc-general',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+    renderComponent()
+
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 2,
+        version: '1.2.3',
+        document_id: 'doc-team',
+        content: '# Targeted note',
+      } as ReleaseNote,
+    })
+    await nextTick()
+
+    expect(useReleaseStore().reportSurfaceShown).toHaveBeenCalledTimes(2)
   })
 
   it('fetches releases on mount when not already loaded', async () => {

@@ -5,7 +5,11 @@ import { createAttemptTracker } from './messageLifecycle'
 import type { LifecycleEvent } from './messageLifecycle'
 import { claimPushedSlot, createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget } from './pushedSlot'
-import { gateWhatsNewDelivery, whatsNewMessageId } from './whatsNewDelivery'
+import {
+  gateWhatsNewDelivery,
+  whatsNewDeliveryKey,
+  whatsNewMessageId,
+} from './whatsNewDelivery'
 
 const DAY = '2026-12-08'
 const NOW = new Date(2026, 11, 8, 12).getTime()
@@ -57,6 +61,24 @@ function setup(
   const kinds = () => events.map((event) => [event.kind, event.reason])
   return { wanted, store, delivery, otherTabClaim, kinds, events }
 }
+
+describe('whatsNewDeliveryKey', () => {
+  it.for([
+    [
+      'with a document ID',
+      { version: '1.2.3', document_id: 'doc-1' },
+      '1.2.3:doc-1',
+    ],
+    ['without a document ID', { version: '1.2.3' }, '1.2.3'],
+    [
+      'with a blank document ID',
+      { version: '1.2.3', document_id: ' ' },
+      '1.2.3',
+    ],
+  ] as const)('keys a note %s', ([, note, key]) => {
+    expect(whatsNewDeliveryKey(note)).toBe(key)
+  })
+})
 
 describe('gateWhatsNewDelivery', () => {
   beforeEach(() => {

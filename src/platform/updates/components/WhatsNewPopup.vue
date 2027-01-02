@@ -61,6 +61,7 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import {
   defaultWhatsNewDeliveryDeps,
   gateWhatsNewDelivery,
+  whatsNewDeliveryKey,
 } from '@/platform/messaging/whatsNewDelivery'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
@@ -85,26 +86,26 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-const hasShown = ref(false)
+const shownKey = ref<string | null>(null)
 
-const wantedVersion = computed(() =>
-  releaseStore.shouldShowPopup &&
-  !isDismissed.value &&
-  (isVisible || hasShown.value)
-    ? (latestRelease.value?.version ?? null)
-    : null,
-)
+const wantedNote = computed(() => {
+  if (
+    !releaseStore.shouldShowPopup ||
+    isDismissed.value ||
+    !latestRelease.value
+  )
+    return null
+  const note = whatsNewDeliveryKey(latestRelease.value)
+  return isVisible || shownKey.value === note ? note : null
+})
 
-const delivery = gateWhatsNewDelivery(
-  wantedVersion,
-  defaultWhatsNewDeliveryDeps(),
-)
+const delivery = gateWhatsNewDelivery(wantedNote, defaultWhatsNewDeliveryDeps())
 onScopeDispose(delivery.stop)
 
 const shouldShow = computed(
   () =>
-    wantedVersion.value !== null &&
-    delivery.allowed.value === wantedVersion.value &&
+    wantedNote.value !== null &&
+    delivery.allowed.value === wantedNote.value &&
     isVisible,
 )
 
@@ -112,7 +113,7 @@ watch(
   shouldShow,
   async (visible) => {
     if (!visible) return
-    hasShown.value = true
+    shownKey.value = wantedNote.value
     await nextTick()
     delivery.confirmShown()
   },
@@ -120,11 +121,24 @@ watch(
 )
 
 watch(
-  () => (shouldShow.value ? latestRelease.value?.version : undefined),
-  (version) => {
-    if (version) releaseStore.reportSurfaceShown('whats_new_popup', version)
+  () => {
+    const release = latestRelease.value
+    if (!shouldShow.value || !release) return undefined
+    return `${release.version}:${release.document_id ?? release.id}`
+  },
+  (shownNote) => {
+    const version = latestRelease.value?.version
+    if (shownNote && version)
+      releaseStore.reportSurfaceShown('whats_new_popup', version)
   },
   { immediate: true },
+)
+
+watch(
+  () => latestRelease.value?.document_id ?? latestRelease.value?.id,
+  () => {
+    isDismissed.value = false
+  },
 )
 
 // Generate changelog URL with version anchor (language-aware)
