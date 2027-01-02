@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { useWindowSize } from '@vueuse/core'
+import { useMediaQuery, useWindowSize } from '@vueuse/core'
 import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import { DialogContent, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 import { dialogContentVariants } from './dialog.variants'
@@ -13,6 +13,7 @@ const {
   class: customClass = '',
   maximized = false,
   growsDown = false,
+  mobileFullscreen = undefined,
   size,
   surface,
   ...restProps
@@ -22,6 +23,7 @@ const {
     maximized?: boolean
     /** Keeps the top where the dialog opened, so taller content grows downward. */
     growsDown?: boolean
+    mobileFullscreen?: boolean
     size?: DialogContentSize
     surface?: DialogContentSurface
   }
@@ -29,6 +31,11 @@ const {
 
 const emits = defineEmits<DialogContentEmits>()
 const forwarded = useForwardPropsEmits(restProps, emits)
+
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const PHONE_FULLSCREEN_CLASS =
+  'inset-0 top-0 left-0 h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0'
 
 const VIEWPORT_GUTTER_PX = 16
 const content = useTemplateRef('content')
@@ -47,11 +54,36 @@ const pinnedTop = computed(() => {
   return Math.min(openedTop.value, centeredTop(openedHeight.value))
 })
 
-onMounted(() => {
+const fullscreenOnMobile = computed(
+  () => mobileFullscreen ?? surface !== 'none',
+)
+const isMobile = useMediaQuery(PHONE_LAYOUT_QUERY)
+const showPinnedGeometry = computed(
+  () =>
+    pinnedTop.value !== undefined &&
+    !(fullscreenOnMobile.value && isMobile.value),
+)
+
+function measurePinnedHeight() {
   const element: unknown = content.value?.$el
   if (!growsDown || !(element instanceof HTMLElement)) return
   openedHeight.value = element.offsetHeight
   openedTop.value = centeredTop(element.offsetHeight)
+}
+
+onMounted(() => {
+  if (!(fullscreenOnMobile.value && isMobile.value)) measurePinnedHeight()
+})
+
+watch([isMobile, fullscreenOnMobile], async ([mobile, fullscreen]) => {
+  if (!growsDown) return
+  if (mobile && fullscreen) {
+    openedHeight.value = undefined
+    openedTop.value = undefined
+    return
+  }
+  await nextTick()
+  measurePinnedHeight()
 })
 
 function focusAutofocusTarget(event: Event) {
@@ -75,16 +107,19 @@ function focusAutofocusTarget(event: Event) {
         customClass,
         maximized &&
           'top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
-        pinnedTop !== undefined && 'translate-y-0',
+        fullscreenOnMobile &&
+          'max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
+        fullscreenOnMobile && isMobile && PHONE_FULLSCREEN_CLASS,
+        showPinnedGeometry && 'translate-y-0',
       )
     "
     :style="
-      pinnedTop === undefined
-        ? undefined
-        : {
+      showPinnedGeometry && pinnedTop !== undefined
+        ? {
             top: `${pinnedTop}px`,
             maxHeight: `calc(100dvh - ${pinnedTop + VIEWPORT_GUTTER_PX}px)`,
           }
+        : undefined
     "
     @open-auto-focus="focusAutofocusTarget"
     @focus="focusAutofocusTarget"

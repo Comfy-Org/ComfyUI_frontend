@@ -15,6 +15,7 @@
               : (item.dialogComponentProps.size ?? 'md')
           "
           :surface="item.dialogComponentProps.headless ? 'none' : 'card'"
+          mobile-fullscreen
           :maximized="!!item.dialogComponentProps.maximized"
           :grows-down="!!item.dialogComponentProps.growsDown"
           :data-dialog-key="item.key"
