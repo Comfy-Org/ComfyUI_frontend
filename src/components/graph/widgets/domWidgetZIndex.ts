@@ -1,4 +1,7 @@
+import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { findFirstNode } from '@/lib/litegraph/src/utils/collections'
+import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 
 export function getDomWidgetZIndex(
   node: LGraphNode,
@@ -6,8 +9,12 @@ export function getDomWidgetZIndex(
 ): number {
   if (!currentGraph) return node.order
 
-  const graphOrder = currentGraph.nodes.indexOf(node)
+  const graphOrder = nodesInRenderOrder(currentGraph).indexOf(node)
   if (graphOrder === -1) return node.order
 
   return graphOrder
+}
+
+export function getDomWidgetClipNode(canvas: LGraphCanvas) {
+  return findFirstNode(canvas.selectedItems) ?? canvas.visible_nodes.at(-1)
 }

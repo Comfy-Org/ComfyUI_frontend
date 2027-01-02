@@ -62,6 +62,46 @@ describe('arrangeForLegacyRender', () => {
     expect(graph._nodes).toEqual([first, second, third])
   })
 
+  it.for([
+    { sortNodes: false, savedIds: [2, 1, 3] },
+    { sortNodes: true, savedIds: [1, 2, 3] },
+  ])(
+    'restores stacking for drawing and hit testing with sortNodes=$sortNodes',
+    ({ sortNodes, savedIds }) => {
+      const graph = new LGraph()
+      const front = addedNode(graph, 2)
+      addedNode(graph, 1)
+      addedNode(graph, 3)
+      const mutations = useLayoutMutations(LayoutSource.Canvas)
+      mutations.setNodeOrder(graph, front.id, 'front')
+
+      const saved = graph.serialize({ sortNodes })
+      expect(saved.nodes.map((node) => node.id)).toEqual(savedIds)
+      expect(saved.extra?.nodeZOrder).toEqual([1, 3, 2])
+
+      graph.configure(saved)
+      const [bottom, middle, top] = nodesInRenderOrder(graph)
+      bottom.updateArea()
+      middle.updateArea()
+      top.updateArea()
+      expect([bottom.id, middle.id, top.id]).toEqual(['1', '3', '2'])
+      expect(graph.getNodeOnPos(20, 20)).toBe(top)
+    },
+  )
+
+  it('ignores stale stacking metadata instead of partially raising nodes', () => {
+    const graph = new LGraph()
+    addedNode(graph, 1)
+    addedNode(graph, 2)
+    const saved = graph.serialize()
+    expect(saved.extra?.nodeZOrder).toBeUndefined()
+
+    graph.configure({ ...saved, extra: { nodeZOrder: [1, 1] } })
+
+    expect(nodesInRenderOrder(graph).map((node) => node.id)).toEqual(['1', '2'])
+    expect(graph.serialize().extra?.nodeZOrder).toBeUndefined()
+  })
+
   it('uses authoritative render order for default node hit testing', () => {
     const graph = new LGraph()
     const first = addedNode(graph)

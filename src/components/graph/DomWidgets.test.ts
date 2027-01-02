@@ -5,6 +5,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
 
 import DomWidgets from '@/components/graph/DomWidgets.vue'
+import * as domWidgetZIndex from '@/components/graph/widgets/domWidgetZIndex'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -63,6 +64,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     ds: { offset: [0, 0], scale: 1 },
     selected_nodes: {},
     selectedItems: new Set(),
+    visible_nodes: [],
   })
 }
 
@@ -283,7 +285,7 @@ describe('DomWidgets deterministic update matrix', () => {
 
     const canvas = createCanvas(graph)
     const nodeVisibility = vi.mocked(canvas.isNodeVisible)
-    const zIndexLookup = vi.spyOn(graph.nodes, 'indexOf')
+    const zIndexLookup = vi.spyOn(domWidgetZIndex, 'getDomWidgetZIndex')
     canvasStore.canvas = canvas
 
     const rendered = render(DomWidgets, {

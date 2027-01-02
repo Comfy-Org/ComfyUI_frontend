@@ -1,12 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
+import { LayoutSource } from '@/renderer/core/layout/types'
 
 import { getDomWidgetZIndex } from './domWidgetZIndex'
 
 describe('getDomWidgetZIndex', () => {
-  it('follows graph node ordering when node.order is stale', () => {
+  it('follows canvas stacking when node.order is stale', () => {
     const graph = new LGraph()
     const first = new LGraphNode('first')
     const second = new LGraphNode('second')
@@ -16,9 +17,11 @@ describe('getDomWidgetZIndex', () => {
     first.order = 0
     second.order = 1
 
-    const nodes = fromPartial<{ _nodes: LGraphNode[] }>(graph)._nodes
-    nodes.splice(nodes.indexOf(first), 1)
-    nodes.push(first)
+    useLayoutMutations(LayoutSource.Canvas).setNodeOrder(
+      graph,
+      first.id,
+      'front',
+    )
 
     expect(first.order).toBe(0)
     expect(second.order).toBe(1)

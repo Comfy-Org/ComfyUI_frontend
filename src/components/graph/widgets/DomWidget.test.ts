@@ -27,6 +27,7 @@ beforeEach(() => {
     selectNode: vi.fn(),
     bringToFront: vi.fn(),
     selectedItems: new Set(),
+    visible_nodes: [],
   })
   Object.assign(useCanvasStore(), { linearMode: false })
   useSettingStore().settingValues['Comfy.DOMClippingEnabled'] = false
@@ -150,6 +151,27 @@ describe('DomWidget style', () => {
     await nextTick()
 
     expect(mockUpdateClipPath).toHaveBeenCalled()
+  })
+
+  it('clips behind the front visible node after selection clears', async () => {
+    const front = new LGraphNode('front')
+    front.pos = [10, 20]
+    front.updateArea()
+    useCanvasStore().getCanvas().visible_nodes = [new LGraphNode('back'), front]
+    render(DomWidget, { props: { widgetState: createWidgetState(false) } })
+
+    useSettingStore().settingValues['Comfy.DOMClippingEnabled'] = true
+    await nextTick()
+
+    expect(mockUpdateClipPath).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      mockCanvasElement,
+      false,
+      expect.objectContaining({
+        x: front.renderArea[0],
+        y: front.renderArea[1],
+      }),
+    )
   })
 
   it('clips against selectedItems order when legacy selection order differs', async () => {
