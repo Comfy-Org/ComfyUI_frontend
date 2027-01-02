@@ -6,6 +6,8 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { createCanvasPattern } from '@/base/dom/canvasPattern'
+
 function drawBackgroundImage(
   lgCanvas: LGraphCanvas,
   ctx: CanvasRenderingContext2D,
@@ -24,8 +26,12 @@ function drawBackgroundImage(
     })
   }
   let pattern = lgCanvas._pattern
-  if (pattern == null && lgCanvas._bg_img.width > 0) {
-    pattern = ctx.createPattern(lgCanvas._bg_img, 'repeat') ?? undefined
+  if (
+    pattern == null &&
+    lgCanvas._bg_img.complete &&
+    lgCanvas._bg_img.width > 0
+  ) {
+    pattern = createCanvasPattern(ctx, lgCanvas._bg_img, 'repeat') ?? undefined
     lgCanvas._pattern_img = lgCanvas._bg_img
     lgCanvas._pattern = pattern
   }

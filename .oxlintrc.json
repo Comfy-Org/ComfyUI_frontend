@@ -322,6 +322,17 @@
       }
     },
     {
+      "files": ["{src,apps,packages}/**/*.{ts,tsx,vue}"],
+      "excludeFiles": [
+        "**/*.{test,spec,stories}.{ts,tsx}",
+        "**/__mocks__/**",
+        "src/base/dom/canvasPattern.ts"
+      ],
+      "rules": {
+        "comfy/no-direct-create-pattern": "error"
+      }
+    },
+    {
       "files": ["src/**/*.{ts,vue}"],
       "excludeFiles": [
         "src/**/*.{test,spec,stories}.ts",

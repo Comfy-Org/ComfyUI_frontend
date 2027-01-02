@@ -24,6 +24,7 @@ import { noThrowInExpectPoll } from './playwrightPoll.ts'
 import { noPositionalBooleanParams } from './positionalBoolean.ts'
 import {
   noDeprecatedApiSchema,
+  noDirectCreatePattern,
   noDirectSelectionWrite,
   noDirectTransformWrite,
   noDomInComputed,
@@ -61,6 +62,7 @@ export default {
     'no-comfy-page-setup-call': noComfyPageSetupCall,
     'no-conditional-test-logic': noConditionalTestLogic,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
+    'no-direct-create-pattern': noDirectCreatePattern,
     'no-direct-error-sink-call': noDirectErrorSinkCall,
     'no-direct-selection-write': noDirectSelectionWrite,
     'no-direct-web-storage': noDirectWebStorage,
