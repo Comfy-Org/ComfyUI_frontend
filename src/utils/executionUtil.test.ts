@@ -1,7 +1,16 @@
 import type { CurveData } from '@comfyorg/graph-model/curve'
-import { describe, expect, it } from 'vitest'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { nodeError } from '@/utils/__tests__/nodeErrorHelpers'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { graphToPrompt } from './executionUtil'
 
@@ -268,4 +277,106 @@ describe('graphToPrompt _meta pack identity', () => {
       })
     },
   )
+})
+
+describe('graphToPrompt when a virtual node throws', () => {
+  function addThrowingNode(graph: LGraph, thrown: unknown) {
+    const node = new LGraphNode('Preset Text', 'PresetText|pysssss')
+    node.isVirtualNode = true
+    node.applyToGraph = () => {
+      throw thrown
+    }
+    graph.add(node)
+    return node
+  }
+
+  it.for([
+    {
+      case: 'a top-level node that throws a string',
+      thrown: 'preset missing',
+      message: 'preset missing',
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
+    {
+      case: 'a subgraph node that throws an Error',
+      thrown: new Error('preset missing'),
+      message: 'preset missing',
+      add: (graph: LGraph, thrown: unknown) => {
+        const subgraph = createTestSubgraph({ rootGraph: graph })
+        const inner = addThrowingNode(subgraph, thrown)
+        const host = createTestSubgraphNode(subgraph)
+        graph.add(host)
+        return `${host.id}:${inner.id}`
+      },
+    },
+    {
+      case: 'a node throwing a message-less object',
+      thrown: { code: 'E_PRESET' },
+      message: '',
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
+    {
+      case: 'a node whose message getter throws',
+      thrown: {
+        get message(): string {
+          throw new Error('message unavailable')
+        },
+      },
+      message: '',
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
+  ])(
+    'marks $case and rejects with the thrown value',
+    async ({ thrown, message, add }) => {
+      const graph = createTestRootGraph()
+      const executionId = add(graph, thrown)
+      const laterHook = vi.spyOn(
+        addThrowingNode(graph, 'a later failure'),
+        'applyToGraph',
+      )
+      showGraphOnCanvas(graph)
+
+      await expect(graphToPrompt(graph)).rejects.toBe(thrown)
+
+      expect(laterHook).not.toHaveBeenCalled()
+      expect(
+        useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
+      ).toEqual({
+        [executionId]: nodeError(
+          [{ type: 'exception_during_validation', message, details: message }],
+          'PresetText|pysssss',
+        ),
+      })
+    },
+  )
+
+  it('records nothing for a graph that is not on screen', async () => {
+    const graph = createTestRootGraph()
+    addThrowingNode(graph, 'preset missing')
+    showGraphOnCanvas(createTestRootGraph())
+
+    await expect(graphToPrompt(graph)).rejects.toBe('preset missing')
+
+    expect(
+      useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
+    ).toBeNull()
+  })
+
+  it('records nothing for a subgraph of the root on screen', async () => {
+    const root = createTestRootGraph()
+    const subgraph = createTestSubgraph({ rootGraph: root })
+    addThrowingNode(subgraph, 'preset missing')
+    root.add(createTestSubgraphNode(subgraph))
+    showGraphOnCanvas(root)
+
+    await expect(graphToPrompt(subgraph)).rejects.toBe('preset missing')
+
+    const store = useExecutionErrorStore()
+    expect(
+      [root, subgraph].map(({ id }) => store.nodeErrorsFor(toRootGraphId(id))),
+    ).toEqual([null, null])
+  })
 })
