@@ -28,7 +28,7 @@ describe('heldHumanOps', () => {
     const before = await loadPage()
     before.recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1')] }]]]),
     )
 
     const after = await loadPage()
@@ -44,7 +44,7 @@ describe('heldHumanOps', () => {
     const page = await loadPage()
     page.recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: null, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: null, ops: [op('a1')] }]]]),
     )
     page.forgetHeldHumanOpsRecorder('tab-0')
 
@@ -55,12 +55,12 @@ describe('heldHumanOps', () => {
   it('keeps the earlier page ops when the reloaded page records a newer edit first', async () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1')] }]]]),
     )
     // Reloaded, and edited before the host confirmed the subscription.
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: null, ops: [op('b1', 5)] }]]),
+      new Map([['wf-a', [{ lineageSeq: null, ops: [op('b1', 5)] }]]]),
     )
 
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
@@ -72,11 +72,11 @@ describe('heldHumanOps', () => {
   it('combines entries of one lineage in order, each op once', async () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1'), op('a2', 5)] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1'), op('a2', 5)] }]]]),
     )
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a2', 5), op('a3', 6)] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a2', 5), op('a3', 6)] }]]]),
     )
 
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
@@ -88,12 +88,12 @@ describe('heldHumanOps', () => {
   it('forgets loaded and recorded holds at an identity change', async () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1')] }]]]),
     )
     const page = await loadPage()
     page.recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-b', { lineageSeq: 2, ops: [op('b1')] }]]),
+      new Map([['wf-b', [{ lineageSeq: 2, ops: [op('b1')] }]]]),
     )
     page.forgetAllHeldHumanOps()
 
@@ -114,8 +114,8 @@ describe('heldHumanOps', () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
       new Map([
-        ['wf-a', { lineageSeq: 3, ops: [unserializable] }],
-        ['wf-b', { lineageSeq: 3, ops: [op('b1')] }],
+        ['wf-a', [{ lineageSeq: 3, ops: [unserializable] }]],
+        ['wf-b', [{ lineageSeq: 3, ops: [op('b1')] }]],
       ]),
     )
 
@@ -126,13 +126,84 @@ describe('heldHumanOps', () => {
     ])
   })
 
+  it('holds a stored op that carries its whole envelope', async () => {
+    sessionStorage.setItem(
+      'Comfy.Agent.HeldHumanOps',
+      JSON.stringify({ 'wf-a': [{ lineageSeq: 3, ops: [op('a1')] }] }),
+    )
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
+      { lineageSeq: 3, ops: [op('a1')] },
+    ])
+  })
+
   it.for([
     'not json',
     'null',
     '{ "wf-a": { "lineageSeq": 3, "ops": [{ "op_id": "a1" }] } }',
     '{ "wf-a": { "lineageSeq": "3", "ops": [] } }',
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437835
+    '{ "wf-a": [{ "lineageSeq": 3, "ops": [{ "op": "delete_node", "op_id": "a1", "actor": "human:user:tab-0", "base_version": 4 }] }] }',
+    '{ "wf-a": [{ "lineageSeq": 3, "ops": [{ "op": "delete_node", "op_id": "a1", "actor": "human:user:tab-0", "base_version": 4, "stamp": [4] }] }] }',
   ])('holds nothing for a stored %s', async (stored) => {
     sessionStorage.setItem('Comfy.Agent.HeldHumanOps', stored)
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
+  })
+
+  it('drops a stored op whose path is not an array of ids', async () => {
+    const before = await loadPage()
+    before.recordHeldHumanOps(
+      'tab-0',
+      new Map([
+        [
+          'wf-a',
+          [
+            {
+              lineageSeq: 3,
+              ops: [{ ...op('a1'), path: '1' } as unknown as Op],
+            },
+          ],
+        ],
+      ]),
+    )
+
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#pullrequestreview-6543670378
+  it.for([
+    { label: 'numeric', path: [1] },
+    { label: 'mixed', path: ['1', 2] },
+    { label: 'null', path: null },
+  ])('keeps a stored op with a $label path', async ({ path }) => {
+    const stored = { ...op('a1'), path } as unknown as Op
+    const before = await loadPage()
+    before.recordHeldHumanOps(
+      'tab-0',
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [stored] }]]]),
+    )
+
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
+      { lineageSeq: 3, ops: [stored] },
+    ])
+  })
+
+  it('drops a stored op whose path holds a non-integer id', async () => {
+    const before = await loadPage()
+    before.recordHeldHumanOps(
+      'tab-0',
+      new Map([
+        [
+          'wf-a',
+          [
+            {
+              lineageSeq: 3,
+              ops: [{ ...op('a1'), path: [1.5] } as unknown as Op],
+            },
+          ],
+        ],
+      ]),
+    )
+
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
   })
 })

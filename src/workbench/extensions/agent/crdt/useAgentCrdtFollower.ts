@@ -23,11 +23,12 @@ import type { EffectScope, Ref, ShallowRef } from 'vue'
 
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { createAdmittedLineages } from './admittedLineages'
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
 import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -77,6 +78,7 @@ import type { GraphOperation } from './graphOperations'
 import {
   forgetAllHeldHumanOps,
   forgetHeldHumanOpsRecorder,
+  peekHeldHumanOpsAtLoad,
   recordHeldHumanOps,
   takeHeldHumanOpsAtLoad,
 } from './heldHumanOps'
@@ -789,6 +791,18 @@ export function useAgentCrdtFollower(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       follower.value?.docAddsInteriorThroughHost(address) ?? false,
+    docInteriorDeleteId: (
+      hostId: NodeId,
+      definitionId: string,
+      removed: { id: NodeId | string; node?: LGraphNode },
+      interiorLinkIds: readonly (NodeId | string)[],
+    ) =>
+      follower.value?.docInteriorDeleteId(
+        hostId,
+        definitionId,
+        removed,
+        interiorLinkIds,
+      ),
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       follower.value?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => follower.value?.boundDoc() ?? null,
@@ -1010,7 +1024,27 @@ function startAgentCrdtFollower(
     return (nodeId, slot) => matchesInput(inputs, nodeId, slot)
   }
 
+  // Rebuilds only onto the workflow on the canvas, once the document has
+  // caught up: definition ids are shared by copies of a workflow.
+  const drainLiftedDeletes = (workflowId: string): void => {
+    if (
+      !isCurrentWorkflow(workflowId) ||
+      bridge.isCatchingUp ||
+      !(bridge.isSubscribeBaselineIntegrated || bridge.isPreMintBaseline)
+    )
+      return
+    const rebuilt = projection.rebuildLiftedDeletes(
+      workflowId,
+      bridge.lastSequence,
+      pendingOpsOf(workflowId),
+    )
+    if (!rebuilt) return
+    reportMaterialized(workflowId, rebuilt.createdNodeIds)
+    if (rebuilt.failureCount > 0) markProjectionStale(workflowId)
+  }
+
   const drainRejectedOps = (workflowId: string): void => {
+    drainLiftedDeletes(workflowId)
     const rejected = pendingRejected.get(workflowId)
     if (!rejected) return
     if (applyRejectedOps(workflowId, rejected))
@@ -1203,11 +1237,18 @@ function startAgentCrdtFollower(
       const wire = admittedWire(op)
       return wire ? [wire as unknown as Op] : []
     })
-  const unacknowledgedOps = new Map<string, HeldHumanOps>()
-  const mintedLineages = new Map<string, number | null>()
+  const unacknowledgedOps = new Map<string, Op[]>()
+  const admittedLineages = createAdmittedLineages()
+  const forgetAdmittedLineages = (ops: readonly Op[]): void =>
+    admittedLineages.forget(ops)
   const forgetUnacknowledgedOps = (workflowId: string | null): void => {
-    if (workflowId === null) unacknowledgedOps.clear()
-    else unacknowledgedOps.delete(workflowId)
+    if (workflowId === null) {
+      unacknowledgedOps.clear()
+      admittedLineages.clear()
+      return
+    }
+    forgetAdmittedLineages(unacknowledgedOps.get(workflowId) ?? [])
+    unacknowledgedOps.delete(workflowId)
   }
   const trackUnacknowledgedOps = (
     outcome: BatchOutcome,
@@ -1215,39 +1256,77 @@ function startAgentCrdtFollower(
   ): void => {
     const held = unacknowledgedOps.get(workflowId)
     if (outcome.state === 'acknowledged') {
+      forgetAdmittedLineages(outcome.ops)
       if (!held) return
       const judged = new Set(outcome.ops.map((op) => op.op_id))
-      const ops = held.ops.filter((op) => !judged.has(op.op_id))
+      const ops = held.filter((op) => !judged.has(op.op_id))
       if (ops.length === 0) unacknowledgedOps.delete(workflowId)
-      else unacknowledgedOps.set(workflowId, { ...held, ops })
+      else unacknowledgedOps.set(workflowId, ops)
       return
     }
-    const ops = [...(held?.ops ?? []), ...replayableOps(outcome.ops)]
+    const ops = [...(held ?? []), ...replayableOps(outcome.ops)]
     if (ops.length === 0) return
-    unacknowledgedOps.set(workflowId, {
-      lineageSeq: mintedLineages.get(workflowId) ?? null,
-      ops,
-    })
+    unacknowledgedOps.set(workflowId, ops)
   }
-  const heldHumanOps = (): Map<string, HeldHumanOps> => {
-    const held = new Map<string, HeldHumanOps>()
+  const heldHumanOps = (): Map<string, HeldHumanOps[]> => {
+    const held = new Map<string, HeldHumanOps[]>()
     const add = (workflowId: string, ops: readonly Op[]): void => {
-      const lineageSeq = mintedLineages.get(workflowId) ?? null
-      const entry = held.get(workflowId) ?? { lineageSeq, ops: [] }
-      const known = new Set(entry.ops.map((op) => op.op_id))
-      entry.ops.push(...ops.filter((op) => !known.has(op.op_id)))
-      held.set(workflowId, entry)
+      const entries = held.get(workflowId) ?? []
+      const known = new Set(entries.flatMap((e) => e.ops.map((op) => op.op_id)))
+      for (const op of ops) {
+        if (known.has(op.op_id)) continue
+        known.add(op.op_id)
+        const lineageSeq = admittedLineages.lineageOf(op.op_id)
+        const entry = entries.find((e) => e.lineageSeq === lineageSeq)
+        if (entry) entry.ops.push(op)
+        else entries.push({ lineageSeq, ops: [op] })
+      }
+      if (entries.length) held.set(workflowId, entries)
     }
-    for (const [workflowId, entry] of unacknowledgedOps)
-      add(workflowId, entry.ops)
+    for (const [workflowId, ops] of unacknowledgedOps) add(workflowId, ops)
     for (const sender of senders.values())
       for (const group of sender.pendingOps())
         add(group.workflowId, replayableOps(group.ops))
-    for (const [workflowId, entry] of held)
-      if (entry.ops.length === 0) held.delete(workflowId)
     return held
   }
   const recordHeldOps = (): void => recordHeldHumanOps(tabId, heldHumanOps())
+  const ownUserOps = (ops: readonly Op[]): Op[] => {
+    // Another signed-in user's stored ops are never this user's to hold or
+    // resend: the sender would refuse them and the hold would never lift.
+    const actor = ownActor()
+    const user = actor.slice(0, actor.lastIndexOf(':'))
+    return ops.filter(
+      (op) => op.actor.slice(0, op.actor.lastIndexOf(':')) === user,
+    )
+  }
+  // A frame projected before the subscribe ack must not rebuild what a stored
+  // deletion removed, yet the lineage is only confirmed by the ack. Holds
+  // placed ahead of it are provisional: the ack keeps those of its lineage
+  // and lifts the rest.
+  const provisionalHolds = new Map<string, Op[]>()
+  const holdStoredDeletesBeforeAck = (workflowId: string): void => {
+    if (confirmedWorkflowId === workflowId || provisionalHolds.has(workflowId))
+      return
+    const ops = ownUserOps(
+      peekHeldHumanOpsAtLoad(workflowId).flatMap((entry) => entry.ops),
+    )
+    if (ops.length === 0) return
+    provisionalHolds.set(workflowId, ops)
+    projection.holdRestoredDeletes(ops, workflowId)
+  }
+  const releaseProvisionalHolds = (
+    workflowId: string,
+    keep: readonly Op[] = [],
+  ): void => {
+    const held = provisionalHolds.get(workflowId)
+    if (!held) return
+    provisionalHolds.delete(workflowId)
+    const kept = new Set(keep.map((op) => op.op_id))
+    const dropped = held.filter((op) => !kept.has(op.op_id))
+    if (dropped.length === 0) return
+    projection.liftRestoredDeletes(workflowId, dropped, 0)
+    drainLiftedDeletes(workflowId)
+  }
   const restoreHeldOps = (
     workflowId: string | null,
     acknowledged: { workflowId?: string; lineageSeq?: number },
@@ -1255,15 +1334,23 @@ function startAgentCrdtFollower(
     if (workflowId === null || acknowledged.workflowId !== workflowId) return
     const entries = takeHeldHumanOpsAtLoad(workflowId)
     const lineageSeq = acknowledged.lineageSeq
-    if (lineageSeq === undefined) return
-    const ops = entries
-      .filter((entry) => entry.lineageSeq === lineageSeq)
-      .flatMap((entry) => entry.ops)
-    if (ops.length === 0) return
-    mintedLineages.set(workflowId, lineageSeq)
+    const ops =
+      lineageSeq === undefined
+        ? []
+        : ownUserOps(
+            entries
+              .filter((entry) => entry.lineageSeq === lineageSeq)
+              .flatMap((entry) => entry.ops),
+          )
+    releaseProvisionalHolds(workflowId, ops)
+    if (ops.length === 0 || lineageSeq === undefined) return
+    admittedLineages.note(ops, lineageSeq)
     // Held like any local write until its echo or rejection, so a frame from
     // another actor arriving before the resend does not overwrite it.
     projection.noteLocalWrites(ops, workflowId)
+    // The catch-up after this subscribe comes from a host that may never
+    // have received these deletions; it must not rebuild what they removed.
+    projection.holdRestoredDeletes(ops, workflowId)
     senderFor(workflowId).restore(workflowId, ops)
   }
   const holdAcceptedInputs = (
@@ -1305,6 +1392,39 @@ function startAgentCrdtFollower(
     recordUnsynced()
   }
 
+  // A restored deletion stays held while it is in doubt and kept for the
+  // next resend. It lifts once the host judges it, or once it is discarded
+  // or cannot be resent; its interior is then built again from the document.
+  // Only a host result names a sequence of this workflow's document. The
+  // bridge's sequence belongs to whichever workflow it follows now, so an op
+  // settled without a result waits for nothing beyond the rebuild's own
+  // catch-up and baseline gates.
+  const settleRestoredDeletes = (
+    outcome: BatchOutcome,
+    workflowId: string,
+    disposition?: 'discarded',
+  ): void => {
+    if (outcome.state === 'acknowledged') {
+      projection.liftRestoredDeletes(
+        workflowId,
+        outcome.ops,
+        outcome.result.seq ?? 0,
+      )
+    } else {
+      const kept = new Set(
+        disposition === 'discarded'
+          ? []
+          : replayableOps(outcome.ops).map((op) => op.op_id),
+      )
+      projection.liftRestoredDeletes(
+        workflowId,
+        outcome.ops.filter((op) => !kept.has(op.op_id)),
+        0,
+      )
+    }
+    drainLiftedDeletes(workflowId)
+  }
+
   const settleProjection = (outcome: BatchOutcome, workflowId: string) => {
     const readBack = projection.settleLocalWrites({
       operations: outcome.ops,
@@ -1334,14 +1454,20 @@ function startAgentCrdtFollower(
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
     }
-    if (workflowId !== null) settleProjection(outcome, workflowId)
+    if (workflowId !== null) {
+      settleProjection(outcome, workflowId)
+      settleRestoredDeletes(outcome, workflowId, disposition)
+    }
     if (outcome.state === 'acknowledged') {
       if (workflowId !== null && disposition !== 'discarded')
         holdAcceptedInputs(outcome, workflowId)
       compensateAcknowledgedOps(outcome)
     }
-    if (disposition === 'discarded') recordUnsynced()
-    else noteSettledHumanOps(outcome, workflowId)
+    if (disposition === 'discarded') {
+      // A discarded op is never resent, so nothing reads its lineage again.
+      forgetAdmittedLineages(outcome.ops)
+      recordUnsynced()
+    } else noteSettledHumanOps(outcome, workflowId)
   }
 
   let counterReadFailureReported = false
@@ -1476,6 +1602,15 @@ function startAgentCrdtFollower(
       for (const sender of senders.values()) sender.abortForIdentityChange()
       for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
       unresolvedEdits.clear()
+      // Retained restored deletions have left their sender; the previous
+      // user's replay state is cleared next, so lift their holds first.
+      const retained = [...unacknowledgedOps]
+      for (const [workflowId, ops] of retained) {
+        projection.liftRestoredDeletes(workflowId, ops, 0)
+        drainLiftedDeletes(workflowId)
+      }
+      for (const workflowId of provisionalHolds.keys())
+        releaseProvisionalHolds(workflowId)
       forgetUnacknowledgedOps(null)
       forgetAllHeldHumanOps()
       workflowsWithUnsentIntent.clear()
@@ -1488,16 +1623,15 @@ function startAgentCrdtFollower(
   const coalescer = createOpCoalescer(
     (operations) => {
       const sender = senderFor(bridge.subscribedWorkflowId)
-      if (bridge.subscribedWorkflowId !== null)
-        mintedLineages.set(
-          bridge.subscribedWorkflowId,
-          bridge.currentLineageSeq,
-        )
       admittedSenders.add(sender)
-      unechoedInteriorAdds.noteSent(
-        bridge.follower.doc,
-        sender.admit(operations),
+      const admitted = sender.admit(operations)
+      // An op refused at admission has already settled and is never resent,
+      // so only replayable admissions are given a lineage.
+      admittedLineages.note(
+        admitted.filter((op) => admittedWire(op) !== undefined),
+        bridge.currentLineageSeq,
       )
+      unechoedInteriorAdds.noteSent(bridge.follower.doc, admitted)
       recordUnsynced()
     },
     () => {
@@ -1681,6 +1815,7 @@ function startAgentCrdtFollower(
       incrementOutcome('skipped')
       return { applied: false, nodes }
     }
+    holdStoredDeletesBeforeAck(update.workflowId)
     const outcome = projection.applyFrame(update)
     incrementOutcome(outcome.applied ? 'applied' : 'skipped')
     if (outcome.applied && !update.catchUp) incrementOutcome('appliedLive')
@@ -1762,6 +1897,8 @@ function startAgentCrdtFollower(
   function answerRefusedSubscription(
     detail: Parameters<typeof handleRejectedSubscription>[0],
   ): void {
+    const refused = subscribedWorkflowId.value
+    if (refused !== null) releaseProvisionalHolds(refused)
     if (!reconnectForCredential(detail?.code))
       handleRejectedSubscription(detail)
   }
@@ -2509,6 +2646,32 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String),
       ),
+    docInteriorDeleteId: (
+      hostId: NodeId,
+      definitionId: string,
+      removed: { id: NodeId | string; node?: LGraphNode },
+      interiorLinkIds: readonly (NodeId | string)[],
+    ) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return undefined
+      const doc = bridge.follower.doc
+      const docId = projection.docInteriorIdOfLive(
+        doc,
+        definitionId,
+        String(removed.id),
+        removed.node,
+      )
+      if (docId === undefined) return undefined
+      return docRoutesInteriorThroughHost(
+        doc,
+        String(hostId),
+        definitionId,
+        docId,
+        interiorLinkIds.map(String),
+        { documentId: docId !== String(removed.id) },
+      )
+        ? docId
+        : undefined
+    },
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
       const route = interiorRoute(address)

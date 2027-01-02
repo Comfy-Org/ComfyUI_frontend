@@ -1,5 +1,13 @@
 import { render } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
@@ -78,6 +86,9 @@ const projectionState = vi.hoisted(() => ({
   discardPending: vi.fn(() => ({ added: [], removed: [] })),
   noteLocalWrites: vi.fn(),
   settleLocalWrites: vi.fn(),
+  holdRestoredDeletes: vi.fn(),
+  liftRestoredDeletes: vi.fn(),
+  rebuildLiftedDeletes: vi.fn(() => null),
   destroy: vi.fn(),
 }))
 
@@ -86,6 +97,7 @@ const devLogState = vi.hoisted(() => ({
 }))
 
 vi.mock<unknown>(import('./layoutFollowerBridge'), () => ({
+  isLiveAgentUpdate: () => false,
   LayoutFollowerBridge: class {
     constructor() {
       const bridge = new bridgeState.FakeBridge()
@@ -117,6 +129,9 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     discardPending = projectionState.discardPending
     noteLocalWrites = projectionState.noteLocalWrites
     settleLocalWrites = projectionState.settleLocalWrites
+    holdRestoredDeletes = projectionState.holdRestoredDeletes
+    liftRestoredDeletes = projectionState.liftRestoredDeletes
+    rebuildLiftedDeletes = projectionState.rebuildLiftedDeletes
     destroy = projectionState.destroy
   },
 }))
@@ -127,16 +142,20 @@ vi.mock(import('./crdtLog'), () => ({
 
 const heldState = vi.hoisted(() => ({
   take: vi.fn<(workflowId: string) => unknown[]>(() => []),
+  peek: vi.fn<(workflowId: string) => unknown[]>(() => []),
   record: vi.fn(),
   forgetAll: vi.fn(),
 }))
 
 vi.mock<unknown>(import('./heldHumanOps'), () => ({
   takeHeldHumanOpsAtLoad: heldState.take,
+  peekHeldHumanOpsAtLoad: heldState.peek,
   recordHeldHumanOps: heldState.record,
   forgetHeldHumanOpsRecorder: vi.fn(),
   forgetAllHeldHumanOps: heldState.forgetAll,
 }))
+
+vi.mock(import('./admittedLineages'), { spy: true })
 
 vi.mock(import('@/scripts/api'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -146,7 +165,9 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 import { api } from '@/scripts/api'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
+import { createAdmittedLineages } from './admittedLineages'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
+import { RESULT_TIMEOUT_MS } from './opSender'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 function deleteNode(nodeId: string): GraphOperation {
@@ -225,9 +246,12 @@ beforeEach(() => {
   devLogState.recordDevEvent.mockClear()
   heldState.take.mockReset()
   heldState.take.mockReturnValue([])
+  heldState.peek.mockReset()
+  heldState.peek.mockReturnValue([])
   heldState.record.mockClear()
   heldState.forgetAll.mockClear()
   projectionState.noteLocalWrites.mockClear()
+  vi.mocked(createAdmittedLineages).mockClear()
   vi.useFakeTimers()
 })
 
@@ -304,7 +328,9 @@ describe('R-73 cross-workflow pending operations', () => {
 
     await enqueue([deleteNode('a-after-ack')])
     expect(clientState.sent).toHaveLength(1)
-    expect(clientState.sent[0].ops[0]).toMatchObject({ node_id: 'a-after-ack' })
+    expect(clientState.sent[0].ops[0]).toMatchObject({
+      node_id: 'a-after-ack',
+    })
   })
 
   it('keeps an edit made after returning, before the ack, when an older pre-lineage edit was parked', async () => {
@@ -650,17 +676,19 @@ describe('a held edit across a reload of the same tab', () => {
 
     const [, held] = heldState.record.mock.lastCall as [
       string,
-      Map<string, { lineageSeq: number | null; ops: DocOp[] }>,
+      Map<string, { lineageSeq: number | null; ops: DocOp[] }[]>,
     ]
-    expect(held.get('wf-a')).toEqual({
-      lineageSeq: 7,
-      ops: [
-        expect.objectContaining({
-          node_id: 'a-held',
-          op_id: clientState.sent[0].ops[0].op_id,
-        }),
-      ],
-    })
+    expect(held.get('wf-a')).toEqual([
+      {
+        lineageSeq: 7,
+        ops: [
+          expect.objectContaining({
+            node_id: 'a-held',
+            op_id: clientState.sent[0].ops[0].op_id,
+          }),
+        ],
+      },
+    ])
   })
 
   it("resends the earlier page's edit verbatim once the host confirms its lineage", () => {
@@ -699,9 +727,9 @@ describe('a held edit across a reload of the same tab', () => {
   const recordedOps = (workflowId: string): DocOp[] => {
     const [, held] = heldState.record.mock.lastCall as [
       string,
-      Map<string, { ops: DocOp[] }>,
+      Map<string, { ops: DocOp[] }[]>,
     ]
-    return held.get(workflowId)?.ops ?? []
+    return held.get(workflowId)?.flatMap((entry) => entry.ops) ?? []
   }
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288711
@@ -767,6 +795,100 @@ describe('a held edit across a reload of the same tab', () => {
     ).toBeLessThan(clientState.sendOps.mock.invocationCallOrder[0])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5059230615
+  it("lifts a background workflow's discarded deletion without the active workflow's sequence", async () => {
+    const userId = ref<string | null>('user-a')
+    const actor = 'human:user-a:tab-before-reload'
+    const ownDelete = { ...heldDelete, actor, stamp: [4, actor] }
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [ownDelete] }])
+    const { workflowId } = mountFollower('wf-a', { userId })
+    ackResubscribe('wf-a', 7)
+    await switchWorkflow(workflowId, 'wf-b')
+    ackResubscribe('wf-b')
+    bridge().lastSequence = 40
+    projectionState.liftRestoredDeletes.mockClear()
+
+    userId.value = 'user-b'
+    await nextTick()
+
+    expect(projectionState.liftRestoredDeletes).toHaveBeenCalledWith(
+      'wf-a',
+      [expect.objectContaining({ op_id: 'held-delete-op' })],
+      0,
+    )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079 (review of 2026-12-29, item 1)
+  it("neither holds nor resends another signed-in user's stored deletion", () => {
+    const actor = 'human:user-a:tab-before-reload'
+    const otherDelete = { ...heldDelete, actor, stamp: [4, actor] }
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [otherDelete] }])
+    mountFollower('wf-a', { userId: ref<string | null>('user-b') })
+    projectionState.holdRestoredDeletes.mockClear()
+    ackResubscribe('wf-a', 7)
+
+    expect(projectionState.holdRestoredDeletes).not.toHaveBeenCalled()
+    expect(clientState.sent).toHaveLength(0)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079 (review of 2026-12-29, item 3)
+  describe('a frame projected before the subscribe ack', () => {
+    const ownDelete = {
+      ...heldDelete,
+      actor: 'human:anonymous:tab-before-reload',
+    }
+    const frame = (): void => {
+      bridge().dispatchEvent(
+        new CustomEvent('doc_update', {
+          detail: { workflowId: 'wf-a', seq: 3, catchUp: true },
+        }),
+      )
+    }
+
+    it('finds the stored deletion already held', () => {
+      heldState.peek.mockReturnValue([{ lineageSeq: 7, ops: [ownDelete] }])
+      mountFollower('wf-a')
+      projectionState.holdRestoredDeletes.mockClear()
+      frame()
+
+      expect(projectionState.holdRestoredDeletes).toHaveBeenCalledWith(
+        [ownDelete],
+        'wf-a',
+      )
+      expect(
+        projectionState.holdRestoredDeletes.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        projectionState.applyFrame.mock.invocationCallOrder.at(-1)!,
+      )
+    })
+
+    it('lifts the provisional hold when the ack names another lineage', () => {
+      heldState.peek.mockReturnValue([{ lineageSeq: 7, ops: [ownDelete] }])
+      heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [ownDelete] }])
+      mountFollower('wf-a')
+      frame()
+      projectionState.liftRestoredDeletes.mockClear()
+      ackResubscribe('wf-a', 9)
+
+      expect(projectionState.liftRestoredDeletes).toHaveBeenCalledWith(
+        'wf-a',
+        [expect.objectContaining({ op_id: 'held-delete-op' })],
+        0,
+      )
+    })
+
+    it('keeps the hold when the ack confirms the stored lineage', () => {
+      heldState.peek.mockReturnValue([{ lineageSeq: 7, ops: [ownDelete] }])
+      heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [ownDelete] }])
+      mountFollower('wf-a')
+      frame()
+      projectionState.liftRestoredDeletes.mockClear()
+      ackResubscribe('wf-a', 7)
+
+      expect(projectionState.liftRestoredDeletes).not.toHaveBeenCalled()
+    })
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288734
   it('forgets the holds earlier pages left when the signed-in user changes', async () => {
     const userId = ref<string | null>('user-a')
@@ -775,5 +897,207 @@ describe('a held edit across a reload of the same tab', () => {
     await nextTick()
 
     expect(heldState.forgetAll).toHaveBeenCalled()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437838
+  describe('keeps each held edit under the lineage it was minted against', () => {
+    const recordedEntries = (
+      workflowId: string,
+    ): { lineageSeq: number | null; ops: DocOp[] }[] => {
+      const [, held] = heldState.record.mock.lastCall as [
+        string,
+        Map<string, unknown>,
+      ]
+      return [held.get(workflowId) ?? []].flat() as {
+        lineageSeq: number | null
+        ops: DocOp[]
+      }[]
+    }
+    const replayedUnder = (lineageSeq: number): string[] =>
+      recordedEntries('wf-a')
+        .filter((entry) => entry.lineageSeq === lineageSeq)
+        .flatMap((entry) => entry.ops)
+        .map((op) => (op as unknown as { node_id: string }).node_id)
+
+    it('does not record an in-flight edit minted before the lineage was known under a later lineage', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(replayedUnder(7)).toEqual(['after-lineage'])
+    })
+
+    it('does not record an unanswered edit minted before the lineage was known under a later lineage', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+      expect(devLogState.recordDevEvent).toHaveBeenCalledWith(
+        'human_ops_settled',
+        expect.objectContaining({ state: 'unacknowledged' }),
+      )
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(replayedUnder(7)).toEqual(['after-lineage'])
+    })
+
+    it('does not merge an earlier unanswered edit into a later lineage when the later edit also goes unanswered', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(replayedUnder(7)).toEqual(['after-lineage'])
+    })
+
+    it('does not resend a deletion minted before the lineage was known into the lineage confirmed after reload', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+      window.dispatchEvent(new Event('pagehide'))
+      const recorded = recordedEntries('wf-a')
+
+      // The reloaded page reads what the hidden page recorded; the host
+      // confirms lineage 7, whose document has a node reusing the stale id.
+      clientState.sent.length = 0
+      heldState.take.mockReturnValueOnce(recorded)
+      mountFollower('wf-a')
+      ackResubscribe('wf-a', 7)
+
+      const resent = clientState.sent
+        .flatMap((batch) => batch.ops)
+        .map((op) => (op as unknown as { node_id: string }).node_id)
+      expect(resent).toContain('after-lineage')
+      expect(resent).not.toContain('reused-before-lineage')
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5063303068
+  describe('retires the lineage of an edit that can never be resent', () => {
+    const cyclicWrite = (): GraphOperation => {
+      const cyclic: Record<string, unknown> = {}
+      cyclic.self = cyclic
+      return {
+        op: 'set_widget',
+        node_id: '3',
+        widget: 'text',
+        value: cyclic,
+      }
+    }
+    const recordedEntries = (
+      workflowId: string,
+    ): { lineageSeq: number | null; ops: DocOp[] }[] => {
+      const [, held] = heldState.record.mock.lastCall as [
+        string,
+        Map<string, { lineageSeq: number | null; ops: DocOp[] }[]>,
+      ]
+      return held.get(workflowId) ?? []
+    }
+    const replayedUnder = (lineageSeq: number): string[] =>
+      recordedEntries('wf-a')
+        .filter((entry) => entry.lineageSeq === lineageSeq)
+        .flatMap((entry) => entry.ops)
+        .map((op) => (op as unknown as { node_id: string }).node_id)
+    /** Ops whose lineage the follower still keeps. */
+    const keptLineages = (): number => {
+      const { results } = vi.mocked(createAdmittedLineages).mock
+      expect(results).toHaveLength(1)
+      assert(results[0].type === 'return', 'no lineage tracker constructed')
+      return results[0].value.size
+    }
+
+    it('keeps no lineage for repeated edits refused at admission', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = 7
+      await enqueue([cyclicWrite()])
+      await enqueue([cyclicWrite()])
+      await enqueue([cyclicWrite()])
+
+      expect(clientState.sent).toHaveLength(0)
+      expect(keptLineages()).toBe(0)
+    })
+
+    it('keeps the lineage of a pending edit admitted beside a refused one', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('pending-before')])
+      await enqueue([cyclicWrite()])
+      await enqueue([deleteNode('pending-after')])
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(keptLineages()).toBe(2)
+      expect(replayedUnder(7)).toEqual(['pending-before', 'pending-after'])
+    })
+
+    it('keeps no lineage for an edit discarded by a document reset, and records a later edit under the new lineage', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = 7
+      await enqueue([cyclicWrite()])
+      await enqueue([deleteNode('discarded-by-reset')])
+      expect(clientState.sent).toHaveLength(1)
+
+      bridge().dispatchEvent(
+        new CustomEvent('doc_reset', {
+          detail: { workflowId: 'wf-a', seq: 0, lineageSeq: 9 },
+        }),
+      )
+      expect(keptLineages()).toBe(0)
+
+      bridge().currentLineageSeq = 9
+      await enqueue([deleteNode('after-reset')])
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(keptLineages()).toBe(1)
+      expect(recordedEntries('wf-a')).toEqual([
+        {
+          lineageSeq: 9,
+          ops: [expect.objectContaining({ node_id: 'after-reset' })],
+        },
+      ])
+    })
+
+    it('keeps no lineage once a later edit is acknowledged after a refused one', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = 7
+      await enqueue([cyclicWrite()])
+      await enqueue([deleteNode('later-valid')])
+      const [sent] = clientState.sent
+      expect(sent.ops).toEqual([
+        expect.objectContaining({ node_id: 'later-valid' }),
+      ])
+
+      dispatchOpsResult({
+        workflowId: 'wf-a',
+        ok: true,
+        applied: [sent.ops[0].op_id],
+        skipped: [],
+      })
+
+      expect(keptLineages()).toBe(0)
+    })
   })
 })

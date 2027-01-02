@@ -494,6 +494,11 @@ export function allSubgraphDefinitions(
  * Whether the applier accepts an op on interior node `interiorNodeId` (and
  * links `interiorLinkIds`) routed through root host `hostId` into the
  * sole-instance definition `definitionId`.
+ *
+ * `documentId` says `interiorNodeId` was already read from the document's
+ * pairing rather than taken from the live graph. A root node may then share
+ * it: the routed op is scoped to the definition, and loading renumbered the
+ * live interior for exactly that reason.
  */
 export function docRoutesInteriorThroughHost(
   doc: Y.Doc,
@@ -501,13 +506,22 @@ export function docRoutesInteriorThroughHost(
   definitionId: string,
   interiorNodeId: string,
   interiorLinkIds: readonly string[] = [],
+  { documentId = false }: { documentId?: boolean } = {},
 ): boolean {
   const nodes = nodesMap(doc)
   if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return false
   const interiorTypes = readSubgraphInteriorTypes(doc)
-  if (!isUniqueInteriorId(nodes, interiorTypes, definitionId, interiorNodeId))
+  if (
+    !isUniqueInteriorId(
+      nodes,
+      interiorTypes,
+      definitionId,
+      interiorNodeId,
+      documentId,
+    )
+  )
     return false
   if (!areUniqueInteriorLinkIds(doc, definitionId, interiorLinkIds))
     return false
@@ -678,9 +692,10 @@ function isUniqueInteriorId(
   interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
   definitionId: string,
   interiorNodeId: string,
+  rootMayShare = false,
 ): boolean {
   if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
-  if (nodes.has(interiorNodeId)) return false
+  if (!rootMayShare && nodes.has(interiorNodeId)) return false
   for (const [otherId, types] of interiorTypes)
     if (otherId !== definitionId && types.has(interiorNodeId)) return false
   return true
@@ -1099,7 +1114,7 @@ interface BoundaryDeclaration {
   type?: unknown
 }
 
-/** Boundary input declarations by definition ID; `null` when copies disagree. */
+/** Boundary slot declarations by definition ID; `null` when copies disagree. */
 export type BoundaryDeclarations = ReadonlyMap<
   string,
   readonly BoundaryDeclaration[] | null
@@ -1119,7 +1134,10 @@ function boundaryDeclaration(input: unknown): BoundaryDeclaration {
  * Reads every definition's boundary declarations once per frame. A nested
  * definition carried twice resolves only when both copies agree.
  */
-export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
+export function readBoundaryDeclarations(
+  doc: Y.Doc,
+  kind: 'inputs' | 'outputs' = 'inputs',
+): BoundaryDeclarations {
   const index = new Map<string, BoundaryDeclaration[] | null>()
   const root = definitionsMap(doc)
   if (!root) return index
@@ -1128,7 +1146,7 @@ export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
     for (const definition of walkDefinitions(value)) {
       const id = plain(readField(definition, 'id'))
       if (typeof id !== 'string') continue
-      const inputs = readList(plain(readField(definition, 'inputs'))).map(
+      const inputs = readList(plain(readField(definition, kind))).map(
         boundaryDeclaration,
       )
       if (!index.has(id)) index.set(id, inputs)

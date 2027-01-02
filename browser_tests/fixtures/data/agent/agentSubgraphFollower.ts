@@ -404,6 +404,14 @@ export function agentSubgraphHostDoc(
   return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
 }
 
+/** A host document for another workflow, judged by this fixture's catalog. */
+export function agentSubgraphHostDocAs(
+  workflowId: string,
+  workflow: WorkflowJSON,
+): HostDoc {
+  return new HostDoc(workflowId, workflow, catalog)
+}
+
 export const AGENT_SUBGRAPH_TWIN_TEXT = 'second prompt'
 
 /**

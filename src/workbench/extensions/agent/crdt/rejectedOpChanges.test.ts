@@ -3,7 +3,10 @@ import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { describe, expect, it } from 'vitest'
 
 import type { DocInteriorId } from './rejectedOpChanges'
-import { changesForRejectedOps } from './rejectedOpChanges'
+import {
+  changesForRejectedOps,
+  deletedInteriorAddress,
+} from './rejectedOpChanges'
 
 const OUTER = '7f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
 const INNER = '2a3b4c5d-6e7f-4081-9293-a4b5c6d7e8f9'
@@ -193,5 +196,90 @@ describe('changesForRejectedOps on refused interior connects', () => {
 
     expect(changes.interiorLinkDeletes?.get(OUTER)).toEqual(new Set(['22']))
     expect(changes.interiorLinkAdds).toBeUndefined()
+  })
+})
+
+describe('deletedInteriorAddress names the interior a restored deletion removed', () => {
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5058775533
+  function flatDoc() {
+    return mint(
+      {
+        nodes: [{ id: Number(ROOT_HOST), type: OUTER, widgets_values: [] }],
+        links: [],
+        definitions: {
+          subgraphs: [
+            definition(OUTER, [
+              { id: 1, type: 'CLIPTextEncode', widgets_values: ['kept'] },
+              { id: 2, type: 'CLIPTextEncode', widgets_values: ['deleted'] },
+            ]),
+          ],
+        },
+      },
+      CATALOG,
+    )
+  }
+
+  function deletion(
+    nodeId: number,
+    path: [string, ...string[]] = [ROOT_HOST],
+  ): Op {
+    return {
+      op_id: 'held',
+      actor: 'human:test:tab',
+      base_version: 1,
+      stamp: [1, 'human:test:tab'],
+      op: 'delete_node',
+      node_id: nodeId,
+      removed_links: [],
+      path,
+    }
+  }
+
+  const unpaired = {
+    docInteriorId: (() => undefined) as DocInteriorId,
+    liveIdOf: () => undefined,
+    isLive: () => false,
+  }
+
+  it('takes the wire id when no live interior claims it', () => {
+    expect(deletedInteriorAddress(flatDoc(), deletion(2), unpaired)).toEqual({
+      definitionId: OUTER,
+      nodeId: '2',
+    })
+  })
+
+  it('maps a renumbered live id to its paired document id', () => {
+    const docInteriorId: DocInteriorId = (_definitionId, liveId) =>
+      liveId === '9' ? '2' : undefined
+    expect(
+      deletedInteriorAddress(flatDoc(), deletion(9), {
+        ...unpaired,
+        docInteriorId,
+      }),
+    ).toEqual({ definitionId: OUTER, nodeId: '2' })
+  })
+
+  it('names nothing when a live interior still holds the wire id', () => {
+    expect(
+      deletedInteriorAddress(flatDoc(), deletion(1), {
+        ...unpaired,
+        isLive: (_definitionId, liveId) => liveId === '1',
+      }),
+    ).toBeNull()
+  })
+
+  it('names nothing when the matching document id is paired with another live node', () => {
+    expect(
+      deletedInteriorAddress(flatDoc(), deletion(1), {
+        ...unpaired,
+        liveIdOf: (_definitionId, docId) => (docId === '1' ? 7 : undefined),
+      }),
+    ).toBeNull()
+  })
+
+  it('names nothing for a container the document does not hold', () => {
+    expect(
+      deletedInteriorAddress(flatDoc(), deletion(2, ['404']), unpaired),
+    ).toBeNull()
   })
 })

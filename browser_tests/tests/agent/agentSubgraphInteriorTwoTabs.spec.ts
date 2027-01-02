@@ -3768,6 +3768,7 @@ const DUAL_CASES: DualCase[] = [
       [false, true].map((split) => ({ unlinked, first, split, local: false })),
     ),
   ),
+  { unlinked: 9, first: 11, split: true, local: true },
   { unlinked: 0, first: 9, split: false, local: true },
   { unlinked: 0, first: 11, split: true, local: true },
 ]

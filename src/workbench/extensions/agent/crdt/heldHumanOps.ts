@@ -18,16 +18,43 @@ export interface HeldHumanOps {
 type HeldByWorkflow = Map<string, HeldHumanOps[]>
 
 let heldAtLoad: HeldByWorkflow | null = null
-const heldByRecorder = new Map<string, ReadonlyMap<string, HeldHumanOps>>()
+const heldByRecorder = new Map<
+  string,
+  ReadonlyMap<string, readonly HeldHumanOps[]>
+>()
 
+function isStoredStamp(stamp: unknown): boolean {
+  return (
+    Array.isArray(stamp) &&
+    stamp.length === 2 &&
+    Number.isSafeInteger(stamp[0]) &&
+    typeof stamp[1] === 'string'
+  )
+}
+
+/** No path (`undefined` or `null`), or a route of string or integer ids. */
+function isStoredPath(path: unknown): boolean {
+  if (path === undefined || path === null) return true
+  return (
+    Array.isArray(path) &&
+    path.every((id) => typeof id === 'string' || Number.isSafeInteger(id))
+  )
+}
+
+/**
+ * Whether `value` carries the whole envelope the sender measures and resends
+ * by. An op missing any of it could not be resent, so it must not be held.
+ */
 function isStoredOp(value: unknown): value is Op {
   if (typeof value !== 'object' || value === null) return false
-  const op = value as Partial<Record<keyof Op, unknown>>
+  const op = value as Partial<Record<keyof Op | 'path', unknown>>
   return (
     typeof op.op === 'string' &&
     typeof op.op_id === 'string' &&
     typeof op.actor === 'string' &&
-    Number.isSafeInteger(op.base_version)
+    isStoredPath(op.path) &&
+    Number.isSafeInteger(op.base_version) &&
+    isStoredStamp(op.stamp)
   )
 }
 
@@ -99,9 +126,9 @@ function writeStored(): void {
       entries.map((entry) => ({ ...entry, ops: [...entry.ops] })),
     )
   for (const held of heldByRecorder.values())
-    for (const [workflowId, entry] of held) {
+    for (const [workflowId, recorded] of held) {
       const entries = merged.get(workflowId) ?? []
-      addEntry(entries, entry)
+      for (const entry of recorded) addEntry(entries, entry)
       merged.set(workflowId, entries)
     }
   // Serialized per document, so one unserializable op loses only its own.
@@ -113,10 +140,13 @@ function writeStored(): void {
   else safeSessionStorage.setItem(STORAGE_KEY, `{${serialized.join(',')}}`)
 }
 
-/** Records the unacknowledged ops `recorder` holds now, for the next page. */
+/**
+ * Records the unacknowledged ops `recorder` holds now, for the next page,
+ * one entry per lineage the ops were minted against.
+ */
 export function recordHeldHumanOps(
   recorder: string,
-  held: ReadonlyMap<string, HeldHumanOps>,
+  held: ReadonlyMap<string, readonly HeldHumanOps[]>,
 ): void {
   if (held.size === 0) heldByRecorder.delete(recorder)
   else heldByRecorder.set(recorder, held)
@@ -154,4 +184,14 @@ export function takeHeldHumanOpsAtLoad(
   loadOnce().delete(workflowId)
   writeStored()
   return held
+}
+
+/**
+ * What earlier pages held for `workflowId`, left in place for the ack that
+ * will take it. Lets a frame projected before that ack honor the holds.
+ */
+export function peekHeldHumanOpsAtLoad(
+  workflowId: string,
+): readonly HeldHumanOps[] {
+  return loadOnce().get(workflowId) ?? []
 }
