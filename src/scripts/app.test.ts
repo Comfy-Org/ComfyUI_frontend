@@ -8037,6 +8037,22 @@ describe('ComfyApp', () => {
         missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes,
       ).toEqual([expect.objectContaining({ type: 'UninstalledDeferredNode' })])
     })
+
+    it('activates a dropped workflow file as a new workflow instead of reusing a same-named one', async () => {
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+      })
+
+      await app.handleFile(
+        createTestFile('DupTest.json', 'application/json'),
+        'file_drop',
+      )
+
+      expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalledWith(
+        expect.objectContaining({ value: 'DupTest', newWorkflow: true }),
+      )
+    })
   })
   describe('A1111 import', () => {
     it('clears missing node packs, which its graph swap skips clean() for', async () => {
