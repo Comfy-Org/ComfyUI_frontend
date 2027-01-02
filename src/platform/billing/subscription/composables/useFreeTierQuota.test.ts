@@ -3,6 +3,7 @@ import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import { useFreeTierQuota } from './useFreeTierQuota'
 
@@ -74,6 +75,22 @@ describe('useFreeTierQuota', () => {
 
     expect(quota.quotaEnabled.value).toBe(false)
     expect(quota.freeTierExecutionPermitted.value).toBe(false)
+  })
+
+  it('clears the previous workspace balance even when an older config arrives later', () => {
+    const workspace = useTeamWorkspaceStore()
+    Object.assign(workspace, { activeWorkspaceId: 'personal' })
+    const quota = createQuota()
+    const config = useRemoteConfigStore()
+    const old = config.beginBalanceRead()
+    Object.assign(workspace, { activeWorkspaceId: 'team' })
+    config.acceptConfig(
+      { free_tier_balance: { allowance: 5, used: 4, remaining: 1 } },
+      true,
+      old,
+    )
+    expect(quota.available.value).toBe(0)
+    expect(quota.quotaEnabled.value).toBe(false)
   })
 
   it('updates the quota when remote config changes', async () => {

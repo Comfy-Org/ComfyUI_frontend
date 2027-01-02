@@ -19,6 +19,7 @@ import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
 setupInlinePromptEditorDom()
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {

@@ -137,6 +137,48 @@ describe('reducePromptQueue', () => {
     expect(nextPromptQueueItem(submitted)?.id).toBe('a')
   })
 
+  it('moves an edited waiting item behind the items queued after it', () => {
+    const submitted = apply([
+      { type: 'enqueued', item: item('a') },
+      { type: 'enqueued', item: item('b', 'old') },
+      { type: 'enqueued', item: item('c') },
+      { type: 'editStarted', id: 'b', draft: draft('keep me') },
+      { type: 'editSubmitted', item: item('b', 'revised') },
+    ])
+
+    expect(submitted.items.map((entry) => entry.text)).toEqual([
+      'a',
+      'c',
+      'revised',
+    ])
+  })
+
+  it('keeps an edited held item in its original position', () => {
+    const submitted = apply([
+      { type: 'enqueued', item: item('a') },
+      { type: 'enqueued', item: item('b', 'old') },
+      { type: 'enqueued', item: item('c') },
+      { type: 'started', id: 'a' },
+      { type: 'withdrawn', id: 'a' },
+      { type: 'started', id: 'b' },
+      { type: 'withdrawn', id: 'b' },
+      { type: 'editStarted', id: 'b', draft: draft('keep me') },
+      { type: 'editSubmitted', item: item('b', 'revised') },
+    ])
+
+    expect(submitted.items.map((entry) => entry.text)).toEqual([
+      'a',
+      'revised',
+      'c',
+    ])
+    expect(submitted.items.map((entry) => entry.held ?? false)).toEqual([
+      true,
+      false,
+      false,
+    ])
+    expect(nextPromptQueueItem(submitted)?.id).toBe('b')
+  })
+
   it('restores the unchanged item to its original position on cancel', () => {
     const canceled = apply([
       { type: 'enqueued', item: item('a') },

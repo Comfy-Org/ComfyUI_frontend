@@ -21,7 +21,7 @@
   },
   "apps/billing-web/e2e/subscription-tax.spec.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/billing-web/e2e/workspace-binding.spec.ts": {
@@ -3880,7 +3880,7 @@
   },
   "src/platform/workspace/projects/useProjectPermissions.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 4
+      "count": 3
     }
   },
   "src/platform/workspace/runNeedsCustomBuild.test.ts": {
@@ -4676,7 +4676,7 @@
       "count": 72
     },
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 4
+      "count": 3
     },
     "vitest/no-conditional-expect": {
       "count": 60
@@ -4962,14 +4962,6 @@
   },
   "src/workbench/extensions/agent/crdt/semanticLayoutSeparation.guard.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    },
-    "vitest/no-conditional-expect": {
       "count": 1
     }
   },

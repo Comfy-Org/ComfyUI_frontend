@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  UserFile,
-  UserFileRequestError,
-} from '@/platform/workflow/management/stores/userFile'
+import { UserFile } from '@/platform/workflow/management/stores/userFile'
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))

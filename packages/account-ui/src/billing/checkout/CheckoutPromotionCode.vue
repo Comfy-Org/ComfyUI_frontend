@@ -6,7 +6,7 @@
       :disabled
       class="h-10 min-w-0 flex-1 rounded-lg border bg-secondary px-3 text-foreground"
       :placeholder="copy.promoCodePlaceholder"
-      @input="invalidateEditedCode"
+      @input="compareWithQuote"
     />
     <CheckoutButton
       variant="secondary"
@@ -40,6 +40,7 @@ const emit = defineEmits<{
   apply: [code: string]
   /** The typed code no longer matches the quote, so the quote is stale. */
   invalidate: []
+  restore: []
 }>()
 
 const code = ref(appliedCode ?? '')
@@ -47,10 +48,12 @@ watch(
   () => appliedCode,
   (applied) => {
     code.value = applied ?? ''
+    emit('restore')
   },
 )
 
-function invalidateEditedCode() {
-  if (code.value !== (appliedCode ?? '')) emit('invalidate')
+function compareWithQuote() {
+  if (code.value.trim() === (appliedCode ?? '')) emit('restore')
+  else emit('invalidate')
 }
 </script>

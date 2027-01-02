@@ -25,6 +25,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AgentErrorReport } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
@@ -345,7 +346,7 @@ beforeEach(() => {
     Authorization: 'Bearer id-token',
   })
   localStorage.clear()
-  localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+  localStorage.setItem(StorageKeys.agentOnboarded('account-a:personal'), 'true')
   transcripts = {}
   acks = []
   useCurrentUser().isLoggedIn = computed(() => true)

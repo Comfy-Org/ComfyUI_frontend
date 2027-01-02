@@ -3,7 +3,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
-type PromptQueueRowStatus = 'running' | 'waiting'
+type PromptQueueRowStatus = 'running' | 'waiting' | 'held'
 
 export type PromptQueueRow = {
   id: string
@@ -34,7 +34,12 @@ const laterRowActionClass =
 
 function statusIcon(status: PromptQueueRowStatus): string {
   if (status === 'running') return 'icon-[lucide--loader-circle] animate-spin'
+  if (status === 'held') return 'icon-[lucide--pause]'
   return 'icon-[svg-spinners--3-dots-bounce]'
+}
+
+function statusLabel(status: PromptQueueRowStatus): string {
+  return status === 'held' ? t('agent.queue.held') : ''
 }
 </script>
 
@@ -92,6 +97,7 @@ function statusIcon(status: PromptQueueRowStatus): string {
         >
           {{ item.text.trim() }}
         </span>
+        <span class="sr-only">{{ statusLabel(item.status) }}</span>
         <Button
           type="button"
           variant="muted-textonly"

@@ -1,5 +1,6 @@
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 import { api } from '@/scripts/api'
 import { getPathDetails } from '@/utils/formatUtil'
 
@@ -16,15 +17,12 @@ function normalizeTimestamp(value: number | string): number {
   return value
 }
 
-/** A refused user data load, delete or rename; no file path, so reports group. */
-export class UserFileRequestError extends Error {
-  constructor(
-    readonly action: 'load' | 'delete' | 'rename',
-    readonly status: number,
-    statusText: string,
-  ) {
-    super(`Failed to ${action} file: ${status} ${statusText}`)
+export async function readUserFileContent(path: string): Promise<string> {
+  const resp = await api.getUserData(path)
+  if (resp.status !== 200) {
+    throw new UserFileRequestError('load', resp.status, resp.statusText)
   }
+  return resp.text()
 }
 
 export interface UserFileSaveOptions {
@@ -119,11 +117,7 @@ export class UserFile {
 
     this.isLoading = true
     try {
-      const resp = await api.getUserData(this.path)
-      if (resp.status !== 200) {
-        throw new UserFileRequestError('load', resp.status, resp.statusText)
-      }
-      this.content = await resp.text()
+      this.content = await readUserFileContent(this.path)
       this.originalContent = this.content
     } finally {
       this.isLoading = false

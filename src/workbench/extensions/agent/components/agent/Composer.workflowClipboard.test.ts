@@ -27,6 +27,7 @@ function renderComposer() {
   return { store, target, editor: screen.getByRole('textbox') }
 }
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 describe('workflow reference clipboard', () => {
   beforeEach(() => vi.useRealTimers())

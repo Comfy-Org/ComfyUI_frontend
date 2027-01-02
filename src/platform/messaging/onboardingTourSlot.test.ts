@@ -4,12 +4,13 @@ import { nextTick, shallowRef } from 'vue'
 import { createAttemptTracker } from './messageLifecycle'
 import type { LifecycleEvent } from './messageLifecycle'
 import {
+  defaultSlotLocks,
   holdPushedSlotDuringTours,
   localDay,
   tourMessageId,
 } from './onboardingTourSlot'
 import { claimPushedSlot, createTabLocalLocks } from './pushedSlot'
-import type { BudgetStore, DailyBudget } from './pushedSlot'
+import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
 
 const DAY = '2026-12-02'
 
@@ -320,6 +321,55 @@ describe('holdPushedSlotDuringTours', () => {
 
     const later = await t.otherTabClaim()
     expect(later.claimed).toBe(true)
+  })
+})
+
+describe('defaultSlotLocks', () => {
+  async function expectOneSlotAcrossManagers() {
+    const first = await claimPushedSlot(defaultSlotLocks(), memoryStore(), {
+      messageId: 'a',
+      day: DAY,
+      budget: 'none',
+    })
+    if (!first.claimed) throw new Error(`expected a claim, got ${first.reason}`)
+
+    const second = await claimPushedSlot(defaultSlotLocks(), memoryStore(), {
+      messageId: 'b',
+      day: DAY,
+      budget: 'none',
+    })
+    expect(second).toEqual({ claimed: false, reason: 'slot_held' })
+
+    first.claim.release()
+    await first.claim.released
+    const third = await claimPushedSlot(defaultSlotLocks(), memoryStore(), {
+      messageId: 'c',
+      day: DAY,
+      budget: 'none',
+    })
+    expect(third.claimed).toBe(true)
+    if (third.claimed) {
+      third.claim.release()
+      await third.claim.released
+    }
+  }
+
+  it('keeps one slot when the browser denies every Web Locks request', async () => {
+    const denied: SlotLocks = {
+      request: () =>
+        Promise.reject(
+          new DOMException('The request was denied.', 'SecurityError'),
+        ),
+    }
+    vi.stubGlobal('navigator', { locks: denied })
+
+    await expectOneSlotAcrossManagers()
+  })
+
+  it('keeps one slot when the browser has no Web Locks', async () => {
+    vi.stubGlobal('navigator', {})
+
+    await expectOneSlotAcrossManagers()
   })
 })
 

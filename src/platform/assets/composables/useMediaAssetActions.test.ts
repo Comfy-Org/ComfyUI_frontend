@@ -72,6 +72,7 @@ const mockInputAssets = vi.hoisted(() => ({ items: [] as AssetItem[] }))
 const mockCopyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
+    copied: ref(false),
     copyToClipboard: mockCopyToClipboard,
   }),
 }))

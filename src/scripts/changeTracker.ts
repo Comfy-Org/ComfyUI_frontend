@@ -22,7 +22,10 @@ import {
   isCanvasCaptureBlocked,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import {
+  cloneWorkflowState,
+  stringifyWorkflowState,
+} from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import {
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
@@ -50,7 +53,7 @@ import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
-import { emitGraphRestored } from './graphRestore'
+import { emitGraphRestored, emitGraphStateCaptured } from './graphRestore'
 import {
   collectNodeHistoryWidgets,
   nodeHistoryValuesChanged,
@@ -454,6 +457,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   static resetCanvasTrackerForTest() {
     resetCanvasTrackerForTest()
     reportedCanvasMismatchCalls.clear()
+    ChangeTracker.lastEqualJson = undefined
   }
 
   /**
@@ -467,6 +471,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    * Whether the redo/undo restoring is in progress.
    */
   _restoringState: boolean = false
+  private static lastEqualJson?: { canvas: string; active: string }
   private restoreChain?: Promise<void>
   private preview?: { interrupt: () => void; rollback: () => void }
 
@@ -660,8 +665,19 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
-    if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
+    const canvasJson = JSON.stringify(graph.serialize())
+    if (this.isKnownEqualTo(canvasJson)) {
+      this.announceCapture(this.activeState, this.activeState)
+      return true
+    }
+
+    const currentState = JSON.parse(canvasJson) as ComfyWorkflowJSON
+    if (ChangeTracker.graphEqual(this.activeState, currentState)) {
+      const active = this.activeStateJson()
+      ChangeTracker.lastEqualJson =
+        active === undefined ? undefined : { canvas: canvasJson, active }
+      this.announceCapture(this.activeState, this.activeState)
+    } else {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
       if (
@@ -679,11 +695,27 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
 
       this.commitCanvasSnapshot(currentState)
+      ChangeTracker.lastEqualJson = { canvas: canvasJson, active: canvasJson }
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
     }
     return true
   }
+
+  private activeStateJson(): string | undefined {
+    return stringifyWorkflowState(
+      this.activeState,
+      'change_tracker_active_state',
+    )
+  }
+
+  private isKnownEqualTo(canvasJson: string): boolean {
+    const known = ChangeTracker.lastEqualJson
+    return (
+      known?.canvas === canvasJson && known.active === this.activeStateJson()
+    )
+  }
+
   squashState = useDebounceFn(() => {
     const graph = this.workflow.graph
     if (
@@ -710,7 +742,22 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const previousState = this.activeState
     reuseUnchangedStrings(currentState, previousState)
     this.activeState = currentState
+    this.announceCapture(currentState, previousState)
     this.updateModified(previousState)
+  }
+
+  private announceCapture(
+    state: ComfyWorkflowJSON,
+    previous: ComfyWorkflowJSON,
+  ) {
+    const { workflow } = this
+    if (workflow.graph)
+      emitGraphStateCaptured({
+        workflow,
+        graph: workflow.graph,
+        state,
+        previous,
+      })
   }
 
   /**
@@ -808,7 +855,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
           }
           if (restored) {
             keepIssuedIds(this.workflow.graph, issuedIds)
-            this.finishRestore(previousState)
+            this.finishRestore(previousState, prevState)
           }
         }
       }
@@ -820,7 +867,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
     return this.restoreChain
   }
 
-  private finishRestore(previousState: ComfyWorkflowJSON) {
+  private finishRestore(
+    previousState: ComfyWorkflowJSON,
+    entry: ComfyWorkflowJSON,
+  ) {
     const { workflow } = this
     const { graph } = workflow
     this.updateModified(previousState)
@@ -831,6 +881,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
         graph,
         previous: previousState,
         next: this.activeState,
+        entry,
       })
   }
 

@@ -5388,7 +5388,6 @@
       "searchLabel": "搜索工作区成员",
       "searchPlaceholder": "通过电子邮件邀请"
     },
-    "newProject": "新建项目",
     "notFound": {
       "itemMessage": "此项目可能已被删除，或您无权访问。",
       "itemTitle": "未找到项目"

@@ -189,7 +189,7 @@ function locatedFrameOrigin(
 function isEvaluatedCodeFrame(frame: StackFrame): boolean {
   if (frame.lineno === undefined) return false
   const path = framePath(frame)
-  return path === '<anonymous>' || (!path && frame.function === 'eval')
+  return !path || path === '<anonymous>'
 }
 
 function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {

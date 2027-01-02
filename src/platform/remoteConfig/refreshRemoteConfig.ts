@@ -1,3 +1,4 @@
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 
@@ -39,6 +40,7 @@ export function invalidateRemoteConfig(): void {
 async function fetchRemoteConfig(
   useAuth: boolean,
   signal?: AbortSignal,
+  omitProject = false,
 ): Promise<{ response: Response; authenticated: boolean }> {
   const { api } = await import('@/scripts/api')
   if (!useAuth) {
@@ -51,6 +53,7 @@ async function fetchRemoteConfig(
   }
   let authenticated = false
   const response = await api.fetchApi('/features', {
+    omitProject,
     cache: 'no-store',
     signal,
     onAuthHeader: (attached) => {
@@ -60,6 +63,43 @@ async function fetchRemoteConfig(
   return { response, authenticated }
 }
 
+export async function refreshFreeTierBalance(isCurrent: () => boolean) {
+  const store = useRemoteConfigStore()
+  if (!isCurrent() || !store.config.free_tier_balance?.remaining) return
+  const read = store.beginBalanceRead()
+  const signal = createTimeoutSignal(FEATURES_FETCH_TIMEOUT_MS)
+  try {
+    const { response, authenticated } = await fetchRemoteConfig(
+      true,
+      signal,
+      true,
+    )
+    if (!response.ok || !authenticated || !isCurrent()) return
+    const { zGetFeaturesResponse } = await import('@comfyorg/ingest-types/zod')
+    const parsed = zGetFeaturesResponse
+      .pick({ free_tier_balance: true })
+      .safeParse(await response.json())
+    const balance = parsed.data?.free_tier_balance
+    if (
+      !balance ||
+      balance.allowance < 0 ||
+      balance.used < 0 ||
+      balance.remaining !== Math.max(0, balance.allowance - balance.used) ||
+      signal.aborted ||
+      !isCurrent()
+    )
+      return
+    store.acceptFreeTierBalance(balance, read)
+  } catch (error) {
+    if (signal.aborted || !isCurrent()) return
+    reportError(error, {
+      surface: 'workspace',
+      errorType: 'error_refreshing_free_tier_balance',
+      level: 'warning',
+    })
+  }
+}
+
 /** Loads `/features` into the remote config store, anonymously or with auth. */
 export async function refreshRemoteConfig(
   options: RefreshRemoteConfigOptions = {},
@@ -67,6 +107,7 @@ export async function refreshRemoteConfig(
   const { useAuth = true, signal } = options
   const generation = ++refreshGeneration
   const store = useRemoteConfigStore()
+  const balanceRead = store.beginBalanceRead()
   const previousAuthenticatedState = store.authenticatedLoadState
   if (useAuth && previousAuthenticatedState !== 'authenticated') {
     store.beginAuthenticatedLoad()
@@ -104,7 +145,7 @@ export async function refreshRemoteConfig(
         return
       }
       authenticatedLoadingGeneration = undefined
-      store.acceptConfig(config, useAuth)
+      store.acceptConfig(config, useAuth, balanceRead)
       return
     }
     console.warn('Failed to load remote config:', response.statusText)

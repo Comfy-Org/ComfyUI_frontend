@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -148,11 +148,27 @@ describe('useRecentWorkflows', () => {
   })
 
   it('labels an open saved workflow with its edit time', () => {
-    addWorkflow('workflows/portrait.json', {
-      modified: Date.now() - 2 * HOUR,
-      openIndex: 0,
-    })
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    try {
+      addWorkflow('workflows/portrait.json', {
+        modified: NOW - 2 * HOUR,
+        openIndex: 0,
+      })
 
-    expect(recentLabel(rows()[0])).toMatch(/·/)
+      expect(recentLabel(rows()[0])).toBe('Open · Edited 2h ago')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('labels a saved workflow that is not open with its edit time only', () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    try {
+      addWorkflow('workflows/portrait.json', { modified: NOW - 3 * DAY })
+
+      expect(recentLabel(rows()[0])).toBe('Edited 3d ago')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

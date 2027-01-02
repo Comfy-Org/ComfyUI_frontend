@@ -1,6 +1,8 @@
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConsentFixture'
-import { AGENT_COACH_SEEN_KEY } from '@e2e/tests/agent/agentPanelMocks'
+import {
+  DESKTOP_AGENT_COACH_SEEN_KEY,
+  desktopAgentConsentTest as test,
+} from '@e2e/fixtures/desktopAgentConsentFixture'
 import { expect } from '@playwright/test'
 import type { Page, Request } from '@playwright/test'
 
@@ -23,7 +25,7 @@ test.describe(
       desktopSignedIn: true,
       desktopPartnerNodeToken: 'desktop-partner-node-token',
       agentRemoteConfig: { partner_node_token: true },
-      initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' },
+      initialLocalStorage: { [DESKTOP_AGENT_COACH_SEEN_KEY]: 'true' },
     })
 
     async function sendAndCaptureHeaders(

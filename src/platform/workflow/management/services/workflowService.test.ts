@@ -70,7 +70,7 @@ import {
   UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { UserFileRequestError } from '@/platform/workflow/management/stores/userFile'
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -280,6 +280,85 @@ describe('useWorkflowService', () => {
   })
 
   describe('workflow image export', () => {
+    it('skips PNG serialization and rendering while canvas ownership is invalidated', async () => {
+      const serialize = vi.spyOn(app.rootGraph, 'serialize')
+      const renderImage = vi.fn(async () => ({ ok: false as const }))
+      vi.spyOn(useSettingStore(), 'get').mockImplementation(
+        (key) => key === 'Comfy.PromptFilename',
+      )
+      vi.mocked(useDialogService().prompt).mockResolvedValue('workflow.png')
+      invalidateCanvasTracker()
+
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage,
+      })
+
+      expect(useDialogService().prompt).toHaveBeenCalledOnce()
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('workflowService.imageExportWorkflowChanged'),
+      )
+      expect(serialize).not.toHaveBeenCalled()
+      expect(renderImage).not.toHaveBeenCalled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+    })
+
+    it('skips PNG serialization and rendering when canvas ownership is invalidated during filename entry', async () => {
+      const serialize = vi.spyOn(app.rootGraph, 'serialize')
+      const renderImage = vi.fn(async () => ({ ok: false as const }))
+      vi.spyOn(useSettingStore(), 'get').mockImplementation(
+        (key) => key === 'Comfy.PromptFilename',
+      )
+      let submitFilename: ((value: string) => void) | undefined
+      vi.mocked(useDialogService().prompt).mockReturnValue(
+        new Promise<string | null>((resolve) => {
+          submitFilename = resolve
+        }),
+      )
+
+      const exporting = useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage,
+      })
+      expect(useDialogService().prompt).toHaveBeenCalledOnce()
+      invalidateCanvasTracker()
+      assert.isDefined(submitFilename)
+      submitFilename('workflow.png')
+      await exporting
+
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('workflowService.imageExportWorkflowChanged'),
+      )
+      expect(serialize).not.toHaveBeenCalled()
+      expect(renderImage).not.toHaveBeenCalled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+    })
+
+    it('cancels PNG export when the same workflow receives a replacement graph', async () => {
+      const replacement = new LGraph()
+      const serialize = vi.spyOn(replacement, 'serialize')
+      const renderImage = vi.fn(async () => ({ ok: false as const }))
+      vi.spyOn(useSettingStore(), 'get').mockImplementation(
+        (key) => key === 'Comfy.PromptFilename',
+      )
+      vi.mocked(useDialogService().prompt).mockImplementationOnce(async () => {
+        Object.assign(app, { rootGraph: replacement })
+        return 'original.png'
+      })
+
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage,
+      })
+
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('workflowService.imageExportWorkflowChanged'),
+      )
+      expect(serialize).not.toHaveBeenCalled()
+      expect(renderImage).not.toHaveBeenCalled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+    })
+
     it('embeds the workflow captured after the filename prompt', async () => {
       const node = new LGraphNode('Prompt')
       node.properties.text = 'before'
@@ -827,7 +906,7 @@ describe('useWorkflowService', () => {
       useWorkflowService().beforeLoadNewGraph()
 
       expect(useToast().error).toHaveBeenCalledWith(
-        t('g.error'),
+        activeWorkflow.key,
         expect.objectContaining({
           description: t('toastMessages.failedToSaveDraft'),
         }),
@@ -853,7 +932,7 @@ describe('useWorkflowService', () => {
           error,
         )
         expect(useToast().error).toHaveBeenCalledWith(
-          t('g.error'),
+          activeWorkflow.key,
           expect.objectContaining({
             description: t('toastMessages.failedToSaveDraft'),
           }),
@@ -885,7 +964,7 @@ describe('useWorkflowService', () => {
           error,
         )
         expect(useToast().error).toHaveBeenCalledWith(
-          t('g.error'),
+          activeWorkflow.key,
           expect.objectContaining({
             description: t('toastMessages.failedToSaveDraft'),
           }),
@@ -4035,6 +4114,28 @@ describe('useWorkflowService', () => {
       expect(delivered).not.toContainEqual(
         expect.stringContaining('Customer Jane Doe'),
       )
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+    })
+
+    it('reports a read still rate-limited after retries to Datadog only', async () => {
+      const workflow = new ComfyWorkflowClass({
+        path: 'workflows/limited.json',
+        modified: Date.now(),
+        size: 4,
+      })
+      vi.spyOn(api, 'getUserData').mockResolvedValue(
+        new Response(null, { status: 429, statusText: 'Too Many Requests' }),
+      )
+
+      await expect(useWorkflowService().openWorkflow(workflow)).rejects.toThrow(
+        '429 Too Many Requests',
+      )
+
+      expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'workflow_load_failure',
+        sentryMode: 'never',
+      })
       expect(app.loadGraphData).not.toHaveBeenCalled()
     })
   })

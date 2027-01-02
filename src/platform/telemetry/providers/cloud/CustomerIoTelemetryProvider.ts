@@ -1,4 +1,5 @@
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import { redactInviteTokens } from '@comfyorg/shared-frontend-utils/piiUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type {
@@ -12,7 +13,11 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
 } from '@comfyorg/telemetry/types'
-import type { AnalyticsBrowser } from '@customerio/cdp-analytics-browser'
+import type {
+  AnalyticsBrowser,
+  Context,
+  Plugin,
+} from '@customerio/cdp-analytics-browser'
 import { omit, withTimeout } from 'es-toolkit'
 import { watch } from 'vue'
 
@@ -34,6 +39,23 @@ interface CustomerIoIdentity {
   userId: string
   email?: string
   locale: string
+}
+
+function redactPageContext(ctx: Context): Context {
+  redactInviteTokens(ctx.event.properties)
+  redactInviteTokens(ctx.event.context?.page)
+  return ctx
+}
+
+const inviteTokenRedactionPlugin: Plugin = {
+  name: 'Invite Token Redaction',
+  type: 'before',
+  version: '1.0.0',
+  isLoaded: () => true,
+  load: () => Promise.resolve(),
+  page: redactPageContext,
+  track: redactPageContext,
+  identify: redactPageContext,
 }
 
 /**
@@ -69,7 +91,10 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
 
     void import('@customerio/cdp-analytics-browser')
       .then(async ({ AnalyticsBrowser, InAppPlugin }) => {
-        const analytics = AnalyticsBrowser.load({ writeKey })
+        const analytics = AnalyticsBrowser.load({
+          writeKey,
+          plugins: [inviteTokenRedactionPlugin],
+        })
         const inAppRegistration = analytics
           .register(
             InAppPlugin({

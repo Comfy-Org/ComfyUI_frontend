@@ -47,6 +47,11 @@ function isApiKeySession(): boolean {
   )
 }
 
+/** Whether the credential itself names the workspace: a Desktop host session or an API key, on every distribution. */
+export function isWorkspaceBoundCredential(): boolean {
+  return isDesktopHostSignedIn() || isApiKeySession()
+}
+
 async function agentAuthHeader(): Promise<AuthHeader | null> {
   if (isApiKeySession()) return useApiKeyAuthStore().getAuthHeader()
   const authStore = useAuthStore()

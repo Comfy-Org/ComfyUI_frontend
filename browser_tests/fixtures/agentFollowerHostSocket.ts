@@ -442,6 +442,12 @@ export class AgentFollowerHostSocket {
     return this.heldBatches.splice(0).flatMap((batch) => batch.ops)
   }
 
+  rejectHeldClientOps(): void {
+    const batch = this.heldBatches.shift()
+    if (!batch) throw new Error('No held batch to reject')
+    this.send(this.rejectedBatchResult(batch.workflowId, batch.ops))
+  }
+
   /** Judges the oldest held batch exactly as an `apply` host judges a new one. */
   releaseHeldClientOps(): WireOpEnvelope[] {
     const batch = this.heldBatches.shift()

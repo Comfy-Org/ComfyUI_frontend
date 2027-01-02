@@ -375,11 +375,26 @@ function withBrowserLevel(
   if (cause !== BROWSER_OUT_OF_MEMORY) return options
   return { ...options, level: 'warning' }
 }
+const EMPTY_REJECTION_FINGERPRINT = ['empty-rejection']
+function withEmptyRejectionGrouping(
+  cause: unknown,
+  options: ReportErrorOptions,
+): ReportErrorOptions {
+  if (cause !== undefined && cause !== null) return options
+  return {
+    ...options,
+    tags: { ...options.tags, empty_rejection: true },
+    fingerprint: options.fingerprint ?? EMPTY_REJECTION_FINGERPRINT,
+  }
+}
 export function reportError(
   cause: unknown,
   reportOptions: ReportErrorOptions,
 ): void {
-  const options = withBrowserLevel(cause, reportOptions)
+  const options = withEmptyRejectionGrouping(
+    cause,
+    withBrowserLevel(cause, reportOptions),
+  )
   try {
     if (
       cause !== null &&

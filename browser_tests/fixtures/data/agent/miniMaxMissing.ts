@@ -28,7 +28,7 @@ const restored = {
   [trim]: definition(trim, 'segment'),
 }
 
-const pairedDefinitions = {
+export const pairedDefinitions = {
   ...base,
   [context]: {
     ...definition(context, 'a'),
