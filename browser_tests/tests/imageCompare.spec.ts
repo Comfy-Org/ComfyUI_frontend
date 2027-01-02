@@ -294,6 +294,89 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     },
   )
 
+  test('touch follows the comparison while panning in hand mode', async ({
+    comfyPage,
+  }) => {
+    await setSavedImages(comfyPage, {
+      beforeImages: [testImage('Before', '#c00')],
+      afterImages: [testImage('After', '#00c')],
+    })
+    const node = comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+    const viewport = node.getByTestId(TestIds.imageCompare.viewport)
+    const beforeImage = viewport.getByRole('img', { name: 'Before image' })
+    await expect(beforeImage).toBeVisible()
+    await comfyPage.page.evaluate((id) => {
+      window.app!.graph.getNodeById(id)?.pin(true)
+    }, IMAGE_COMPARE_NODE_ID)
+    const pinnedBox = await viewport.boundingBox()
+    assert(pinnedBox, 'Comparison viewport has no layout box')
+    await comfyPage.canvasOps.panWithTouch(
+      { x: pinnedBox.width / 2, y: 0 },
+      {
+        x: pinnedBox.x + pinnedBox.width / 4,
+        y: pinnedBox.y + pinnedBox.height / 2,
+      },
+      8,
+    )
+    await expect
+      .poll(() => getClipPathInsetRightPercent(beforeImage))
+      .toBeCloseTo(25, -1)
+    expect(await viewport.boundingBox()).toEqual(pinnedBox)
+
+    await comfyPage.command.executeCommand('Comfy.Canvas.Lock')
+    await expect.poll(() => comfyPage.canvasOps.isReadOnly()).toBe(true)
+    const box = await viewport.boundingBox()
+    assert(box, 'Comparison viewport has no layout box')
+    const beforePan = await comfyPage.canvasOps.getOffset()
+    await comfyPage.canvasOps.panWithTouch(
+      { x: box.width / 10, y: 0 },
+      { x: box.x + box.width / 4, y: box.y + box.height / 2 },
+      8,
+    )
+    await expect
+      .poll(() => getClipPathInsetRightPercent(beforeImage))
+      .toBeGreaterThan(60)
+    await expect
+      .poll(() => comfyPage.canvasOps.getOffset())
+      .not.toEqual(beforePan)
+  })
+
+  test('mouse follows the comparison while panning in hand mode', async ({
+    comfyPage,
+  }) => {
+    await setSavedImages(comfyPage, {
+      beforeImages: [testImage('Before', '#c00')],
+      afterImages: [testImage('After', '#00c')],
+    })
+    const node = comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+    const viewport = node.getByTestId(TestIds.imageCompare.viewport)
+    const beforeImage = viewport.getByRole('img', { name: 'Before image' })
+    await expect(beforeImage).toBeVisible()
+    await comfyPage.command.executeCommand('Comfy.Canvas.Lock')
+    await expect.poll(() => comfyPage.canvasOps.isReadOnly()).toBe(true)
+    const box = await viewport.boundingBox()
+    assert(box, 'Comparison viewport has no layout box')
+    const beforePan = await comfyPage.canvasOps.getOffset()
+    const { mouse } = comfyPage.page
+    const y = box.y + box.height / 2
+    await mouse.move(box.x + box.width / 4, y)
+    await expect
+      .poll(() => getClipPathInsetRightPercent(beforeImage))
+      .toBeCloseTo(75, -1)
+    await mouse.down()
+    try {
+      await mouse.move(box.x + box.width * 0.65, y)
+      await expect
+        .poll(() => getClipPathInsetRightPercent(beforeImage))
+        .toBeCloseTo(35, -1)
+    } finally {
+      await mouse.up()
+    }
+    await expect
+      .poll(() => comfyPage.canvasOps.getOffset())
+      .not.toEqual(beforePan)
+  })
+
   test('Slider preserves last position when mouse leaves widget', async ({
     comfyPage,
   }) => {
