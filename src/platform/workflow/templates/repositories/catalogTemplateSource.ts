@@ -22,7 +22,7 @@ export function isSendableSearch(q: string): boolean {
 }
 
 const TIMEOUT_MS = 5000
-const SURFACE = isCloud ? 'cloud_templates' : 'local_templates'
+const SURFACE = isCloud ? 'cloud' : 'local_templates'
 
 export function catalogTemplatesUsageSource() {
   if (isCloud) return 'comfy-cloud'
