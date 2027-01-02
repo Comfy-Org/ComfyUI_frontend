@@ -179,6 +179,71 @@ describe('AssetDetailsModal', () => {
     expect(screen.getByTestId(viewer)).toBeVisible()
   })
 
+  it('shows local JPEG XL through the image viewer and filmstrip', async () => {
+    const jxl = asset('photo.JXL', { loader_path: 'folder/photo.JXL' })
+    await renderModal(jxl, [jxl, image])
+
+    const preview =
+      '/api/view?filename=photo.JXL&type=output&subfolder=folder&preview=webp&prefer_original=jxl'
+    const viewer = screen.getByTestId('asset-details-image')
+    expect(viewer).toHaveAttribute('src', expect.stringContaining(preview))
+    expect(
+      within(screen.getByRole('button', { name: 'photo.JXL' })).getByTestId(
+        'asset-details-thumb-image',
+      ),
+    ).toHaveAttribute('src', expect.stringContaining(preview))
+
+    await fireEvent.error(viewer)
+    const original = screen.getByTestId('asset-details-image')
+    expect(original).toHaveAttribute('src', '/thumb/photo.JXL')
+    await fireEvent.error(original)
+    expect(screen.getByText('Image failed to load')).toBeVisible()
+  })
+
+  it('tries a distinct filmstrip preview after both conversion and thumbnail fail', async () => {
+    const jxl = asset('photo.JXL', {
+      loader_path: 'folder/photo.JXL',
+      thumbnail_url: '/thumb/first.png',
+      preview_url: '/preview/second.png',
+    })
+    await renderModal(image, [image, jxl])
+    const thumb = within(screen.getByRole('button', { name: jxl.name }))
+    const current = () => thumb.getByTestId('asset-details-thumb-image')
+    expect(current()).toHaveAttribute(
+      'src',
+      expect.stringContaining('prefer_original=jxl'),
+    )
+    await fireEvent.error(current())
+    expect(current()).toHaveAttribute('src', '/thumb/first.png')
+    await fireEvent.error(current())
+    expect(current()).toHaveAttribute('src', '/preview/second.png')
+    await fireEvent.error(current())
+    expect(thumb.getByTestId('asset-file-tile')).toBeVisible()
+  })
+
+  it('does not retry the same failed filmstrip URL or blacklist a changed thumbnail', async () => {
+    const jxl = asset('photo.JXL', {
+      loader_path: 'folder/photo.JXL',
+      preview_url: undefined,
+      thumbnail_url: undefined,
+    })
+    const { rerender } = await renderModal(image, [image, jxl])
+    const thumb = within(screen.getByRole('button', { name: jxl.name }))
+    const conversion = thumb.getByTestId('asset-details-thumb-image')
+    const sameUrl = new URL(conversion.getAttribute('src') ?? '', location.href)
+      .href
+    await rerender({ assets: [image, { ...jxl, thumbnail_url: sameUrl }] })
+    await fireEvent.error(conversion)
+    expect(thumb.getByTestId('asset-file-tile')).toBeVisible()
+    await rerender({
+      assets: [image, { ...jxl, thumbnail_url: '/thumb/new.png' }],
+    })
+    const replacement = thumb.getByTestId('asset-details-thumb-image')
+    expect(replacement).toHaveAttribute('src', '/thumb/new.png')
+    await fireEvent.error(conversion)
+    expect(replacement).toBeVisible()
+  })
+
   it('offers zoom for an image, starting at fit', async () => {
     await renderModal(image)
 

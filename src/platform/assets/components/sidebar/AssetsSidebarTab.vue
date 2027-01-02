@@ -132,7 +132,21 @@
   <MediaLightbox
     v-model:active-index="galleryActiveIndex"
     :all-gallery-items="galleryItems"
-  />
+  >
+    <template v-if="legacyJxlCandidates" #image>
+      <LocalJxlImage
+        :candidates="legacyJxlCandidates"
+        :alt="galleryItems[galleryActiveIndex]?.filename"
+        class="size-auto max-h-[90vh] max-w-[90vw] object-contain"
+        data-testid="asset-legacy-image"
+      >
+        <div class="m-8 flex size-full flex-col items-center justify-center">
+          <i class="mb-2 icon-[lucide--image] size-12" />
+          <span>{{ $t('g.imageFailedToLoad') }}</span>
+        </div>
+      </LocalJxlImage>
+    </template>
+  </MediaLightbox>
   <AssetDetailsModal
     :asset="assetDetails.asset.value"
     :assets="detailsAssets"
@@ -197,6 +211,7 @@ import {
 } from '@/platform/assets/adapters/outputAssetMappers'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
+import LocalJxlImage from '@/platform/assets/components/LocalJxlImage.vue'
 import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
 import MediaAssetSelectionBar from '@/platform/assets/components/MediaAssetSelectionBar.vue'
 import {
@@ -224,7 +239,11 @@ import ExportSelectedHistoryDialog from '@/platform/assets/lineage/ExportSelecte
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetContentId,
+  getAssetMediaType,
+  getLocalJxlImageCandidates,
+} from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
   isHostedInDetailsModal,
@@ -237,10 +256,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
-import {
-  getMediaTypeFromFilename,
-  isPreviewableMediaType,
-} from '@/utils/formatUtil'
+import { isPreviewableMediaType } from '@/utils/formatUtil'
 import { WrappedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
@@ -548,7 +564,7 @@ const { marqueeStyle } = useAssetGridSelection({
 
 const previewableVisibleAssets = computed(() =>
   visibleAssets.value.filter((asset) =>
-    isPreviewableMediaType(getMediaTypeFromFilename(asset.name)),
+    isPreviewableMediaType(getAssetMediaType(asset.name)),
   ),
 )
 
@@ -602,6 +618,11 @@ watch(galleryActiveIndex, (index) => {
 const galleryItems = computed<AugmentedResultItem[]>(() =>
   previewableVisibleAssets.value.map(assetToResultItem),
 )
+
+const legacyJxlCandidates = computed(() => {
+  const asset = previewableVisibleAssets.value[galleryActiveIndex.value]
+  return asset && getLocalJxlImageCandidates(asset, 'inspect')
+})
 
 function opensInDetailsModal(asset: AssetItem): boolean {
   return (
@@ -820,7 +841,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         label: t('mediaAsset.actions.inspect'),
         icon: 'icon-[lucide--zoom-in]',
         visible:
-          isPreviewableMediaType(getMediaTypeFromFilename(asset.name)) ||
+          isPreviewableMediaType(getAssetMediaType(asset.name)) ||
           isHdrImageFilename(asset.name),
         command: () => handleZoomClick(asset),
       },
@@ -948,7 +969,7 @@ const handleZoomClick = async (asset: AssetItem) => {
 
   if (openDedicatedViewer(asset)) return
 
-  const mediaType = getMediaTypeFromFilename(asset.name)
+  const mediaType = getAssetMediaType(asset.name)
   if (!isPreviewableMediaType(mediaType)) {
     return
   }

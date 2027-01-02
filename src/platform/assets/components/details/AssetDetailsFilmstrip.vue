@@ -7,7 +7,7 @@
     @scroll.passive="measureEdges"
   >
     <li
-      v-for="{ item, thumbnail, videoId } in thumbnails"
+      v-for="{ item, thumbnail, videoId, jxlCandidates } in thumbnails"
       :key="item.id"
       :data-video-thumb="videoId"
       class="shrink-0"
@@ -20,15 +20,26 @@
         class="size-13 overflow-hidden rounded-lg p-0 opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-ring"
         @click="emit('select', item)"
       >
+        <LocalJxlImage
+          v-if="jxlCandidates"
+          :candidates="jxlCandidates"
+          alt=""
+          loading="lazy"
+          data-testid="asset-details-thumb-image"
+          class="size-full object-cover"
+        >
+          <AssetFileTile :name="item.name" size="sm" class="absolute inset-0" />
+        </LocalJxlImage>
         <img
-          v-if="thumbnail.kind === 'image'"
+          v-else-if="thumbnail.kind === 'image'"
+          :key="thumbnail.src"
           :src="thumbnail.src"
           alt=""
           loading="lazy"
           data-testid="asset-details-thumb-image"
           class="size-full object-cover"
           :draggable="false"
-          @error="markFailed(item)"
+          @error="markImageFailed(item, $event)"
         />
         <AssetDetailsVideoThumb
           v-else-if="thumbnail.kind === 'video'"
@@ -82,7 +93,6 @@
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
-import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import {
@@ -98,10 +108,13 @@ import { useI18n } from 'vue-i18n'
 
 import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import AssetDetailsVideoThumb from '@/platform/assets/components/details/AssetDetailsVideoThumb.vue'
+import LocalJxlImage from '@/platform/assets/components/LocalJxlImage.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import {
   getAssetInlineMediaUrl,
+  getLocalJxlImageCandidates,
   resolveMediaSrc,
+  getAssetMediaType,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { parseUrl } from '@/utils/urlSafety'
 
@@ -169,6 +182,7 @@ const NEAR_VIEW_MARGIN = '0px 120px'
 const MAX_LIVE_VIDEOS = 48
 
 const failedIds = ref(new Set<string>())
+const failedImageUrls = ref(new Map<string, Set<string>>())
 const liveVideoIds = ref(new Set<string>())
 const inViewIds = new Set<string>()
 const watchedThumbs = new Set<HTMLElement>()
@@ -180,6 +194,20 @@ function unloadVideo(id: string) {
 function markFailed(asset: AssetItem) {
   unloadVideo(asset.id)
   failedIds.value.add(asset.id)
+}
+
+function markImageFailed(asset: AssetItem, event: Event) {
+  if (getAssetMediaType(asset.name) === 'video') {
+    markFailed(asset)
+    return
+  }
+  const image = event.currentTarget
+  if (!(image instanceof HTMLImageElement) || !image.isConnected) return
+  const src = image.src
+  if (!src) return
+  const failed = failedImageUrls.value.get(asset.id) ?? new Set<string>()
+  failed.add(src)
+  failedImageUrls.value.set(asset.id, failed)
 }
 
 function unloadOldestHiddenVideos() {
@@ -236,7 +264,7 @@ function isPictureUrl(url: string) {
   const parsed = parseUrl(url, location.href)
   if (!parsed) return false
   const name = parsed.searchParams.get('filename') ?? parsed.pathname
-  return getMediaTypeFromFilename(name) === 'image'
+  return getAssetMediaType(name) === 'image'
 }
 
 function videoThumbnailOf(asset: AssetItem): Thumbnail {
@@ -252,9 +280,12 @@ function videoThumbnailOf(asset: AssetItem): Thumbnail {
 
 function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
-  const mediaType = getMediaTypeFromFilename(asset.name)
+  const mediaType = getAssetMediaType(asset.name)
   if (mediaType === 'video') return videoThumbnailOf(asset)
+  const failed = failedImageUrls.value.get(asset.id)
   const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+  if (failed?.has(parseUrl(src, location.href)?.href ?? src))
+    return { kind: 'tile' }
   return mediaType === 'image' && src
     ? { kind: 'image', src }
     : { kind: 'tile' }
@@ -264,10 +295,15 @@ const thumbnails = computed(() =>
   assets.map((item) => {
     const thumbnail = thumbnailOf(item)
     const loadsInView =
-      getMediaTypeFromFilename(item.name) === 'video' &&
+      getAssetMediaType(item.name) === 'video' &&
       thumbnail.kind !== 'image' &&
       !failedIds.value.has(item.id)
-    return { item, thumbnail, videoId: loadsInView ? item.id : undefined }
+    return {
+      item,
+      thumbnail,
+      jxlCandidates: getLocalJxlImageCandidates(item, 'thumbnail'),
+      videoId: loadsInView ? item.id : undefined,
+    }
   }),
 )
 
@@ -280,6 +316,9 @@ function forgetAssetsThatNoLongerLoadInView() {
   ;[...failedIds.value]
     .filter((id) => !listedIds.has(id))
     .forEach((id) => failedIds.value.delete(id))
+  for (const id of failedImageUrls.value.keys()) {
+    if (!listedIds.has(id)) failedImageUrls.value.delete(id)
+  }
 }
 
 onMounted(watchVideoThumbs)

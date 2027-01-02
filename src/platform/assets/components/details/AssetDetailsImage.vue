@@ -12,33 +12,57 @@
     <span v-if="failed">{{ $t('g.imageFailedToLoad') }}</span>
     <img
       v-else
-      :src
+      :key="attempt?.key"
+      :src="jxlCandidates ? attempt?.src : src"
+      :data-candidate-key="attempt?.key"
       :alt
       :draggable="false"
       :class="imageClass"
       :style="imageStyle"
       data-testid="asset-details-image"
       @load="onLoad"
-      @error="failed = true"
+      @error="onError"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
+import { useImageCandidates } from '@/platform/assets/composables/useImageCandidates'
 import { useImageZoom } from '@/platform/assets/composables/useImageZoom'
+import type { LocalJxlImageCandidates } from '@/platform/assets/utils/assetUrlUtil'
 
-const { src, alt } = defineProps<{
+const { src, alt, jxlCandidates } = defineProps<{
   src: string
   alt: string
+  jxlCandidates?: LocalJxlImageCandidates
 }>()
 
 const viewport = useTemplateRef<HTMLElement>('viewport')
 const naturalSize = ref<{ width: number; height: number } | null>(null)
-const failed = ref(false)
+const ordinaryFailed = ref(false)
+const {
+  attempt,
+  currentImage,
+  onError: candidateError,
+} = useImageCandidates(() => jxlCandidates)
+const failed = computed(() =>
+  jxlCandidates ? !attempt.value : ordinaryFailed.value,
+)
 const hasNoSize = ref(false)
+watch(
+  () => attempt.value?.key,
+  () => {
+    naturalSize.value = null
+    hasNoSize.value = false
+  },
+)
+function onError(event: Event) {
+  if (jxlCandidates) candidateError(event)
+  else ordinaryFailed.value = true
+}
 const zoom = useImageZoom(
   viewport,
   naturalSize,
@@ -75,6 +99,7 @@ const imageClass = computed(() =>
 )
 
 function onLoad(event: Event) {
+  if (jxlCandidates && !currentImage(event)) return
   if (!(event.target instanceof HTMLImageElement)) return
   const { naturalWidth: width, naturalHeight: height } = event.target
   if (width > 0 && height > 0) naturalSize.value = { width, height }
