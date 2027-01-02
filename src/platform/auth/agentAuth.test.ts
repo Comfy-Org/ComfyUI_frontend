@@ -35,6 +35,7 @@ import {
   ensureSignedIn,
   agentSettingsAuthHeader,
   agentSettingsCredentialRail,
+  agentSocketCredentialRail,
   hasAgentCredential,
   isWorkspaceBoundCredential,
   peekLastAgentCredential,
@@ -517,6 +518,65 @@ describe('agentSocketAuthParams', () => {
       vi.mocked(api.socketAuthParams).mockResolvedValue(params)
 
       await expect(agentSocketAuthParams()).resolves.toBe(params)
+    },
+  )
+})
+
+describe('agentSocketCredentialRail', () => {
+  it.for<{ label: string; signIn: () => void; rail: string }>([
+    {
+      label: 'a workspace token',
+      signIn: () => {
+        signInPersonal()
+        workspaceToken('workspace-token')
+      },
+      rail: 'workspace_token',
+    },
+    {
+      label: 'an API key',
+      signIn: () => storedApiKey('comfyui-key'),
+      rail: 'api_key',
+    },
+    {
+      label: 'no credential',
+      signIn: () => workspaceToken(undefined),
+      rail: 'signed_out',
+    },
+  ])('names $label off-cloud', async ({ signIn, rail }) => {
+    signIn()
+    await agentSocketAuthParams()
+
+    expect(agentSocketCredentialRail()).toBe(rail)
+  })
+
+  it.for([
+    {
+      label: 'a token',
+      params: new URLSearchParams({ token: 't' }),
+      session: false,
+      rail: 'workspace_token',
+    },
+    {
+      label: 'the cookie session',
+      params: new URLSearchParams({ workspace_id: 'ws-1' }),
+      session: true,
+      rail: 'web_session',
+    },
+    { label: 'no one', params: null, session: true, rail: 'signed_out' },
+  ])(
+    'names the cloud socket opened with $label',
+    async ({ params, session, rail }) => {
+      distribution.isCloud = true
+      vi.mocked(api.socketAuthParams).mockResolvedValue(params)
+      const restore = session
+        ? provideWebSessionRequests(fromPartial<WebSessionRequests>({}))
+        : () => {}
+      try {
+        await agentSocketAuthParams()
+        expect(agentSocketCredentialRail()).toBe(rail)
+      } finally {
+        restore()
+      }
     },
   )
 })

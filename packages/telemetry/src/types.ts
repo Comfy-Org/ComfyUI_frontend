@@ -2186,11 +2186,7 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   sync_error_code?: AgentWorkflowSyncErrorCode
   /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
   sync_refusal_code?: AgentSyncRefusalCode
-  /**
-   * Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the credential
-   * source the events socket reads (`signed_out` = none), so an `unauthorized`
-   * give-up can be split by the token path that produced it.
-   */
+  /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the credential the events socket last opened with. */
   credential_rail?: AgentCredentialRail
   /** Only on a `catalog_mismatch` `workflow_sync_failed`: catalog-known classes, at most 8. */
   refused_classes?: string[]

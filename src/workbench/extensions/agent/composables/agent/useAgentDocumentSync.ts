@@ -4,7 +4,7 @@ import { onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { agentSettingsCredentialRail } from '@/platform/auth/agentAuth'
+import { agentSocketCredentialRail } from '@/platform/auth/agentAuth'
 import {
   readWorkflowDraftLineage,
   writeWorkflowDraftLineage,
@@ -160,7 +160,7 @@ export function useAgentDocumentSync({
             retryable: true,
             syncErrorCode: reason,
             syncRefusalCode: refusalCode,
-            credentialRail: agentSettingsCredentialRail(),
+            credentialRail: agentSocketCredentialRail() ?? undefined,
           },
         )
       },

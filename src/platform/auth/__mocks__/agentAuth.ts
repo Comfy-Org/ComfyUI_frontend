@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import type {
   agentSettingsAuthHeader as realAgentSettingsAuthHeader,
   agentSettingsCredentialRail as realAgentSettingsCredentialRail,
+  agentSocketCredentialRail as realAgentSocketCredentialRail,
   agentSocketAuthParams as realAgentSocketAuthParams,
   ensureSignedIn as realEnsureSignedIn,
   hasAgentCredential as realHasAgentCredential,
@@ -26,6 +27,10 @@ export const agentSettingsAuthHeader = vi.fn<
 
 export const agentSettingsCredentialRail = vi.fn<
   typeof realAgentSettingsCredentialRail
+>(() => 'workspace_token')
+
+export const agentSocketCredentialRail = vi.fn<
+  typeof realAgentSocketCredentialRail
 >(() => 'workspace_token')
 
 export const agentSocketAuthParams = vi.fn<typeof realAgentSocketAuthParams>(

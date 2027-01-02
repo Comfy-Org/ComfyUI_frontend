@@ -6,7 +6,7 @@ import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { agentSettingsCredentialRail } from '@/platform/auth/agentAuth'
+import { agentSocketCredentialRail } from '@/platform/auth/agentAuth'
 import * as workflowService from '@/platform/workflow/management/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -281,10 +281,7 @@ describe(useAgentDocumentSync, () => {
   it.for(['desktop_host', 'workspace_token', 'signed_out'] as const)(
     'tags a sync give-up with the %s credential rail the socket used',
     (rail) => {
-      // A refused socket credential ends in an `unauthorized` give-up; the
-      // rail says which token source (Desktop host, workspace mint, none)
-      // to fix.
-      vi.mocked(agentSettingsCredentialRail).mockReturnValue(rail)
+      vi.mocked(agentSocketCredentialRail).mockReturnValue(rail)
       const { followerOptions } = setup()
       const trackAgentError = vi.mocked(useTelemetry()!.trackAgentError)
       trackAgentError.mockClear()
