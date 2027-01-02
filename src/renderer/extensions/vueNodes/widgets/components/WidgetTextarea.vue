@@ -51,7 +51,7 @@
           />
         </Button>
         <Button
-          v-if="!widgetLinkedUpstream(widgetId)"
+          v-if="!widgetInputLinked(widgetId)"
           variant="textonly"
           size="icon-sm"
           :class="actionButtonClass"
@@ -105,7 +105,7 @@ import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textar
 import {
   useWidgetBorderStyle,
   widgetLabel,
-  widgetLinkedUpstream,
+  widgetInputLinked,
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'

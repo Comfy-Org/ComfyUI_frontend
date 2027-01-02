@@ -47,14 +47,10 @@ import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/g
 import { computed, nextTick, watch } from 'vue'
 
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import {
-  singleValueExtractor,
-  useUpstreamValue,
-} from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import {
-  widgetLinkedUpstream,
+  widgetLinkedValue,
   widgetNodeLocatorId,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -90,10 +86,10 @@ const histogram = computed(() => {
   return new Uint32Array(data)
 })
 
-const upstreamValue = useUpstreamValue(
-  () => widgetLinkedUpstream(widgetId),
-  singleValueExtractor(isCurveData),
-)
+const upstreamValue = computed(() => {
+  const value = widgetLinkedValue(widgetId, nodeId)
+  return isCurveData(value) ? value : undefined
+})
 
 const { canUndo, canRedo, undo, redo, commit, discardHistory } =
   useWidgetValueHistory({

@@ -28,9 +28,6 @@
       "path": "src/composables/node/**"
     },
     {
-      "path": "src/composables/useUpstreamValue.ts"
-    },
-    {
       "path": "src/extensions/core/uploadImage.ts"
     },
     {
@@ -253,10 +250,10 @@
       ]
     },
     {
-      "name": "DOM widgets clip to the canvas and widgets read upstream linked values",
+      "name": "DOM widgets clip to the canvas and widgets show the value their linked input receives",
       "checks": [
         "src/composables/element/useDomClipping.test.ts",
-        "src/composables/useUpstreamValue.test.ts"
+        "src/components/curve/WidgetCurve.test.ts"
       ]
     },
     {

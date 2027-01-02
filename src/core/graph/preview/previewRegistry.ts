@@ -1,6 +1,9 @@
-/** A node output's preview as plain data: an image, or a recipe over one. */
+import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
+
+/** A node output's preview as plain data: an image, a recipe over one, or a widget value. */
 export type PreviewValue =
   | { readonly kind: 'image'; readonly urls: readonly string[] }
+  | { readonly kind: 'value'; readonly value: unknown }
   | {
       readonly kind: 'filter'
       readonly filter: string
@@ -41,6 +44,37 @@ function imageFilter(
   }
 }
 
+function widgetAsValue(name: string): PreviewFunction {
+  return ({ widget }) => {
+    const value = widget(name)
+    return value === undefined ? undefined : { kind: 'value', value }
+  }
+}
+
+function customComboIndex({ widget }: PreviewContext): PreviewValue {
+  const options: unknown[] = []
+  for (let n = 1; widget(`option${n}`) !== undefined; n++)
+    options.push(widget(`option${n}`))
+  return { kind: 'value', value: options.indexOf(widget('choice')) }
+}
+
+function boundingBox({ widget }: PreviewContext): PreviewValue | undefined {
+  const box = Object.fromEntries(
+    ['x', 'y', 'width', 'height'].map((name) => [name, widget(name)]),
+  )
+  return Object.values(box).every((value) => typeof value === 'number')
+    ? { kind: 'value', value: box }
+    : undefined
+}
+
+function rgbInt({ widget }: PreviewContext): PreviewValue | undefined {
+  const color = widget('color')
+  return typeof color === 'string' &&
+    /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color)
+    ? { kind: 'value', value: Number.parseInt(color.slice(1, 7), 16) }
+    : undefined
+}
+
 const blurred = imageFilter('blur', ['blur_radius', 'sigma'])
 const sharpened = imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha'])
 
@@ -61,6 +95,15 @@ const previewFunctions: ReadonlyMap<
   ],
   ['AdjustContrast', { images: imageFilter('contrast', ['factor'], 'images') }],
   ['Painter', { IMAGE: paintedImage }],
+  ['PrimitiveFloat', { FLOAT: widgetAsValue('value') }],
+  ['PrimitiveInt', { INT: widgetAsValue('value') }],
+  ['PrimitiveBoolean', { BOOLEAN: widgetAsValue('value') }],
+  ['PrimitiveString', { STRING: widgetAsValue('value') }],
+  ['PrimitiveStringMultiline', { STRING: widgetAsValue('value') }],
+  ['CurveEditor', { curve: widgetAsValue('curve') }],
+  ['PrimitiveBoundingBox', { BOUNDING_BOX: boundingBox }],
+  ['CustomCombo', { STRING: widgetAsValue('choice'), INDEX: customComboIndex }],
+  ['ColorToRGBInt', { rgb_int: rgbInt }],
   ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
   ['ImageCropV2', { IMAGE: croppedRegion }],
 ])
@@ -83,17 +126,21 @@ function paintedImage({
   return base && overlay ? { kind: 'composite', base, overlay } : base
 }
 
+const legacyPrimitiveValue = widgetAsValue('value')
+
 /** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
   nodeType: string,
   outputName: string,
 ): PreviewFunction | undefined {
-  return previewFunctions.get(nodeType)?.[outputName]
+  return nodeType === PRIMITIVE_NODE_TYPE
+    ? legacyPrimitiveValue
+    : previewFunctions.get(nodeType)?.[outputName]
 }
 
 /** The image a recipe starts from: a filter's source, or a composite's base. */
 export function sourceImage(
-  value: Exclude<PreviewValue, { kind: 'image' }>,
+  value: Extract<PreviewValue, { kind: 'filter' | 'composite' }>,
 ): PreviewValue {
   return value.kind === 'filter' ? value.source : value.base
 }

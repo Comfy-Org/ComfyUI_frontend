@@ -360,7 +360,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
 
   function bindInputImage(
     index: number,
-    image: HTMLImageElement | ImageBitmap,
+    image: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
   ): void {
     if (disposed || !gl) return
     if (index < 0 || index >= maxInputs) {
