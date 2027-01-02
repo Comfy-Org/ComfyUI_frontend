@@ -2360,7 +2360,7 @@ describe('following a build after the dialog closes', () => {
   })
 
   function resumeOntoLanded() {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ shouldAdvanceTime: false })
     const { store, load } = startBuild()
     reloadEditor(store)
     const pickStore = useDeploymentPickStore()
