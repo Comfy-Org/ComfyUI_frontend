@@ -1,9 +1,12 @@
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { describe, expect, it } from 'vitest'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { describe, expect, it, vi } from 'vitest'
 
 import { shownOutputAssetId } from '@/platform/assets/integration/shownNodeOutput'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+
+vi.mock(import('@/scripts/app'))
 
 const saved = (name: string, id?: string): ResultItem => ({
   filename: `${name}.png`,
@@ -23,7 +26,10 @@ function assetIdOf(
   output: Record<string, unknown> | undefined,
   shown: { imgs?: HTMLImageElement[]; imageIndex?: number | null } = {},
 ) {
-  if (output) useNodeOutputStore().nodeOutputs['7'] = output
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, 7),
+    output,
+  )
   return shownOutputAssetId(createMockLGraphNode({ id: 7, ...shown }))
 }
 

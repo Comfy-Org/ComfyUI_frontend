@@ -10,7 +10,6 @@ import { createI18n } from 'vue-i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import WidgetCurve from './WidgetCurve.vue'
@@ -145,7 +144,6 @@ function renderWidget(
 describe('WidgetCurve', () => {
   beforeEach(() => {
     upstreamHolder.ref = null
-    useNodeOutputStore().nodeOutputs = {}
   })
 
   describe('Point forwarding', () => {

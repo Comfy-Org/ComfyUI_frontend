@@ -4,10 +4,12 @@ import {
 } from './outputNameStore'
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
 import { useWidgetHeightStore } from './widgetHeightStore'
+import { useWidgetPreviewDisplayStore } from './widgetPreviewDisplayStore'
 
 export const widgetComponentStores = [
   useWidgetFolderLockStore,
   useWidgetHeightStore,
+  useWidgetPreviewDisplayStore,
 ]
 
 export const nodeComponentStores = [

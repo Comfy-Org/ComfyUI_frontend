@@ -1,6 +1,7 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { uploadTempFile } from '@/services/uploadTempFile'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -104,7 +105,10 @@ export const webcamCaptureExtension: ComfyExtension = {
       const img = new Image()
       img.onload = () => {
         node.imgs = [img]
-        nodeOutputStore.setNodePreviewsByNodeId(node.id, [data])
+        nodeOutputStore.setNodePreviewsByLocatorId(
+          useWorkflowStore().nodeToNodeLocatorId(node),
+          [data],
+        )
         useApp().canvas.setDirty(true)
       }
       img.src = data

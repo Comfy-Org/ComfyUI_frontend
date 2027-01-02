@@ -42,6 +42,8 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   }),
 }))
 
+vi.mock(import('@/scripts/app'))
+
 vi.mock(import('@/utils/litegraphUtil'))
 
 interface SavedFile {
@@ -82,9 +84,12 @@ function renderPreview(
   }
 
   if (opts.file) {
-    useNodeOutputStore().nodeOutputs[LOCATOR] = fromPartial<
-      NodeOutputWith<{ files?: ResultItem[] }>
-    >({ files: [opts.file] })
+    useNodeOutputStore().setOutputsByLocatorId(
+      LOCATOR,
+      fromPartial<NodeOutputWith<{ files?: ResultItem[] }>>({
+        files: [opts.file],
+      }),
+    )
   }
 
   return render(WidgetTextPreview, {

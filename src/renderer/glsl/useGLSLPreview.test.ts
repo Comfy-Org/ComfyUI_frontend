@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -73,6 +74,8 @@ vi.mock<unknown>(import('@/renderer/glsl/useGLSLRenderer'), () => ({
     mockRendererFactory.create(config),
 }))
 
+vi.mock(import('@/scripts/app'))
+
 vi.mock(import('@/utils/objectUrlUtil'), () => ({
   createSharedObjectUrl: () => 'blob:test',
   releaseSharedObjectUrl: vi.fn(),
@@ -137,18 +140,15 @@ describe('useGLSLPreview', () => {
 
   it('does not activate before first execution', () => {
     const node = createMockNode()
-    Object.keys(useNodeOutputStore().nodeOutputs).forEach(
-      (k) => delete useNodeOutputStore().nodeOutputs[k],
-    )
     const { isActive } = useGLSLPreview(wrapNode(node))
     expect(isActive.value).toBe(false)
   })
 
   it('activates for GLSLShader nodes with execution output', () => {
     const node = createMockNode()
-    useNodeOutputStore().nodeOutputs['1'] = {
+    useNodeOutputStore().setOutputsByLocatorId(createNodeLocatorId(null, '1'), {
       images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
-    }
+    })
     const { isActive } = useGLSLPreview(wrapNode(node))
     expect(isActive.value).toBe(true)
   })
@@ -172,9 +172,12 @@ describe('useGLSLPreview', () => {
 
   describe('autogrow config extraction', () => {
     async function triggerRender(node: LGraphNode) {
-      useNodeOutputStore().nodeOutputs[String(node.id)] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, node.id),
+        {
+          images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
+        },
+      )
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'fragment_shader'),
@@ -227,9 +230,12 @@ describe('useGLSLPreview', () => {
 
   describe('render pipeline', () => {
     async function setupAndRender(node: LGraphNode) {
-      useNodeOutputStore().nodeOutputs[String(node.id)] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, node.id),
+        {
+          images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
+        },
+      )
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'fragment_shader'),
@@ -273,11 +279,14 @@ describe('useGLSLPreview', () => {
       expect(mockRendererFactory.init).toHaveBeenCalledTimes(1)
 
       mockRendererFactory.isContextLost.mockReturnValueOnce(true)
-      delete useNodeOutputStore().nodeOutputs['1']
+      useNodeOutputStore().removeNodeOutputs(toNodeId(1))
       await nextTick()
-      useNodeOutputStore().nodeOutputs['1'] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, '1'),
+        {
+          images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
+        },
+      )
       await nextTick()
       vi.advanceTimersByTime(100)
       for (let i = 0; i < 5; i++) await nextTick()
@@ -330,9 +339,12 @@ describe('useGLSLPreview', () => {
         widgetId('test-graph-id', node.id, 'fragment_shader'),
         { type: 'customtext', options: {}, value: 'void main() {}' },
       )
-      useNodeOutputStore().nodeOutputs['1'] = {
-        images: [{ filename: 'a.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, '1'),
+        {
+          images: [{ filename: 'a.png', subfolder: '', type: 'temp' }],
+        },
+      )
 
       const nodeRef = shallowRef<LGraphNode | null>(null)
       useGLSLPreview(nodeRef)
@@ -346,11 +358,14 @@ describe('useGLSLPreview', () => {
 
       up0.imgs = []
       vi.clearAllMocks()
-      delete useNodeOutputStore().nodeOutputs['1']
+      useNodeOutputStore().removeNodeOutputs(toNodeId(1))
       await nextTick()
-      useNodeOutputStore().nodeOutputs['1'] = {
-        images: [{ filename: 'a.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, '1'),
+        {
+          images: [{ filename: 'a.png', subfolder: '', type: 'temp' }],
+        },
+      )
       await nextTick()
       vi.advanceTimersByTime(100)
       for (let i = 0; i < 6; i++) await nextTick()
@@ -392,9 +407,12 @@ describe('useGLSLPreview', () => {
         widgetId(graph.id, shader.id, 'fragment_shader'),
         { type: 'customtext', options: {}, value: 'void main() {}' },
       )
-      useNodeOutputStore().nodeOutputs[String(shader.id)] = {
-        images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, shader.id),
+        {
+          images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }],
+        },
+      )
       vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation(
         (node) =>
           node === upstream ? ['/api/view?filename=input.png'] : undefined,
@@ -443,9 +461,12 @@ describe('useGLSLPreview', () => {
         widgetId(graph.id, shader.id, 'fragment_shader'),
         { type: 'customtext', options: {}, value: 'void main() {}' },
       )
-      useNodeOutputStore().nodeOutputs[String(owner.id)] = {
-        images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, owner.id),
+        {
+          images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }],
+        },
+      )
 
       const preview = useGLSLPreview(shallowRef(owner))
       onTestFinished(preview.dispose)
@@ -499,9 +520,12 @@ describe('useGLSLPreview', () => {
       const node = createMockNode()
       const store = useWidgetValueStore()
       store.deleteWidget(widgetId('test-graph-id', node.id, 'fragment_shader'))
-      useNodeOutputStore().nodeOutputs[String(node.id)] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, node.id),
+        {
+          images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
+        },
+      )
 
       const nodeRef = shallowRef<LGraphNode | null>(null)
       useGLSLPreview(nodeRef)

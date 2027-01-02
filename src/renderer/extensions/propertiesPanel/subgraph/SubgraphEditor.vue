@@ -33,7 +33,6 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useLitegraphService } from '@/services/litegraphService'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore,
@@ -160,12 +159,8 @@ function updateActivePromotedRows(
 const interiorWidgets = computed<WidgetItem[]>(() => {
   const node = activeNode.value
   if (!node) return []
-  const { updatePreviews } = useLitegraphService()
   const interiorNodes = node.subgraph.nodes
-  for (const node of interiorNodes) {
-    node.updateComputedDisabled()
-    updatePreviews(node)
-  }
+  for (const node of interiorNodes) node.updateComputedDisabled()
   return interiorNodes
     .flatMap(nodeWidgets)
     .filter(([_, w]: WidgetItem) => !w.computedDisabled)

@@ -7,6 +7,7 @@ import type {
   ExecutionSuccessWsMessage,
   ExecutionWarningWsMessage,
   JobId,
+  NodeExecutionOutput,
   NodeProgressState,
   ProgressStateWsMessage,
   ProgressTextWsMessage,
@@ -38,10 +39,12 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { z } from 'zod'
 
 import { useAppMode } from '@/composables/useAppMode'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
@@ -118,7 +121,7 @@ export interface QueuedJob {
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
   loopIterations?: Record<string, number>
-  outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
+  outputs?: Partial<Record<string, NodeExecutionOutput | null>>
   /**
    * Share attribution snapshotted at queue time. Read this instead of
    * `workflow.shareId`, which can gain attribution after the job was queued.
@@ -1017,10 +1020,27 @@ export const useExecutionStore = defineStore('execution', () => {
     const executionId = detail.display_node || detail.node
     const existing = outputs[executionId]
     outputs[executionId] =
-      detail.merge && existing
+      detail.merge && existing && detail.output
         ? mergeNodeOutput(existing, detail.output)
         : detail.output
   }
+
+  function forgetDetachedJobOutputs(rootGraph: LGraph) {
+    for (const [jobId, job] of Object.entries(queuedJobs.value)) {
+      const outputs = job.outputs
+      if (!outputs || openWorkflowForJob(jobId)?.graph !== rootGraph) continue
+      for (const id of Object.keys(outputs))
+        if (!executionIdToNodeLocatorId(rootGraph, id)) delete outputs[id]
+    }
+  }
+
+  onScopeDispose(
+    onGraphIntent((intent) => {
+      if (intent.type !== 'remove_node') return
+      if (intent.graph.isRootGraph && !intent.node.isSubgraphNode()) return
+      forgetDetachedJobOutputs(intent.graph.rootGraph)
+    }),
+  )
 
   function showJobOutputs(jobId: JobId | null | undefined) {
     const outputs = jobId ? queuedJobs.value[jobId]?.outputs : undefined

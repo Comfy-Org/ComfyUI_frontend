@@ -1,4 +1,4 @@
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -40,7 +40,7 @@ function rootedExecutionId({
 }: InstanceSlot): NodeExecutionId | null {
   const chain = [...hosts, node]
   return chain[0].graph?.isRootGraph
-    ? createNodeExecutionId(chain.map((entry) => entry.id))
+    ? tryNormalizeNodeExecutionId(chain.map((entry) => entry.id).join(':'))
     : null
 }
 

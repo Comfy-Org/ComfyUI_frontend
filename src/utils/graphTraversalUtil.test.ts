@@ -47,6 +47,7 @@ import {
   isMissingCandidateActive,
   findSubgraphNodePathById,
   executionIdToNodeLocatorId,
+  executionIdsOfLocator,
 } from '@/utils/graphTraversalUtil'
 
 import { createMockLGraphNode } from './__tests__/litegraphTestUtils'
@@ -104,6 +105,44 @@ function createMockSubgraph(
 }
 
 describe('graphTraversalUtil', () => {
+  describe('executionIdsOfLocator', () => {
+    it.for([
+      { cycle: 'self', reference: (definition: Subgraph) => definition },
+      {
+        cycle: 'ancestor',
+        reference: (definition: Subgraph) =>
+          createMockSubgraph('ancestor-cycle', [
+            createMockNode(4, { isSubgraph: true, subgraph: definition }),
+          ]),
+      },
+    ])(
+      'terminates on a $cycle cycle while retaining sibling instances',
+      ({ reference }) => {
+        const nodes: LGraphNode[] = []
+        const definition = createMockSubgraph(
+          '00000000-0000-4000-8000-000000000001',
+          nodes,
+        )
+        nodes.push(
+          Object.assign(new LGraphNode('leaf'), { id: toNodeId(10) }),
+          createMockNode(3, {
+            isSubgraph: true,
+            subgraph: reference(definition),
+          }),
+        )
+        const root = createMockGraph([
+          createMockNode(1, { isSubgraph: true, subgraph: definition }),
+          createMockNode(2, { isSubgraph: true, subgraph: definition }),
+        ])
+
+        expect(executionIdsOfLocator(root, `${definition.id}:10`)).toEqual([
+          '1:10',
+          '2:10',
+        ])
+      },
+    )
+  })
+
   describe('invalid raw node IDs', () => {
     it('returns null instead of throwing', () => {
       const graph = createMockGraph([])
