@@ -50,7 +50,7 @@ jobs:
 
       - name: Upload merged coverage data
         if: steps.coverage.outputs.has-coverage == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-coverage
           path: coverage/playwright/
@@ -59,7 +59,7 @@ jobs:
 
       - name: Upload HTML report artifact
         if: steps.coverage.outputs.has-coverage == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-coverage-html
           path: coverage/html/
