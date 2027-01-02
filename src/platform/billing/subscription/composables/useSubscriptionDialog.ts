@@ -123,13 +123,21 @@ export const useSubscriptionDialog = () => {
     return true
   }
 
-  function runRefusedCopy(): PlansLinkCopy {
+  function runRefusedCopy(refusalType?: string): PlansLinkCopy {
+    if (refusalType === 'FREE_TIER_EXHAUSTED') {
+      return {
+        title: t('subscription.plansLink.runRefusedTitle'),
+        body: t('errorCatalog.runtimeErrors.free_tier_exhausted.title'),
+        linkLabel: t('subscription.plansLink.choosePlan'),
+      }
+    }
     const { subscriptionState } = useBillingContext()
     const { available, maxAvailable } = useFreeTierQuota()
     const body =
       subscriptionState.value === 'ended'
         ? t('subscription.plansLink.runRefusedEnded')
-        : subscriptionState.value === 'never_subscribed' &&
+        : refusalType !== 'CLOUD_SUBSCRIPTION_REQUIRED' &&
+            subscriptionState.value === 'never_subscribed' &&
             maxAvailable.value > 0 &&
             available.value === 0
           ? t('subscription.plansLink.runRefusedFreeRunsUsed', {
@@ -166,7 +174,7 @@ export const useSubscriptionDialog = () => {
     trackEntry: () => void,
   ): Promise<void> {
     if (options?.runRefused) {
-      await showPlansLinkDialog(runRefusedCopy())
+      await showPlansLinkDialog(runRefusedCopy(options.refusalType))
       trackEntry()
       return
     }

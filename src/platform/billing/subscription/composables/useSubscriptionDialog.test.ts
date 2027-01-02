@@ -391,6 +391,40 @@ describe('useSubscriptionDialog', () => {
       },
     )
 
+    it.for([
+      {
+        refusalType: 'FREE_TIER_EXHAUSTED',
+        remaining: 3,
+        body: 'You’ve used all your free runs',
+      },
+      {
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        remaining: 0,
+        body: 'Running workflows on Cloud needs a plan.',
+      },
+    ])(
+      'prefers $refusalType over cached quota',
+      async ({ refusalType, remaining, body }) => {
+        mockSubscriptionState.value = 'never_subscribed'
+        useRemoteConfigStore().acceptConfig(
+          {
+            free_tier_balance: { allowance: 5, used: 5 - remaining, remaining },
+          },
+          false,
+        )
+        useFreeTierQuota()
+        await nextTick()
+        await useSubscriptionDialog().showPricingTable({
+          runRefused: true,
+          refusalType,
+        })
+        expect(shownDialogProps()).toMatchObject({
+          body,
+          linkLabel: 'Choose a plan',
+        })
+      },
+    )
+
     it.for([true, false])(
       'says free runs need Google sign-in for that refusal (new UX %s)',
       async (newUx) => {

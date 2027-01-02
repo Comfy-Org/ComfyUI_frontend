@@ -3,6 +3,8 @@ import type { PromptError } from '@comfyorg/api-client/types'
 import { isPlainObject } from 'es-toolkit'
 
 import {
+  FREE_TIER_EXHAUSTED_CATALOG_ID,
+  PLAN_REQUIRED_CATALOG_ID,
   INSUFFICIENT_CREDITS_CATALOG_ID,
   PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
   SIGN_IN_REQUIRED_CATALOG_ID,
@@ -25,6 +27,8 @@ export type AccountPrecondition =
 
 const CATALOG_ID_TO_PRECONDITION = new Map<string, AccountPrecondition>([
   [SIGN_IN_REQUIRED_CATALOG_ID, 'sign_in'],
+  [FREE_TIER_EXHAUSTED_CATALOG_ID, 'subscription'],
+  [PLAN_REQUIRED_CATALOG_ID, 'subscription'],
   [SUBSCRIPTION_REQUIRED_CATALOG_ID, 'subscription'],
   [SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID, 'subscription'],
   [INSUFFICIENT_CREDITS_CATALOG_ID, 'credits'],

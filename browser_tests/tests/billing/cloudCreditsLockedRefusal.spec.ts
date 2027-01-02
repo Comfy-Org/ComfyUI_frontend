@@ -395,14 +395,14 @@ test.describe('Run refused without a plan', { tag: '@cloud' }, () => {
       )
     })
 
-    test('explains that the owner has used all free runs', async ({ page }) => {
+    test('shows the plan requirement even when the free balance is zero', async ({
+      page,
+    }) => {
       await runAndGetRefused(page, true)
 
       const dialog = page.getByTestId('platform-plans-link-dialog')
       await expect(
-        dialog.getByText(
-          "You've used all 5 free runs. Subscribe to keep running workflows on Cloud.",
-        ),
+        dialog.getByText('Running workflows on Cloud needs a plan.'),
       ).toBeVisible()
       await expectPlatformPlansOpened(page, () =>
         dialog.getByRole('link', { name: 'Choose a plan' }).click(),

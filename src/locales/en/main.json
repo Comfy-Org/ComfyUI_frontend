@@ -6847,6 +6847,34 @@
         "toastTitle": "Servers are busy",
         "toastMessage": "The servers are busy right now. Try again in a moment."
       },
+      "free_tier_exhausted": {
+        "title": "You’ve used all your free runs",
+        "message": "Choose a plan to continue running workflows on Cloud.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "You’ve used all your free runs",
+        "toastMessage": "Choose a plan to continue running workflows on Cloud."
+      },
+      "google_sign_in_required": {
+        "title": "Free runs need Google sign-in",
+        "message": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Free runs need Google sign-in",
+        "toastMessage": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud."
+      },
+      "plan_required": {
+        "title": "A plan is required",
+        "message": "Choose a Cloud plan to run this workflow.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "A plan is required",
+        "toastMessage": "Choose a Cloud plan to run this workflow."
+      },
+      "image_alpha_channel": {
+        "title": "This image has four channels",
+        "message": "The fourth channel may contain transparency. Convert a copy to RGB before loading it into this node.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "This image has four channels",
+        "toastMessage": "The fourth channel may contain transparency. Convert a copy to RGB before loading it into this node."
+      },
       "tensor_shape_mismatch": {
         "title": "Models don't match",
         "message": "Two parts of this workflow don't fit together, usually a model, LoRA or text encoder from a different model family. Check that they all match the checkpoint.",

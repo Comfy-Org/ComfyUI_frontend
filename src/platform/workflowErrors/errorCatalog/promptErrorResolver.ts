@@ -2,10 +2,12 @@ import { i18n, st, t } from '@/i18n'
 
 import {
   budgetCapRefusalMessage,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalMessageKey,
 } from './accountPreconditionRouting'
 import type { ErrorResolveContext } from './catalogI18n'
 import { translateCatalogMessage } from './catalogI18n'
+import { GOOGLE_SIGN_IN_REQUIRED_CATALOG_ID } from './catalogIds'
 import { resolveRuntimeCatalogCopy } from './runtimeErrorCopy'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 import type { ResolvedErrorMessage, RunErrorMessageSource } from './types'
@@ -54,6 +56,25 @@ function partialBatchLine(
   return `${t('subscription.plansLink.budgetRefused.batchQueued', { queued, n: requested }, requested)} ${t('subscription.plansLink.budgetRefused.batchNotRun', { n: requested - queued })}`
 }
 
+function resolveCloudRefusal(error: unknown): ResolvedErrorMessage | undefined {
+  if (promptErrorNeedsGoogleSignIn(error)) {
+    return {
+      catalogId: GOOGLE_SIGN_IN_REQUIRED_CATALOG_ID,
+      displayTitle: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
+      displayMessage: t('subscription.plansLink.runRefusedGoogleSignIn'),
+    }
+  }
+
+  const refusalMessageKey = promptRefusalMessageKey(error)
+  if (refusalMessageKey) {
+    return {
+      displayTitle: t('subscription.plansLink.runRefusedTitle'),
+      displayMessage: t(refusalMessageKey),
+    }
+  }
+  return undefined
+}
+
 export function resolvePromptErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
   context: ErrorResolveContext,
@@ -76,15 +97,8 @@ export function resolvePromptErrorMessage(
     }
   }
 
-  const refusalMessageKey = context.isCloud
-    ? promptRefusalMessageKey(error)
-    : undefined
-  if (refusalMessageKey) {
-    return {
-      displayTitle: t('subscription.plansLink.runRefusedTitle'),
-      displayMessage: t(refusalMessageKey),
-    }
-  }
+  const refusal = context.isCloud ? resolveCloudRefusal(error) : undefined
+  if (refusal) return refusal
 
   const promptExceptionMessage = getPromptExceptionMessage(error)
   const runtimeMatch = resolveRuntimeCatalogMatch({

@@ -127,3 +127,38 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
     ).toBeUndefined()
   })
 })
+
+describe('run error identities', () => {
+  it.for([
+    ['FREE_TIER_EXHAUSTED', '', 'free_tier_exhausted'],
+    ['CLOUD_SUBSCRIPTION_REQUIRED', '', 'plan_required'],
+    [
+      'ValueError',
+      'Unexpected numpy array shape `(64, 64, 4)`\n',
+      'image_alpha_channel',
+    ],
+    [
+      'ValueError',
+      'Unexpected numpy array shape (864, 1536, 4)',
+      'image_alpha_channel',
+    ],
+    [
+      'ValueError',
+      'Unexpected numpy array shape (864,1536,4)',
+      'image_alpha_channel',
+    ],
+  ])('identifies %s %s', ([exceptionType, exceptionMessage, catalogId]) => {
+    expect(
+      resolveRuntimeCatalogMatch({ exceptionType, exceptionMessage })
+        ?.catalogId,
+    ).toBe(catalogId)
+  })
+  it('does not infer transparency from a three-channel image', () => {
+    expect(
+      resolveRuntimeCatalogMatch({
+        exceptionType: 'ValueError',
+        exceptionMessage: 'Unexpected numpy array shape (864, 1536, 3)',
+      })?.catalogId,
+    ).not.toBe('image_alpha_channel')
+  })
+})
