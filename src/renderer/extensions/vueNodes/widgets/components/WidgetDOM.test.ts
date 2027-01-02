@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
@@ -38,7 +38,9 @@ function addRootNode(): LGraphNode {
 
 function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
   resolveMock.mockImplementation((node) =>
-    node === host ? { node, widget: { element, name: 'dom' } } : undefined,
+    node === host
+      ? { node, widget: { element, name: 'dom', options: {} } }
+      : undefined,
   )
 }
 
@@ -146,4 +148,20 @@ describe('WidgetDOM', () => {
     const root = container.firstElementChild as HTMLElement
     expect(root).toBeVisible()
   })
+
+  it.for(['pointerdown', 'pointermove', 'pointerup'])(
+    'keeps %s inside a widget without dragHandle',
+    (type) => {
+      const hosted = document.createElement('div')
+      mountWithWidget(hosted)
+      const escaped = vi.fn()
+      const listening = new AbortController()
+      onTestFinished(() => listening.abort())
+      document.addEventListener(type, escaped, { signal: listening.signal })
+
+      hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+
+      expect(escaped).not.toHaveBeenCalled()
+    },
+  )
 })
