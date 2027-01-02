@@ -155,6 +155,15 @@ export interface FrameChanges {
 
   definitionNames?: ReadonlySet<string>
 
+  /**
+   * Per definition whose boundary declarations these changes only extended,
+   * how many it declared before them. Only declarations at or past that
+   * index are new to the document.
+   */
+  definitionInputAppends?: ReadonlyMap<string, number>
+  /** Previous declarations when the peer removed the trailing input. */
+  definitionInputRemovals?: BoundaryDeclarations
+
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1921,7 +1930,7 @@ export class LiveGraphApplier {
             context,
             replacementRemovals,
           )
-        this.applyDefinitionChanges(graph, doc, changes, context)
+        this.applyDefinitionChanges(graph, doc, changes, context, mode)
         const { created, touchedNodes } = this.applyNodeChanges(
           graph,
           doc,
@@ -2366,6 +2375,7 @@ export class LiveGraphApplier {
     doc: Y.Doc,
     changes: FrameChanges,
     context: RemoteApplyContext,
+    mode: ApplyMode,
   ): void {
     this.applyInteriorDeletes(graph, doc, changes, context)
     this.applyInteriorLinkDeletes(
@@ -2383,6 +2393,158 @@ export class LiveGraphApplier {
     )
     this.registerDefinitions(graph, doc)
     this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
+    if (!context.rollback && changes.definitionInputRemovals?.size) {
+      const docLinks = readSubgraphInteriorLinks(doc)
+      for (const [id, before] of changes.definitionInputRemovals) {
+        const subgraph = graph.rootGraph.subgraphs.get(id)
+        if (!subgraph || !before || subgraph.inputs.length !== before.length)
+          continue
+        // Canvas loading groups widgets after sockets. Match the retained
+        // prefix in either order, then verify the exact trailing control.
+        const last = subgraph.inputs.at(-1)
+        const removed = before.at(-1)
+        if (
+          last &&
+          removed &&
+          removed.name === last.name &&
+          removed.type === last.type &&
+          // A declaration-only change is a demotion and keeps the input; a
+          // peer removal also deletes the input's interior links.
+          last.linkIds.length > 0 &&
+          last.linkIds.every((link) => !docLinks.get(id)?.has(String(link))) &&
+          appendedBoundaryInputs(before, subgraph.inputs.slice(0, -1))
+            .length === 1
+        )
+          this.try(context, () => {
+            subgraph.removeInput(last)
+          })
+      }
+    }
+    this.applyDefinitionInputAdditions(graph, doc, changes, context, mode)
+  }
+
+  /**
+   * Declares on an already-live definition the boundary inputs the document
+   * appended to it, through `Subgraph.addInput`, and connects each one's
+   * document boundary link at once, so every host instance promotes the new
+   * control before the frame places host values. Only an append is applied:
+   * each live input must match the document declaration at its index, by id
+   * or by name. A reopened canvas already holds the input, so nothing is
+   * declared twice. Any other divergence is left to the existing paths.
+   *
+   * Only declarations this frame appended count. One the document already
+   * held and the canvas lacks was removed here, and a removal never reaches
+   * the document, so it stays removed
+   * (https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927757).
+   * An interior target this frame creates is built here first, through the
+   * interior-add path, so its link resolves and the host still promotes the
+   * control before values are placed; the interior-add pass then finds it
+   * held. A target still missing is left to that pass to report
+   * (https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927761).
+   * https://linear.app/comfyorg/issue/FRONT-5168
+   */
+  private applyDefinitionInputAdditions(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    context: RemoteApplyContext,
+    mode: ApplyMode,
+  ): void {
+    const appends = changes.definitionInputAppends
+    if (!appends?.size || context.rollback === true) return
+    const boundaries = readBoundaryDeclarations(doc)
+    const rootGraph = graph.rootGraph
+    for (const [id, declaredBefore] of appends) {
+      const subgraph = rootGraph.subgraphs.get(id)
+      const declared = boundaries.get(id)
+      if (!subgraph || !declared) continue
+      if (subgraph.inputs.length < declaredBefore) continue
+      const appended = appendedBoundaryInputs(declared, subgraph.inputs)
+      if (appended.length === 0) continue
+      const docLinks = readSubgraphInteriorLinks(doc).get(id)
+      const boundaryLinks = [...(docLinks ?? [])].filter(
+        ([, link]) =>
+          link.origin === String(SUBGRAPH_INPUT_ID) &&
+          appended.some(({ index }) => index === link.originSlot),
+      )
+      const added = changes.interiorAdds?.get(id)
+      this.pairExistingInteriors(graph, doc, {
+        interiorAdds: added ? new Map([[id, added]]) : undefined,
+        interiorLinkAdds: new Map([
+          [id, new Set(boundaryLinks.map(([key]) => key))],
+        ]),
+      })
+      this.buildAddedBoundaryTargets(doc, {
+        subgraph,
+        definitionId: id,
+        added,
+        links: boundaryLinks,
+        docLinks,
+        context,
+        mode,
+      })
+      const slotNames = readSubgraphInteriorSlotNames(doc).get(id)
+      for (const { index, name, type } of appended) {
+        this.try(context, () => {
+          subgraph.addInput(name, type)
+          for (const [key, link] of boundaryLinks) {
+            if (link.originSlot !== index) continue
+            if (!this.liveInteriorNode(subgraph, id, link.target)) continue
+            this.buildInteriorInputLink({
+              boundaries,
+              subgraph,
+              definitionId: id,
+              key,
+              link,
+              slotNames,
+              rollback: false,
+              reselected: false,
+            })
+          }
+        })
+      }
+    }
+  }
+
+  /** Builds the interior targets of `links` that this frame adds. */
+  private buildAddedBoundaryTargets(
+    doc: Y.Doc,
+    {
+      subgraph,
+      definitionId,
+      added,
+      links,
+      docLinks,
+      context,
+      mode,
+    }: {
+      subgraph: LGraph
+      definitionId: string
+      added: ReadonlySet<string> | undefined
+      links: readonly (readonly [string, InteriorLink])[]
+      docLinks: ReadonlyMap<string, InteriorLink> | undefined
+      context: RemoteApplyContext
+      mode: ApplyMode
+    },
+  ): void {
+    if (!added?.size) return
+    const records = readSubgraphInteriorNodes(doc).get(definitionId)
+    const linksById = linksByLinkId(docLinks?.values())
+    for (const target of new Set(links.map(([, { target }]) => target))) {
+      const record = records?.get(target)
+      if (!added.has(target) || record == null) continue
+      if (this.liveInteriorNode(subgraph, definitionId, target)) continue
+      this.try(context, () =>
+        this.buildInteriorNode(
+          subgraph,
+          definitionId,
+          target,
+          record,
+          mode,
+          linksById,
+        ),
+      )
+    }
   }
 
   private applyNodeChanges(
@@ -5557,6 +5719,47 @@ interface InteriorAdd<T> {
   definitionId: string
   key: string
   entry: T
+}
+
+interface AppendedBoundaryInput {
+  index: number
+  name: string
+  type: string
+}
+
+/**
+ * The document boundary declarations past the live inputs, when the first
+ * `live.length` declarations are exactly the live inputs, each matched once by
+ * id or else by name; otherwise none. Live inputs are sorted widgetless-first,
+ * so the match ignores order. A later declaration without a name or a string
+ * type, or one a live input already holds by name, stops the append.
+ */
+function appendedBoundaryInputs(
+  declared: readonly { id?: string; name?: string; type?: unknown }[],
+  live: readonly { id: string; name: string }[],
+): AppendedBoundaryInput[] {
+  if (declared.length <= live.length) return []
+  const prefix = declared.slice(0, live.length)
+  const unmatched = new Set(prefix.keys())
+  const take = (index: number) => index >= 0 && unmatched.delete(index)
+  for (const input of live) {
+    const byId = prefix.findIndex(({ id }) => id === input.id)
+    if (take(byId)) continue
+    const byName = prefix.findIndex(
+      ({ name }, index) => unmatched.has(index) && name === input.name,
+    )
+    if (!take(byName)) return []
+  }
+  const liveNames = new Set(live.map(({ name }) => name))
+  const appended: AppendedBoundaryInput[] = []
+  for (let index = live.length; index < declared.length; index++) {
+    const { name, type } = declared[index]
+    if (typeof name !== 'string' || typeof type !== 'string') return []
+    if (liveNames.has(name)) return []
+    liveNames.add(name)
+    appended.push({ index, name, type })
+  }
+  return appended
 }
 
 interface InteriorLinkBuild {
