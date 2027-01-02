@@ -65,6 +65,24 @@ const workflowExecutionIntent = {
   trigger_source: 'keybinding',
 } as const
 
+it('emits a schema refusal as one RUM action', () => {
+  addAction.mockClear()
+  new DatadogRumTelemetryProvider().trackCmpSchemaMismatch()
+  expect(addAction).toHaveBeenCalledTimes(1)
+})
+
+it('reports only bounded CMP fields through the registry', () => {
+  const registry = new TelemetryRegistry()
+  registry.registerProvider(new DatadogRumTelemetryProvider())
+  registry.trackCmpSchemaMismatch()
+  expect(addAction).toHaveBeenCalledWith('app:cmp_schema_refused', {
+    type: 'schema_mismatch',
+    source: 'read',
+    code: 'unreadable_schema',
+    tier: 'frontend',
+  })
+})
+
 describe('DatadogRumTelemetryProvider', () => {
   it('uses Datadog-compatible names and keeps attribution and timing on both Run vitals', () => {
     const provider = new DatadogRumTelemetryProvider()

@@ -100,6 +100,15 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(event.name, event.properties)
   }
 
+  trackCmpSchemaMismatch(): void {
+    datadogRum.addAction(TelemetryEvents.CMP_SCHEMA_REFUSED, {
+      type: 'schema_mismatch',
+      source: 'read',
+      code: 'unreadable_schema',
+      tier: 'frontend',
+    })
+  }
+
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {
     datadogRum.addAction(TelemetryEvents.AGENT_SEND_GATED, metadata)
   }

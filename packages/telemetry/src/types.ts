@@ -2878,6 +2878,7 @@ export interface TelemetryProvider {
     metadata: AgentAttachButtonClickedMetadata,
   ): void
   trackAgentWorkflowApplied?(metadata: AgentWorkflowAppliedMetadata): void
+  trackCmpSchemaMismatch?(): void
   trackAgentGraphProjection?(metadata: AgentGraphProjectionMetadata): void
   trackAgentError?(metadata: AgentErrorMetadata): void
   trackAgentStopClicked?(metadata: AgentStopClickedMetadata): void
@@ -3134,6 +3135,7 @@ export const TelemetryEvents = {
   AGENT_SKILL_SAVED: 'app:agent_skill_saved',
   AGENT_ATTACH_BUTTON_CLICKED: 'app:agent_attach_button_clicked',
   AGENT_WORKFLOW_APPLIED: 'app:agent_workflow_applied',
+  CMP_SCHEMA_REFUSED: 'app:cmp_schema_refused',
   AGENT_GRAPH_PROJECTION: 'app:agent_graph_projection',
   AGENT_ERROR: 'app:agent_error',
   AGENT_STOP_CLICKED: 'app:agent_stop_clicked',

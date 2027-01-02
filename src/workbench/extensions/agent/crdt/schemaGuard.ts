@@ -20,10 +20,28 @@
  * NOT called: it is host-only (it mutates the doc), and a follower must never
  * write the shared doc (KA-6 / FORECLOSE #5).
  */
-import { SCHEMA_VERSION, readSchemaVersion } from '@comfyorg/comfy-multi-player'
+import type { CmpEventSink } from '@comfyorg/comfy-multi-player'
+import {
+  CMP_EVENT_SCHEMA_VERSION,
+  SCHEMA_VERSION,
+  readSchemaVersion,
+} from '@comfyorg/comfy-multi-player'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type * as Y from 'yjs'
 
 import { assert } from '@/base/assert'
+
+// The follower reads documents. Only the host may call applyOps.
+// Keep diagnostic values and future event names out of the telemetry registry.
+const reportReadFailure: CmpEventSink = (event) => {
+  if (
+    event.type === 'schema_mismatch' &&
+    event.source === 'read' &&
+    event.code === 'unreadable_schema'
+  ) {
+    useTelemetry()?.trackCmpSchemaMismatch()
+  }
+}
 
 /** Thrown by {@link assertReadableSchema}; carries the version actually found. */
 export class FollowerSchemaError extends Error {
@@ -55,6 +73,18 @@ export function hasReadableSchema(doc: Y.Doc): boolean {
 export function assertReadableSchema(doc: Y.Doc): void {
   const found = readSchemaVersion(doc)
   if (found === SCHEMA_VERSION) return
+
+  try {
+    reportReadFailure({
+      schema_version: CMP_EVENT_SCHEMA_VERSION,
+      type: 'schema_mismatch',
+      source: 'read',
+      code: 'unreadable_schema',
+      message: 'Follower refused an unreadable schema',
+    })
+  } catch {
+    // Observer failures must not replace the typed refusal below.
+  }
 
   const message =
     `CRDT follower: doc meta.schema_version=${String(found)} is not the ` +
