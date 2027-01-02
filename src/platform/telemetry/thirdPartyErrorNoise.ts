@@ -160,12 +160,44 @@ function isNativeMediaControlsError(exception: unknown): boolean {
   )
 }
 
+const FOREIGN_LATIN1_LOOKUP =
+  /^undefined is not an object \(evaluating '[\w$]+\[[\w$]+\]\.asLatin1String'\)$/
+
+/**
+ * A Safari focus listener that no Comfy bundle ships (likely an extension)
+ * throws inside the browser's own `focus()` call, so the innermost frame is
+ * native code and the only located frames are ours. `asLatin1String` appears
+ * nowhere in the app or its dependencies.
+ */
+function isForeignFocusListenerError(exception: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  const message = stringField(exception, 'value')
+  if (
+    stringField(exception, 'type') !== 'TypeError' ||
+    message === undefined ||
+    !FOREIGN_LATIN1_LOOKUP.test(message)
+  )
+    return false
+  const stacktrace: unknown = Reflect.get(exception, 'stacktrace')
+  if (typeof stacktrace !== 'object' || stacktrace === null) return false
+  const frames: unknown = Reflect.get(stacktrace, 'frames')
+  if (!Array.isArray(frames)) return false
+  const innermost: unknown = frames.at(-1)
+  return (
+    typeof innermost === 'object' &&
+    innermost !== null &&
+    (stringField(innermost, 'abs_path') ??
+      stringField(innermost, 'filename')) === '[native code]'
+  )
+}
+
 /**
  * Drops a browser-extension messaging failure that the app never emits,
  * storage failures thrown by vendor scripts (see `isVendorStorageError`),
  * frameless wallet provider rejections, frameless fake-XHR rejections,
  * frameless extension storage writes, errors thrown only by the browser's
- * native media controls, and
+ * native media controls, a foreign Safari focus listener's `asLatin1String`
+ * lookup, and
  * events whose thrown error is an AbortError. That also drops timeouts
  * implemented as a bare `controller.abort()`; the noise reduction is worth it.
  * Chained causes are ignored so a first-party error wrapping one is kept.
@@ -186,7 +218,8 @@ export function sentryThirdPartyErrorFilter(
       isFramelessWalletRejection(exception, hint.originalException) ||
       isFakeXhrRejection(exception, hint.originalException) ||
       isFramelessExtensionStorageWrite(exception) ||
-      isNativeMediaControlsError(exception)
+      isNativeMediaControlsError(exception) ||
+      isForeignFocusListenerError(exception)
     )
       return null
     if (
