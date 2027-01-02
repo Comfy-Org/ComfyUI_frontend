@@ -3,12 +3,20 @@
  * The actual workflow data is stored separately in a Draft payload key.
  */
 export interface DraftEntryMeta {
+  /** Identifies one allocation across graph edits and metadata-only moves. */
+  generation?: string
+  /** Content timestamp retained across metadata-only moves. */
+  payloadUpdatedAt?: number
   /** Workflow path (e.g., "workflows/Untitled.json") */
   path: string
   /** Display name of the workflow */
   name: string
   /** Whether this is an unsaved temporary workflow */
   isTemporary: boolean
+  /** Cached sticky recovery protection; the payload remains authoritative. */
+  protectedFromEviction?: boolean
+  /** Legacy modification metadata; new writes store it with the payload. */
+  isModified?: boolean
   /**
    * Last metadata update timestamp.
    * Use DraftPayloadV2.updatedAt for content freshness checks.
@@ -52,6 +60,7 @@ export function isDraftIndexV2(value: unknown): value is DraftIndexV2 {
  */
 export interface DraftPayloadV2 {
   baseFingerprint?: string
+  generation?: string
   /** Serialized workflow JSON */
   data: string
   /** Last workflow content write timestamp. */
@@ -59,6 +68,8 @@ export interface DraftPayloadV2 {
   lineage?: DraftLineage
   protectedFromEviction?: true
   persistenceEpoch?: string | null
+  /** Whether this exact graph content differs from the backing file. */
+  isModified?: boolean
 }
 
 export interface DraftLineage {

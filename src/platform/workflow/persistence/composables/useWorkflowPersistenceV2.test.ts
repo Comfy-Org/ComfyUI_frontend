@@ -28,6 +28,7 @@ import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/co
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { DRAFT_PAYLOAD_BUDGET_BYTES } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import { MAX_DRAFTS } from '@/platform/workflow/persistence/base/draftTypes'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import * as storageIO from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
@@ -225,6 +226,7 @@ describe('useWorkflowPersistenceV2', () => {
     api.clientId = 'test-client'
     api.initialClientId = 'test-client'
     routeMocks.query = {}
+    folderWorkflowsUrlLoader.openFolderWorkflowsFromUrl.mockResolvedValue(false)
     preservedQueryMocks.payloads = {}
     distributionMocks.isCloud = false
     vi.mocked(useCurrentUser()).isAuthInitialized = computed(() => true)
@@ -315,6 +317,68 @@ describe('useWorkflowPersistenceV2', () => {
   describe('IndexedDB retention retry', () => {
     const { createMemoryBackend, hydrateWith } =
       createIndexedDbDraftHarness(localStorage)
+
+    it('does not save after reclaiming space while canvas capture is blocked', async () => {
+      await hydrateWith(createMemoryBackend().backend)
+      const store = useWorkflowStore()
+      const workflow = await store.createTemporary('Draft.json').load()
+      await store.openWorkflow(workflow)
+      mountWorkflowPersistence()
+      await nextTick()
+      const drafts = useWorkflowDraftStoreV2()
+      let finishReclaim: (reclaimed: boolean) => void = () => {}
+      vi.spyOn(drafts, 'reclaimDraftSpace').mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          finishReclaim = resolve
+        }),
+      )
+      const save = vi.spyOn(drafts, 'saveDraft').mockReturnValueOnce(false)
+      mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'idle' } }
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.advanceTimersByTimeAsync(512)
+      expect(save).toHaveBeenCalledOnce()
+
+      invalidateCanvasTracker()
+      try {
+        finishReclaim(true)
+        await vi.advanceTimersByTimeAsync(0)
+      } finally {
+        resetCanvasTrackerForTest()
+      }
+      expect(save).toHaveBeenCalledOnce()
+    })
+
+    it('retries at the later deadline when a second refusal extends the backoff', async () => {
+      await hydrateWith(createMemoryBackend().backend)
+      const store = useWorkflowStore()
+      const workflow = await store.createTemporary('Draft.json').load()
+      await store.openWorkflow(workflow)
+      mountWorkflowPersistence()
+      await nextTick()
+      const drafts = useWorkflowDraftStoreV2()
+      let finishReclaim: (reclaimed: boolean) => void = () => {}
+      vi.spyOn(drafts, 'reclaimDraftSpace').mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          finishReclaim = resolve
+        }),
+      )
+      const save = vi
+        .spyOn(drafts, 'saveDraft')
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(false)
+      mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'idle' } }
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.advanceTimersByTimeAsync(512)
+      expect(save).toHaveBeenCalledOnce()
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      finishReclaim(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(save).toHaveBeenCalledTimes(2)
+
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(save).toHaveBeenCalledTimes(3)
+    })
 
     async function prepareFullDraftStorage() {
       const workflowStore = useWorkflowStore()
@@ -488,6 +552,41 @@ describe('useWorkflowPersistenceV2', () => {
 
       expect(resetSpy).toHaveBeenCalledOnce()
     })
+  })
+
+  it('keeps one save-failure notification across workflow transitions until recovery', async () => {
+    await loadBlankIntoActiveWorkflow()
+    const workflowStore = useWorkflowStore()
+    const draftStore = useWorkflowDraftStoreV2()
+    const saveDraftSpy = vi
+      .spyOn(draftStore, 'saveDraft')
+      .mockReturnValue(false)
+    const toastSpy = vi.spyOn(useToast(), 'error')
+
+    mountWorkflowPersistence()
+    mocks.state.currentGraph = { nodes: [{ id: 1 }] }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+    expect(toastSpy).toHaveBeenCalledOnce()
+
+    const second = workflowStore.createTemporary('second-workflow.json')
+    await workflowStore.openWorkflow(second)
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(512)
+    expect(saveDraftSpy).toHaveBeenCalledTimes(2)
+    expect(toastSpy).toHaveBeenCalledOnce()
+
+    saveDraftSpy.mockReturnValueOnce(true)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(saveDraftSpy).toHaveBeenCalledTimes(3)
+    mocks.state.currentGraph = { nodes: [{ id: 3 }] }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+
+    mocks.state.currentGraph = { nodes: [{ id: 4 }] }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+    expect(toastSpy).toHaveBeenCalledTimes(2)
   })
 
   describe('loadPreviousWorkflowFromStorage', () => {
@@ -838,6 +937,8 @@ describe('useWorkflowPersistenceV2', () => {
       await vi.waitFor(() =>
         expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
       )
+      const draftStore = useWorkflowDraftStoreV2()
+      expect(draftStore.isPersistencePaused()).toBe(true)
       const mounted = mountedApps.pop()
       assert.exists(mounted, 'Failed to find mounted persistence app')
       mounted.app.unmount()
@@ -846,6 +947,7 @@ describe('useWorkflowPersistenceV2', () => {
       finishRefresh()
 
       await expect(pending).resolves.toBe('restored')
+      expect(draftStore.isPersistencePaused()).toBe(false)
       expect(openWorkflowMock).not.toHaveBeenCalled()
       expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
     })
@@ -1130,7 +1232,9 @@ describe('useWorkflowPersistenceV2', () => {
       gate.resolve()
       await pending
 
-      expect(openWorkflowMock).toHaveBeenCalledWith(workflowB)
+      expect(openWorkflowMock).toHaveBeenCalledWith(workflowB, {
+        isCurrent: expect.any(Function),
+      })
       expect(workflowStore.tabsRestored).toBe(true)
     })
 
@@ -1209,7 +1313,9 @@ describe('useWorkflowPersistenceV2', () => {
       const { restoreWorkflowTabsState } = mountWorkflowPersistence()
       await restoreWorkflowTabsState()
 
-      expect(openWorkflowMock).toHaveBeenCalledWith(workflowB)
+      expect(openWorkflowMock).toHaveBeenCalledWith(workflowB, {
+        isCurrent: expect.any(Function),
+      })
     })
 
     it.for(['reject', 'false'])(
@@ -1339,11 +1445,12 @@ describe('useWorkflowPersistenceV2', () => {
     })
 
     it.for([
-      ['no id', {}],
-      ['a legacy id', { id: 'legacy-workflow-id' }],
+      ['no id', {}, undefined],
+      ['a legacy id', { id: 'legacy-workflow-id' }, 'legacy-workflow-id'],
+      ['a non-string id', { id: 42 }, undefined],
     ] as const)(
       'keeps the draft of an unsaved background tab with %s when it is first loaded',
-      async ([, idFields]) => {
+      async ([, idFields, legacyId]) => {
         vi.useFakeTimers({ toFake: ['Date'] })
         onTestFinished(() => {
           vi.useRealTimers()
@@ -1380,6 +1487,7 @@ describe('useWorkflowPersistenceV2', () => {
         const tabId = background!.initialState?.id
         expect(isValidUuid(tabId)).toBe(true)
         expect(background!.activeState?.id).toBe(tabId)
+        expect(background!.legacyId).toBe(legacyId)
       },
     )
 
@@ -1438,7 +1546,9 @@ describe('useWorkflowPersistenceV2', () => {
       const { restoreWorkflowTabsState } = mountWorkflowPersistence()
       await restoreWorkflowTabsState()
 
-      expect(openWorkflowMock).toHaveBeenCalledWith(workflowA)
+      expect(openWorkflowMock).toHaveBeenCalledWith(workflowA, {
+        isCurrent: expect.any(Function),
+      })
     })
 
     it('does not call openWorkflow when no restorable state', async () => {
@@ -1489,6 +1599,39 @@ describe('useWorkflowPersistenceV2', () => {
       expect(restored).toBeTruthy()
       expect(restored?.isTemporary).toBe(true)
       expect(workflowStore.openWorkflows.map((w) => w.path)).toContain(path)
+    })
+
+    it('uses a default temporary workflow for a schema-invalid draft with a legacy id', async () => {
+      const workflowStore = useWorkflowStore()
+      vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+
+      const draftStore = useWorkflowDraftStoreV2()
+      const path = 'workflows/invalid-draft.json'
+      expect(
+        draftStore.saveDraft(
+          path,
+          JSON.stringify({ id: 'legacy-workflow-id', title: 'not-a-workflow' }),
+          {
+            name: 'invalid-draft.json',
+            isTemporary: true,
+          },
+        ),
+      ).toBe(true)
+      writeTabState([path], 0)
+
+      const { restoreWorkflowTabsState } = mountWorkflowPersistence()
+      await restoreWorkflowTabsState()
+
+      const restored = workflowStore.getWorkflowByPath(path)
+      expect(restored).toBeDefined()
+      assert.exists(restored?.content)
+      const restoredData = JSON.parse(restored.content) as {
+        version?: unknown
+        title?: unknown
+      }
+      expect(typeof restoredData.version).toBe('number')
+      expect(restoredData.title).toBeUndefined()
+      expect(draftStore.getDraft(path)).toBeNull()
     })
 
     it('skips activation when persistence is disabled', async () => {
@@ -1568,6 +1711,26 @@ describe('useWorkflowPersistenceV2', () => {
         mountWorkflowPersistence().initializeWorkflow(),
         'A workflow the user opened must survive a reload',
       ).resolves.toBe('restored')
+    })
+
+    it('persists a modified temporary startup workflow synchronously only once', async () => {
+      loadBlankWorkflowMock.mockImplementation(async () => {
+        await loadBlankIntoActiveWorkflow()
+        const workflow = useWorkflowStore().activeWorkflow
+        if (workflow) workflow.isModified = true
+      })
+
+      const draftStore = useWorkflowDraftStoreV2()
+      const saveDraftSpy = vi.spyOn(draftStore, 'saveDraft')
+      vi.spyOn(draftStore, 'getDraft').mockReturnValue(null)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+
+      await initializeWorkflow()
+      expect(saveDraftSpy).toHaveBeenCalledOnce()
+
+      await vi.runAllTimersAsync()
+      expect(saveDraftSpy).toHaveBeenCalledOnce()
     })
 
     it('persists a temporary workflow once the user has modified it', async () => {
@@ -1878,6 +2041,19 @@ describe('useWorkflowPersistenceV2', () => {
     expect(drafts.getDraft(workflow.path)?.data).toBe(JSON.stringify(edit))
   })
 
+  it('retries the latest edit made during backoff only once', async () => {
+    const { save } = await refuseDraftOnce()
+    save.mockReturnValue(false)
+    const latest = { ...blankGraph, extra: { marker: 'latest' } }
+    mocks.state.currentGraph = latest
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+    expect(save).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls[1][1]).toBe(JSON.stringify(latest))
+  })
+
   it('skips the idle retry while the canvas graph is loading', async () => {
     const { workflow, save, drafts, edit } = await refuseDraftOnce()
     const graph = useApp().rootGraph
@@ -1900,66 +2076,6 @@ describe('useWorkflowPersistenceV2', () => {
     expect(drafts.getDraft(workflow.path)?.data).not.toBe(JSON.stringify(edit))
   })
 
-  it('does not save after reclaiming space while canvas capture is blocked', async () => {
-    const store = useWorkflowStore()
-    const workflow = await store.createTemporary('Draft.json').load()
-    await store.openWorkflow(workflow)
-    mountWorkflowPersistence()
-    await nextTick()
-    const drafts = useWorkflowDraftStoreV2()
-    let finishReclaim: (reclaimed: boolean) => void = () => {}
-    vi.spyOn(drafts, 'reclaimDraftSpace').mockReturnValue(
-      new Promise<boolean>((resolve) => {
-        finishReclaim = resolve
-      }),
-    )
-    const save = vi.spyOn(drafts, 'saveDraft').mockReturnValueOnce(false)
-    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'idle' } }
-    apiEvents.dispatchEvent(new Event('graphChanged'))
-    await vi.advanceTimersByTimeAsync(512)
-    expect(save).toHaveBeenCalledOnce()
-
-    invalidateCanvasTracker()
-    try {
-      finishReclaim(true)
-      await vi.advanceTimersByTimeAsync(0)
-    } finally {
-      resetCanvasTrackerForTest()
-    }
-    expect(save).toHaveBeenCalledOnce()
-  })
-
-  it('retries at the later deadline when a second refusal extends the backoff', async () => {
-    const store = useWorkflowStore()
-    const workflow = await store.createTemporary('Draft.json').load()
-    await store.openWorkflow(workflow)
-    mountWorkflowPersistence()
-    await nextTick()
-    const drafts = useWorkflowDraftStoreV2()
-    let finishReclaim: (reclaimed: boolean) => void = () => {}
-    vi.spyOn(drafts, 'reclaimDraftSpace').mockReturnValue(
-      new Promise<boolean>((resolve) => {
-        finishReclaim = resolve
-      }),
-    )
-    const save = vi
-      .spyOn(drafts, 'saveDraft')
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(false)
-    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'idle' } }
-    apiEvents.dispatchEvent(new Event('graphChanged'))
-    await vi.advanceTimersByTimeAsync(512)
-    expect(save).toHaveBeenCalledOnce()
-
-    await vi.advanceTimersByTimeAsync(1_000)
-    finishReclaim(true)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(save).toHaveBeenCalledTimes(2)
-
-    await vi.advanceTimersByTimeAsync(12_000)
-    expect(save).toHaveBeenCalledTimes(3)
-  })
-
   it('drops the idle retry after switching workflows', async () => {
     const { store, save } = await refuseDraftOnce()
     const other = await store.createTemporary('Other.json').load()
@@ -1967,7 +2083,9 @@ describe('useWorkflowPersistenceV2', () => {
     await nextTick()
     save.mockClear()
     await vi.advanceTimersByTimeAsync(12_000)
-    expect(save).not.toHaveBeenCalled()
+    // Opening the new temporary workflow schedules its own debounced save.
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0][0]).toBe(other.path)
   })
 
   it('drops the idle retry after closing the workflow', async () => {
@@ -2020,6 +2138,37 @@ describe('useWorkflowPersistenceV2', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(payloadWrites()).toHaveLength(2)
     expect(toastError).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a legacy draft for its original file when the path is reused', async () => {
+    const path = 'workflows/Saved.json'
+    const file = { ...blankGraph, id: 'legacy-x' }
+    const open = (data: typeof file) => {
+      vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(data))
+      return new ComfyWorkflow({ path, modified: 1, size: 1 }).load()
+    }
+    const store = useWorkflowStore()
+    const workflow = await open(file)
+    store.activeWorkflow = workflow
+    mountWorkflowPersistence()
+    await nextTick()
+    workflow.isModified = true
+    mocks.state.currentGraph = { ...file, extra: { marker: 'edit' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const replacement = await open({ ...file, id: 'legacy-y' })
+    expect(replacement.activeState.extra?.marker).toBeUndefined()
+    expect(replacement.isModified).toBe(false)
+    store.activeWorkflow = replacement
+    await nextTick()
+    mocks.state.currentGraph = replacement.activeState
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const restored = await open(file)
+    expect(restored.activeState.extra?.marker).toBe('edit')
+    expect(restored.isModified).toBe(true)
   })
 
   it('removes the replacement draft after undo back to clean', async () => {
@@ -2082,6 +2231,41 @@ describe('useWorkflowPersistenceV2', () => {
       size: 1,
     }).load()
     expect(reopened.activeState.extra?.marker).toBe('new edit')
+  })
+
+  it('checkpoints the active draft beyond the former capacity on pagehide', async () => {
+    const draftStore = useWorkflowDraftStoreV2()
+    const names = Array.from(
+      { length: MAX_DRAFTS },
+      (_, index) => `Inactive-${index}.json`,
+    )
+    expect(
+      names.map((name) =>
+        draftStore.saveDraft(`workflows/${name}`, '{}', {
+          name,
+          isTemporary: true,
+        }),
+      ),
+    ).toEqual(names.map(() => true))
+    const workflowStore = useWorkflowStore()
+    const workflow = await workflowStore.createTemporary('Active.json').load()
+    workflowStore.activeWorkflow = workflow
+    mountWorkflowPersistence()
+    mocks.state.currentGraph = { nodes: [], extra: { marker: 'active edit' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+    await vi.runAllTimersAsync()
+
+    expect(draftStore.getDraft(workflow.path, { fresh: true })?.data).toContain(
+      'active edit',
+    )
+    expect(
+      names.map(
+        (name) =>
+          draftStore.getDraft(`workflows/${name}`, { fresh: true })?.data,
+      ),
+    ).toEqual(names.map(() => '{}'))
   })
 
   it('does not flush a pending workflow edit after disposal', async () => {

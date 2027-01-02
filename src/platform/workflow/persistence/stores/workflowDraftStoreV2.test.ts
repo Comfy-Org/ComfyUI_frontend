@@ -577,6 +577,23 @@ describe('workflowDraftStoreV2', () => {
       },
     )
 
+    it('requires matching graph metadata and protection after index refusal', () => {
+      const store = useWorkflowDraftStoreV2()
+      const path = 'workflows/checkpoint.json'
+      const meta = { name: 'checkpoint', isTemporary: false, isModified: true }
+      expect(store.saveDraft(path, '{}', meta)).toBe(true)
+      withQuotaMock((key) => key === INDEX_KEY)
+
+      expect(store.saveDraft(path, '{}', meta)).toBe(true)
+      expect(store.saveDraft(path, '{}', { ...meta, isModified: false })).toBe(
+        false,
+      )
+      expect(store.saveDraft(path, '{}', meta, { evict: false })).toBe(false)
+      expect(
+        store.saveDraft(path, '{}', meta, { baseContent: 'changed' }),
+      ).toBe(false)
+    })
+
     it('keeps every existing draft when a new index entry cannot be written', () => {
       const store = useWorkflowDraftStoreV2()
       saveNumberedDrafts(store, MAX_DRAFTS + 1)
@@ -1110,7 +1127,7 @@ describe('workflowDraftStoreV2', () => {
           draftStoreBytes: 0,
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
-          storageKeyCount: 2,
+          storageKeyCount: 3,
           largestOtherStorageKey: null,
           largestOtherStorageKeyBytes: 0,
         },
@@ -1132,7 +1149,14 @@ describe('workflowDraftStoreV2', () => {
         isTemporary: true,
       })
 
-      const draftBytes = [INDEX_KEY, payloadKey('workflows/a.json')].reduce(
+      const draftBytes = [
+        INDEX_KEY,
+        payloadKey('workflows/a.json'),
+        StorageKeys.prefixes.draftOwner +
+          WORKSPACE +
+          ':' +
+          hashPath('workflows/a.json'),
+      ].reduce(
         (sum, key) =>
           sum + (key.length + localStorage.getItem(key)!.length) * 2,
         0,
@@ -1145,7 +1169,7 @@ describe('workflowDraftStoreV2', () => {
           context: expect.objectContaining({
             storageTotalBytes: draftBytes + bigBytes + smallBytes,
             storageDraftBytes: draftBytes,
-            storageKeyCount: 4,
+            storageKeyCount: 5,
             largestOtherStorageKey: 'Comfy.Big',
             largestOtherStorageKeyBytes: bigBytes,
           }),
@@ -1164,7 +1188,11 @@ describe('workflowDraftStoreV2', () => {
         isTemporary: true,
       })
 
-      const envelope = JSON.stringify({ data, updatedAt: 0 })
+      const envelope = JSON.stringify({
+        data,
+        updatedAt: 0,
+        generation: '0'.repeat(24),
+      })
       const expectedBytes = new TextEncoder().encode(envelope).length
       expect(expectedBytes).toBeGreaterThan(data.length)
 
