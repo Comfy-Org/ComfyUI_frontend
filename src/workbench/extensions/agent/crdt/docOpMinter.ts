@@ -191,6 +191,12 @@ export interface DocOpMinterDeps {
    * the subscribe baseline is in, so the document can answer route queries.
    */
   boundDoc?(): BoundDoc | null
+  /**
+   * Whether the doc host already refused this widget write (same node and
+   * widget, or same value for an out-of-range refusal) since the bound
+   * document was last subscribed or reset. Such a write is not sent again.
+   */
+  hostRefusedWidgetWrite?(operation: GraphOperation): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
   /**
    * A deferred link edit on a grown input ended without reaching the host:
@@ -1698,6 +1704,36 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return { ownerRoot: bound, eventGraph: reached }
   }
 
+  /**
+   * Drops a write the host already refused instead of sending it again. The
+   * canvas keeps the value: putting the old one back is what made the canvas
+   * re-emit the write in a loop (BE-29481), and the host refused it anyway.
+   */
+  function repeatsHostRefusedWrite(
+    routed: GraphOperation,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    if (!deps.hostRefusedWidgetWrite?.(routed)) return false
+    reportRepeatedRefusedWrite(event)
+    if (!isAutomaticWidgetWrite())
+      deps.onWidgetWriteRefused(event.nodeId, event.name)
+    return true
+  }
+
+  function reportRepeatedRefusedWrite(event: IntentOf<'set_widget'>): void {
+    const key = `repeat:${nodeKey(event.graphId, event.nodeId)}:${event.name}`
+    if (reportedRefusals.has(key)) return
+    reportedRefusals.add(key)
+    const errorType = 'agent_crdt_refused_widget_write_not_resent'
+    reportError(new Error(errorType), {
+      surface: 'agent',
+      errorType,
+      level: 'warning',
+      fingerprint: [errorType],
+      context: { nodeId: event.nodeId, widget: event.name },
+    })
+  }
+
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
     retried: HeldPromotedWrite | null,
@@ -1720,6 +1756,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       owner,
       deps,
     )
+    if ('op' in routed && repeatsHostRefusedWrite(routed, event)) return
     if ('unresolvedGraphId' in routed) {
       if (
         owner === null &&

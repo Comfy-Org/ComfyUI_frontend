@@ -700,3 +700,79 @@ describe('a human edit the doc host rejects', () => {
     },
   )
 })
+
+describe('BE-29481: a widget write the doc host already refused', () => {
+  const OTHER_WIDGET: GraphOperation = { ...WIDGET_EDIT, widget: 'steps' }
+
+  async function refuseOnce(code = 'unknown_widget') {
+    const mounted = mountFollower()
+    const opId = await mounted.submit(WIDGET_EDIT)
+    answerWithOpsResult(rejection(opId, code))
+    await vi.waitFor(() =>
+      expect(mounted.follower.hostRefusedWidgetWrite(WIDGET_EDIT)).toBe(true),
+    )
+    return mounted
+  }
+
+  it.for(['opaque_widgets', 'uncatalogued_widget_write', 'unknown_widget'])(
+    'blocks any later value for that node and widget after %s, and nothing else',
+    async (code) => {
+      const { follower } = await refuseOnce(code)
+
+      expect(
+        follower.hostRefusedWidgetWrite({ ...WIDGET_EDIT, value: 7 }),
+      ).toBe(true)
+      expect(follower.hostRefusedWidgetWrite(OTHER_WIDGET)).toBe(false)
+      expect(
+        follower.hostRefusedWidgetWrite({ ...WIDGET_EDIT, node_id: 4 }),
+      ).toBe(false)
+    },
+  )
+
+  it('blocks only the refused value after widget_out_of_range', async () => {
+    const { follower } = await refuseOnce('widget_out_of_range')
+
+    expect(follower.hostRefusedWidgetWrite({ ...WIDGET_EDIT, value: 7 })).toBe(
+      false,
+    )
+  })
+
+  it('does not block a write refused for a reason that is not the widget', async () => {
+    const { submit, follower } = mountFollower()
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'malformed_op'))
+    await vi.waitFor(() => expect(toastDescriptions()).toHaveLength(1))
+
+    expect(follower.hostRefusedWidgetWrite(WIDGET_EDIT)).toBe(false)
+  })
+
+  it('unblocks it when the document is subscribed again', async () => {
+    const { follower } = await refuseOnce()
+
+    agentSocket.receive('doc_subscribed', {
+      v: 1,
+      workflow_id: WORKFLOW_ID,
+      ok: true,
+      seq: 0,
+    })
+
+    await vi.waitFor(() =>
+      expect(follower.hostRefusedWidgetWrite(WIDGET_EDIT)).toBe(false),
+    )
+  })
+
+  it('unblocks it when the document is reset', async () => {
+    const { follower } = await refuseOnce()
+
+    agentSocket.receive('doc_reset', {
+      v: 1,
+      workflow_id: WORKFLOW_ID,
+      seq: 1,
+      lineage_seq: 2,
+    })
+
+    await vi.waitFor(() =>
+      expect(follower.hostRefusedWidgetWrite(WIDGET_EDIT)).toBe(false),
+    )
+  })
+})

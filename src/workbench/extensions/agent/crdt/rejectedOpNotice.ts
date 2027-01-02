@@ -23,7 +23,10 @@ export interface LostEdits {
   unconfirmed: readonly Op[]
 }
 
-function rejectedOp(ops: readonly Op[], failed: DocOpFailure): Op | undefined {
+export function rejectedOp(
+  ops: readonly Op[],
+  failed: DocOpFailure,
+): Op | undefined {
   return ops.find((op) => op.op_id === failed.op_id) ?? ops[failed.index]
 }
 
@@ -34,7 +37,7 @@ function rejectedOp(ops: readonly Op[], failed: DocOpFailure): Op | undefined {
  * `set_widget` refused for an unrelated reason (`catalog_required`,
  * `malformed_op`) is not a widget-addressing failure and gets the generic copy.
  */
-const WIDGET_WRITE_REJECTION_CODES = new Set([
+export const WIDGET_WRITE_REJECTION_CODES: ReadonlySet<string> = new Set([
   'opaque_widgets',
   'uncatalogued_widget_write',
   'unknown_widget',

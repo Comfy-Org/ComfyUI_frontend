@@ -15,6 +15,7 @@ import type {
   InteriorNodeAddress,
 } from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
+import type { GraphOperation } from './crdt/graphOperations'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
 
@@ -145,6 +146,8 @@ export function retainDocOpMinterForPage(
     mayWritePromotedHost: (nodeId: NodeId) =>
       session()?.mayWritePromotedHost(nodeId) ?? false,
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
+    hostRefusedWidgetWrite: (operation: GraphOperation) =>
+      session()?.hostRefusedWidgetWrite(operation) ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
     docRoutesInteriorThroughHost: (
