@@ -3,12 +3,14 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { carryOutputName } from '@/core/graph/namedOutputs/namedOutputs'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
 import type { GraphRemoveOptions } from '@/lib/litegraph/src/LGraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import type { EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
 
@@ -259,7 +261,25 @@ export function applyGraphRewrite(
   if (!created || !placed) return false
   if (!setWidgets(rewrite, created)) return false
 
+  const outputNameMoves = placed.flatMap(({ rewired, node, slot }) => {
+    if (!('origin' in rewired)) return []
+    const from = graph.getNodeById(rewired.link.origin_id)
+    return from
+      ? [
+          {
+            from: { node: from, slot: rewired.link.origin_slot },
+            to: { node, slot },
+            presentation: useLinkPresentationStore().getPresentation(
+              graphScopeOf(graph),
+              rewired.link.id,
+            ),
+          },
+        ]
+      : []
+  })
   if (!addAndConnect(graph, created, placed)) return false
+  for (const { from, to, presentation } of outputNameMoves)
+    carryOutputName(graph, presentation, from, to)
   notifyPlacedLinks(graph, placed)
   removeNodes(graph, rewrite.remove)
   graph.incrementVersion()
