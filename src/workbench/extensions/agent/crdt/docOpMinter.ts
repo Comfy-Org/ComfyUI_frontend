@@ -11,6 +11,7 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 /**
@@ -1395,6 +1396,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     { previous: unknown; value: unknown; timer: ReturnType<typeof setTimeout> }
   >()
   let restoringIntents = false
+  let revertingOpaqueWrite = false
 
   function refusedRestoreKey(event: IntentOf<'set_widget'>): string {
     return `${event.graphId}:${event.nodeId}:${event.name}`
@@ -1412,9 +1414,35 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     pendingRefusedRestores.delete(key)
   }
 
+  function revertOpaqueWrite(
+    owner: LGraphNode,
+    name: string,
+    previous: WidgetValue,
+  ): void {
+    revertingOpaqueWrite = true
+    try {
+      withGraphIntentSource('local', () =>
+        setNodeWidgetValue(owner, name, previous),
+      )
+    } finally {
+      revertingOpaqueWrite = false
+    }
+  }
+
+  function revertUnsentWrite(
+    owner: LGraphNode,
+    name: string,
+    previous: WidgetValue,
+  ): void {
+    withGraphIntentSource('agent-remote', () =>
+      setNodeWidgetValue(owner, name, previous),
+    )
+  }
+
   function scheduleRefusedRestore(
     owner: LGraphNode,
     event: IntentOf<'set_widget'>,
+    revert = revertUnsentWrite,
   ): void {
     const { name, value, previous } = event
     if (previous === undefined || !isWidgetValue(previous)) return
@@ -1437,9 +1465,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         )
           return
         try {
-          withGraphIntentSource('agent-remote', () =>
-            setNodeWidgetValue(owner, name, entry.previous),
-          )
+          revert(owner, name, entry.previous)
         } catch (error) {
           reportError(error, {
             surface: 'agent',
@@ -1467,9 +1493,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function settleRefusedWrite(
     owner: LGraphNode | null,
     event: IntentOf<'set_widget'>,
+    revert = revertUnsentWrite,
   ): void {
     if (isAutomaticWidgetWrite()) return
-    if (owner && !restoringIntents) scheduleRefusedRestore(owner, event)
+    if (owner && !restoringIntents) scheduleRefusedRestore(owner, event, revert)
     deps.onWidgetWriteRefused(event.nodeId, event.name)
   }
 
@@ -1483,8 +1510,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       'path' in routed ? (owner?.graph?.id ?? event.graphId) : undefined
     if (!deps.docStoresWidgetsOpaquely?.(event.nodeId, definitionId))
       return false
+    if (revertingOpaqueWrite) return true
     reportOpaqueWrite(owner, event)
-    settleRefusedWrite(owner, event)
+    settleRefusedWrite(owner, event, revertOpaqueWrite)
     return true
   }
 
