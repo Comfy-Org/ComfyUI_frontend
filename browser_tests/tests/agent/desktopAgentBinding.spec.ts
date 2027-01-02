@@ -55,7 +55,10 @@ for (const scenario of [
   const matches = scenario !== 'different'
   const reload = scenario.endsWith('reload')
   const expectedId = reload ? 'ad335be9-6418-49cd-8990-4ebfc6dbe47a' : original
-  const afterClose = matches ? undefined : original
+  const afterClose = {
+    different: { graphId: original },
+    matching: { graphId: original, closed: true },
+  }[scenario]
   const check = scenario.endsWith('page reload')
     ? 'checkPageReloads'
     : 'checkClose'
@@ -228,6 +231,14 @@ for (const scenario of [
           [BINDING_KEY, TARGET_ID] as const,
         )
       await expect.poll(savedId).toBe(expectedId)
+      const savedBinding = () =>
+        page.evaluate(
+          ([key, id]) => {
+            const record = JSON.parse(localStorage.getItem(key) ?? '{}')[id]
+            return record && { graphId: record.graphId, closed: record.closed }
+          },
+          [BINDING_KEY, TARGET_ID] as const,
+        )
       async function checkReload(enabled: boolean) {
         await page.reload()
         await expect(topbar.getActiveTab()).toContainText('Portrait', {
@@ -335,7 +346,7 @@ for (const scenario of [
       async function checkClose() {
         await topbar.closeWorkflowTab('Portrait')
         await expect(topbar.getWorkflowTab('Portrait')).toHaveCount(0)
-        await expect.poll(savedId).toBe(afterClose)
+        await expect.poll(savedBinding).toEqual(afterClose)
       }
       await { checkPageReloads, checkClose }[check]()
     },
