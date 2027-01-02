@@ -99,7 +99,10 @@ import { useAgentPaywallPresentation } from './composables/agent/useAgentPaywall
 import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
 import { useAgentSaveAsTargetFollow } from './composables/agent/useAgentSaveAsTargetFollow'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
-import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
+import type {
+  AgentSessionThreadStartSource,
+  OffscreenBlankSendFailure,
+} from './composables/agent/useAgentSession'
 import {
   isRetryableRequestFailure,
   trackAgentError,
@@ -1948,7 +1951,7 @@ function notifyOffscreenBlankSendFailed({
 }
 
 function onNewChat(
-  source: 'new_chat_button' | 'history_back' | 'history_delete',
+  source: Exclude<AgentSessionThreadStartSource, 'first_open'> | 'history_back',
 ): void {
   offscreenShowGeneration += 1
   retireFollow()
@@ -1963,7 +1966,11 @@ function onNewChat(
   resetComposerForChatSwitch()
   advanceBlankTabIfPending()
   openBlankChat(source)
-  if (source === 'new_chat_button') {
+  if (
+    source === 'new_chat_button' ||
+    source === 'skills_create_with_agent' ||
+    source === 'skills_edit_with_agent'
+  ) {
     promptQueueStore.resetForNewChat()
     if (!promptQueueStore.count) composerStore.clearDraft()
   }
