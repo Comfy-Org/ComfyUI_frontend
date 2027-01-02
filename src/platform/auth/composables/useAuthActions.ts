@@ -20,6 +20,8 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
+  ACCOUNT_DELETION_REQUESTED,
+  AuthStoreError,
   SsoRequiredAuthError,
   useAuthStore,
 } from '@/platform/auth/stores/authStore'
@@ -49,6 +51,9 @@ export const localizedAuthErrorCopy = (): AuthErrorCopy => ({
   generic: t('auth.errors.generic'),
   signupBlocked: st('auth.errors.signupBlocked', t('auth.errors.generic')),
 })
+
+/** The static page (route `cloud-account-deleted`) an account scheduled for deletion lands on. */
+const ACCOUNT_DELETED_PATH = '/cloud/account-deleted'
 
 const isPopupTakenOverByDesktop = (
   classification: AuthErrorClassification,
@@ -88,8 +93,34 @@ export const useAuthActions = () => {
     return presented
   }
 
+  /**
+   * An account scheduled for deletion is an expected refusal, not a failure:
+   * count it in Datadog only, sign out and show the account-deleted page, the
+   * same outcome a returning user gets from the workspace gate.
+   */
+  const presentAccountDeletionRequested = (error: AuthStoreError) => {
+    reportTelemetryError(error, {
+      surface: 'auth',
+      errorType: 'auth_account_deletion_requested',
+      level: 'warning',
+      sentryMode: 'never',
+    })
+    void logout({
+      signInPath: ACCOUNT_DELETED_PATH,
+      continueToSignInOnError: true,
+    })
+  }
+
   const reportError = (error: unknown) => {
     if (error instanceof SsoRequiredAuthError && presentSsoRefusal(error)) {
+      return
+    }
+    if (
+      isCloud &&
+      error instanceof AuthStoreError &&
+      error.code === ACCOUNT_DELETION_REQUESTED
+    ) {
+      presentAccountDeletionRequested(error)
       return
     }
     const classification = classifyAuthError(error)

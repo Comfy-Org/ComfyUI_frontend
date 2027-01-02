@@ -30,6 +30,21 @@ export class NoWorkspaceAccessError extends WorkspaceApiError {
 
 const ACCOUNT_SCHEDULED_FOR_DELETION = 'Account has been scheduled for deletion'
 
+/**
+ * The server's deletion-pending refusal text, when `status` and `message` are
+ * that 403. A transport that words its own error (a status line, a billing
+ * code) keeps this text instead, so `isAccountScheduledForDeletion` still
+ * recognizes the refusal and the caller keeps it out of Sentry.
+ */
+export function accountDeletionRefusalMessage(
+  status: number | undefined,
+  message: unknown,
+): string | undefined {
+  return status === 403 && message === ACCOUNT_SCHEDULED_FOR_DELETION
+    ? ACCOUNT_SCHEDULED_FOR_DELETION
+    : undefined
+}
+
 export function isAccountScheduledForDeletion(error: unknown): boolean {
   if (!(error instanceof Error)) return false
   if (error.message !== ACCOUNT_SCHEDULED_FOR_DELETION) return false

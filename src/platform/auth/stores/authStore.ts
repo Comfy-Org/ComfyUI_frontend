@@ -79,6 +79,26 @@ export interface SocialSignInOptions {
 /** `AuthStoreError.code` for a `/customers/*` call skipped because the account has no personal workspace. */
 export const NO_PERSONAL_WORKSPACE = 'no_personal_workspace'
 
+/**
+ * `AuthStoreError.code` for a sign-in whose `POST /customers` the server
+ * refused because the account is scheduled for deletion (a 400 with this
+ * `error` code). The account cannot be used, so it is not a failure.
+ */
+export const ACCOUNT_DELETION_REQUESTED = 'account_deletion_requested'
+
+function isAccountDeletionRequestedRefusal(
+  status: number,
+  body: unknown,
+): boolean {
+  return (
+    status === 400 &&
+    typeof body === 'object' &&
+    body !== null &&
+    'error' in body &&
+    body.error === ACCOUNT_DELETION_REQUESTED
+  )
+}
+
 /** `AuthStoreError.code` when no user is signed in to supply an auth header or token. */
 export const NOT_AUTHENTICATED = 'not_authenticated'
 
@@ -661,11 +681,18 @@ export const useAuthStore = defineStore('auth', () => {
       if (isSsoRequiredRefusal(createCustomerRes.status, refusal)) {
         throw new SsoRequiredAuthError(ssoRequiredOrganizationId(refusal))
       }
-      throw new AuthStoreError(
-        t('toastMessages.failedToCreateCustomer', {
-          error: createCustomerRes.statusText,
-        }),
+      const deletionRequested = isAccountDeletionRequestedRefusal(
         createCustomerRes.status,
+        refusal,
+      )
+      throw new AuthStoreError(
+        deletionRequested
+          ? t('auth.sso.errors.accountDeleted')
+          : t('toastMessages.failedToCreateCustomer', {
+              error: createCustomerRes.statusText,
+            }),
+        createCustomerRes.status,
+        deletionRequested ? ACCOUNT_DELETION_REQUESTED : undefined,
       )
     }
 

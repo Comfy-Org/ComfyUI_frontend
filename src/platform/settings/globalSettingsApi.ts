@@ -16,6 +16,7 @@ import {
   shouldRemintCloudRequest,
 } from '@/platform/auth/unified/remintRetry'
 import { isCloud } from '@/platform/distribution/types'
+import { accountDeletionRefusalMessage } from '@/platform/remote/ingest/ingestApiError'
 import { api } from '@/scripts/api'
 
 export class GlobalSettingsApiError extends Error {
@@ -60,8 +61,20 @@ async function refusalBodyOrUndefined(response: Response): Promise<unknown> {
   return response.json().catch(() => undefined)
 }
 
+function bodyMessage(body: unknown): unknown {
+  return typeof body === 'object' && body !== null && 'message' in body
+    ? body.message
+    : undefined
+}
+
+/**
+ * A deletion-pending 403 keeps the server's text so consent reporting can
+ * recognize it (`isAccountScheduledForDeletion`) and keep it out of Sentry.
+ */
 function refusalError(status: number, body: unknown): Error {
-  const message = `Global setting request failed: ${status}`
+  const message =
+    accountDeletionRefusalMessage(status, bodyMessage(body)) ??
+    `Global setting request failed: ${status}`
   return (
     sessionRevokedRefusal(message, status, body) ??
     new GlobalSettingsApiError(message, status)
