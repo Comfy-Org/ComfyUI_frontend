@@ -6,6 +6,10 @@ Date: 2026-09-27
 
 Accepted
 
+## Amendments
+
+Amended by [ADR-BILLING-WEB-full-page-checkout-keeps-planless-checkout-links](BILLING-WEB-full-page-checkout-keeps-planless-checkout-links.md) (rule 3).
+
 ## Context
 
 `apps/billing-web` grew two things for choosing a plan: a plan grid on

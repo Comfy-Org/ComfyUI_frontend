@@ -19,6 +19,11 @@ pnpm test:unit tools/architecture
   in `tools/architecture/src/schema.ts` defines the fields and rejects unknown
   ones.
 - `exceptions.json`: the hand-edited ledger of architecture suppressions.
+- `notes/<id>.md`: the constraints a maintainer of domain `<id>` must keep:
+  invariants, external limits and ordering rules that the code cannot show.
+  Edit them with the code they describe. Decisions that pass the ADR test in
+  the root `AGENTS.md` go in `docs/adr/` instead. `repository-tooling.md`
+  covers build, lint and dev-server tooling that no domain claims.
 - `boundaries.json`: generated Fallow `boundaries` config, loaded through
   `extends` in `.fallowrc.jsonc`. Do not edit it by hand.
 

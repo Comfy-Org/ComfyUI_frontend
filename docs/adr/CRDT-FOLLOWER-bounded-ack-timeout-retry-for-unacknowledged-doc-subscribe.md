@@ -6,6 +6,10 @@ Date: 2026-09-19
 
 Accepted
 
+## Amendments
+
+Amended by ADR-CRDT-FOLLOWER-schema-gate-fails-closed-per-frame-and-never-migrates (The follower's schema gate fails closed per frame and never migrates the document): a later readable frame on the same lineage clears the schema gate, so it is no longer held until a host `doc_reset`.
+
 ## Context
 
 The in-app agent's CRDT follower (`src/workbench/extensions/agent/crdt/`)
