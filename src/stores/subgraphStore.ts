@@ -624,7 +624,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       size: -1,
       modified: Date.now(),
     })
-    workflow.originalContent = JSON.stringify(workflowData)
+    workflow.originalContent = JSON.stringify(workflowData, null, 2)
     const loadedWorkflow = await workflow.load()
     workflow.size = 1
     await workflow.save()
