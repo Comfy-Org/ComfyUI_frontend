@@ -141,6 +141,14 @@
         right: 0;
         width: auto;
       }
+
+      .lg-node:not(:hover)
+        &
+        .lg-slot:not(.lg-slot--compatible, .lg-slot--connected)
+        [data-part='slot-dot']::after {
+        left: 0;
+        right: calc(var(--spacing) * -1);
+      }
     }
 
     [data-part='widget-field'] {

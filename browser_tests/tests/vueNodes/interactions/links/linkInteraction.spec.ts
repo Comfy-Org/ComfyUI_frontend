@@ -104,7 +104,8 @@ async function connectSlots(
 ) {
   const fromLoc = slotLocator(page, from.nodeId, from.index, false)
   const toLoc = slotLocator(page, to.nodeId, to.index, true)
-  await expectVisibleAll(fromLoc, toLoc)
+  await expect(fromLoc).toBeVisible()
+  await expect(toLoc).toBeAttached()
   // oxlint-disable-next-line playwright/no-force-option -- Slot dot's parent wrapper div intercepts actionability check on inner dot
   await fromLoc.dragTo(toLoc, { force: true })
   await nextFrame()
@@ -1174,7 +1175,8 @@ test.describe('Vue Node Widget Link Position', { tag: '@vue-nodes' }, () => {
       ksampler.schedulerIndex,
       true,
     )
-    await expectVisibleAll(denoiseSlot, schedulerSlot)
+    await expect(denoiseSlot).toBeVisible()
+    await expect(schedulerSlot).toBeAttached()
 
     await expect
       .poll(() =>

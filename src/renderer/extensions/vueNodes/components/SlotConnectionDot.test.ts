@@ -3,6 +3,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { slotId } from '@comfyorg/graph-model/slotId'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
+import { defineComponent, h } from 'vue'
 
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
@@ -59,6 +60,24 @@ describe('SlotConnectionDot', () => {
     const arrow = screen.getByTestId('slot-arrow')
     expect(arrow).toHaveAttribute('points', '0,0 100,50 0,100')
     expect(arrow).toHaveAttribute('fill', 'var(--color-ink-100)')
+  })
+
+  it('clips each hollow dot with a clip path drawn in that same dot', () => {
+    const slotData = { ...defaultSlot, shape: RenderShape.HollowCircle }
+    render(
+      defineComponent(() => () => [
+        h(SlotConnectionDot, { slotData }),
+        h(SlotConnectionDot, { slotData }),
+      ]),
+    )
+
+    const clipIds = screen
+      .getAllByTestId('slot-fill')
+      .map((fill) => /^url\(#(.+)\)$/.exec(fill.getAttribute('clip-path')!)![1])
+    expect(new Set(clipIds).size).toBe(2)
+    expect(
+      screen.getAllByTestId('slot-dot').map((dot) => dot.innerHTML),
+    ).toEqual(clipIds.map((id) => expect.stringContaining(`id="${id}"`)))
   })
 
   function paintedFills() {

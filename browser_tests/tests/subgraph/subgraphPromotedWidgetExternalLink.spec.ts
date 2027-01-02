@@ -145,8 +145,13 @@ test.describe(
       await attachNodeScreenshot(testInfo, host, 'after-wire.png')
       await expect(textarea).toBeVisible()
       await expect(textarea).toBeDisabled()
+
+      await comfyPage.canvas.hover({ position: EMPTY_CANVAS_POSITION })
       await expect(
-        comfyPage.vueNodes.getInputSlotConnectionDot(HOST_ID, HOST_TEXT_INPUT),
+        comfyPage.vueNodes
+          .getInputSlotConnectionDot(HOST_ID, HOST_TEXT_INPUT)
+          .getByTestId('slot-dot'),
+        'the linked dot stays visible without hover',
       ).toBeVisible()
     })
 

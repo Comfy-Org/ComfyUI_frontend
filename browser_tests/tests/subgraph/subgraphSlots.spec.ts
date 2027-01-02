@@ -708,11 +708,9 @@ test(
 
     await ksampler.title.hover()
 
-    const slotParent = ksampler.getWidgetSlotContainer('steps')
-    await expect(slotParent, 'unconnected slot is hidden').toHaveCSS(
-      'opacity',
-      '0',
-    )
+    const stepsDot = ksampler.getWidgetSlotDot('steps')
+    await expect(stepsDot).toBeAttached()
+    await expect(stepsDot, 'unconnected slot is hidden').toBeHidden()
 
     await test.step('Connect I/O to node with snap', async () => {
       const hasSnap = () =>
@@ -730,10 +728,7 @@ test(
       await ksampler.title.hover()
     })
 
-    await expect(slotParent, 'connected slot is visible').not.toHaveCSS(
-      'opacity',
-      '0',
-    )
+    await expect(stepsDot, 'connected slot is visible').toBeVisible()
 
     await test.step('Can disconnect link by right click', async () => {
       const stepsIOSlot = await comfyPage.subgraph.getInputSlot('steps')
@@ -741,7 +736,8 @@ test(
       await comfyPage.page.mouse.click(x, y, { button: 'right' })
       await comfyPage.contextMenu.clickMenuItemExact('Remove Slot')
 
-      await expect(slotParent).toHaveCSS('opacity', '0')
+      await expect(stepsDot).toBeAttached()
+      await expect(stepsDot).toBeHidden()
 
       await expect.poll(portNames).toEqual(twoLinkPorts)
       await expect.poll(inputLinkCounts).toEqual(twoLinkInputs)
