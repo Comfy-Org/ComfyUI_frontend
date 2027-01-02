@@ -33,6 +33,21 @@ it.for([
   },
 )
 
+it('lets a caller rename the style hook of the default close button', () => {
+  render({
+    components: { Dialog, DialogClose },
+    template: `
+      <Dialog open>
+        <DialogClose aria-label="Dismiss settings" data-slot="special-close" />
+      </Dialog>
+    `,
+  })
+
+  expect(
+    screen.getByRole('button', { name: 'Dismiss settings' }),
+  ).toHaveAttribute('data-slot', 'special-close')
+})
+
 it('uses the supplied panel close label and calls its close handler', async () => {
   const onClose = vi.fn()
   render({
