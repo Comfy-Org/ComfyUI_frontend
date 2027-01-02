@@ -131,8 +131,10 @@ Loading a workflow with legacy `proxyWidgets` runs a one-way repair:
    - normalized legacy proxy entry;
    - projected legacy promoted-widget order;
    - host `widgets_values` value, preserving sparse holes. JSON saves a hole as
-     `null`, so `null` for an entry with no linked input is a hole, and the source
-     widget keeps its value;
+     `null`, so `null` is a hole when the entry has no linked input, or when this
+     migration created the linked input for another host of the same subgraph.
+     Each such host starts from the source widget's value. `null` for an input
+     that was already linked in the saved workflow is an explicit value;
    - repair strategy or failure reason;
    - whether the entry is a value widget or display-only preview exposure.
 4. Defer mutations until node IDs/entity IDs are stable and the subgraph graph
