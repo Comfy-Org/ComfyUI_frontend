@@ -146,6 +146,11 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   const mayReportSerializationFailure = createReportBudget()
   const mayReportCounterExhaustion = createReportBudget()
 
+  function releaseLateResultBookkeeping() {
+    staleAnonymousBudget = 0
+    retiredOpIds.clear()
+  }
+
   function observedFloor(): number {
     const floor = (deps.observedCounter() ?? -1) + 1
     return Number.isSafeInteger(floor) ? floor : 0
@@ -783,8 +788,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       detached = true
       try {
         drainOutstanding(notifyDetachSettlement)
-        staleAnonymousBudget = 0
-        retiredOpIds.clear()
+        releaseLateResultBookkeeping()
       } finally {
         try {
           unsubscribe()

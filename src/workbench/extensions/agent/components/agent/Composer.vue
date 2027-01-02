@@ -325,7 +325,8 @@ function draftSkillNeedsRefresh(
 ): boolean {
   if (!name || !enabled) return false
   if (epoch !== oldEpoch || enabled !== oldEnabled) return true
-  return name !== oldName && oldSection !== 'skills'
+  const pickedFromOpenSkillsMenuAlreadyRefreshedOnOpen = oldSection === 'skills'
+  return name !== oldName && !pickedFromOpenSkillsMenuAlreadyRefreshedOnOpen
 }
 
 watch(

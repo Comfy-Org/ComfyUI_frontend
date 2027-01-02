@@ -78,7 +78,10 @@ describe('formatWorkflowSyncErrorDetail', () => {
     const result = formatWorkflowSyncErrorDetail(translate, hugeMessage)
 
     expect(result.startsWith('Your canvas is unchanged. (')).toBe(true)
-    expect(result.length).toBeLessThan(250)
+    expect(
+      result.length,
+      'the clamp is 200 characters including the ellipsis, well under the raw 5000',
+    ).toBeLessThan(250)
   })
 })
 

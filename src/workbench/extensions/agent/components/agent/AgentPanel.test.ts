@@ -6,7 +6,7 @@ import { defineComponent, nextTick, ref } from 'vue'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
-vi.hoisted(() => {
+vi.hoisted(function stubResizeObserverBeforeNodePreviewImportsConstructIt() {
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}
