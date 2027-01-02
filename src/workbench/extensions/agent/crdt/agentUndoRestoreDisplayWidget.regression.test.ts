@@ -1,7 +1,7 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
@@ -79,7 +79,7 @@ class PreviewSink extends LGraphNode {
   }
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
+function toWorkflowJson({ nodes, ...rest }: ISerializedGraph): WorkflowJSON {
   return {
     ...rest,
     nodes: nodes.map(({ flags, ...node }) => ({

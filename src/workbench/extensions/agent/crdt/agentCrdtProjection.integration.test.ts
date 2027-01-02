@@ -8,7 +8,7 @@ import {
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -180,7 +180,7 @@ function snapshot(graph: LGraph) {
 
 function bindAndCatchUp(
   graph: LGraph,
-  saved: ISerialisedGraph,
+  saved: ISerializedGraph,
   deps: ConstructorParameters<typeof AgentCrdtProjection>[1] = {},
   getGraph: () => LGraph = () => graph,
 ) {

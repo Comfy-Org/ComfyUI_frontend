@@ -1,16 +1,16 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { describe, expect, it } from 'vitest'
 
-import type { ISerialisedNode } from './litegraph'
+import type { ISerializedNode } from './litegraph'
 import { LGraph, LGraphNode } from './litegraph'
 
 function configuredWithMode(mode: unknown) {
   const graph = new LGraph()
   const node = new LGraphNode('Test Node')
   graph.add(node)
-  const info: Partial<ISerialisedNode> = { id: node.id, type: node.type }
+  const info: Partial<ISerializedNode> = { id: node.id, type: node.type }
   Reflect.set(info, 'mode', mode)
-  node.configure(info as ISerialisedNode)
+  node.configure(info as ISerializedNode)
   return node
 }
 

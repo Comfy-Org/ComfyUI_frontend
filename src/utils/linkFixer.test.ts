@@ -2,8 +2,8 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  ISerialisedGraph,
-  ISerialisedNode,
+  ISerializedGraph,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
@@ -15,8 +15,8 @@ import { useLinkStore } from '@/stores/linkStore'
 
 import { fixBadLinks } from './linkFixer'
 
-type SerializedInput = NonNullable<ISerialisedNode['inputs']>[number]
-type SerializedOutput = NonNullable<ISerialisedNode['outputs']>[number]
+type SerializedInput = NonNullable<ISerializedNode['inputs']>[number]
+type SerializedOutput = NonNullable<ISerializedNode['outputs']>[number]
 
 function createInput(link: number | null): SerializedInput {
   return {
@@ -42,7 +42,7 @@ function createNode({
   id: number
   inputs?: SerializedInput[]
   outputs?: SerializedOutput[]
-}): ISerialisedNode {
+}): ISerializedNode {
   return {
     id,
     type: 'TestNode',
@@ -60,9 +60,9 @@ function createGraph({
   nodes,
   links,
 }: {
-  nodes: ISerialisedNode[]
+  nodes: ISerializedNode[]
   links: (SerializedLLinkArray | null)[]
-}): Omit<ISerialisedGraph, 'links'> & {
+}): Omit<ISerializedGraph, 'links'> & {
   links: (SerializedLLinkArray | null)[]
 } {
   return {

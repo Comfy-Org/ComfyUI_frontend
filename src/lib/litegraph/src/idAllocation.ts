@@ -8,9 +8,9 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
-  ISerialisedGroup,
-  ISerialisedNode,
-  SerialisableLLink,
+  ISerializedGroup,
+  ISerializedNode,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 
 export interface LGraphState {
@@ -39,7 +39,7 @@ export function createLGraphState(): LGraphState {
 
 export function collectReservedNodeIds(
   rootGraph: Pick<LGraph, 'nodes' | 'subgraphs'>,
-  rootNodes?: ISerialisedNode[] | null,
+  rootNodes?: ISerializedNode[] | null,
 ): Set<NodeId> {
   return new Set([
     ...(rootNodes ?? []).map((node) => toNodeId(node.id)),
@@ -51,7 +51,7 @@ export function collectReservedNodeIds(
 
 export function collectReservedGroupIds(
   graph: Pick<LGraph, 'groups' | 'subgraphs'>,
-  serializedGroups?: ISerialisedGroup[] | null,
+  serializedGroups?: ISerializedGroup[] | null,
 ): Set<number> {
   return new Set<number>([
     ...(serializedGroups ?? []).map((group) => group.id),
@@ -63,7 +63,7 @@ export function collectReservedGroupIds(
 
 export function collectReservedLinkIds(
   graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
-  serializedFloatingLinks?: SerialisableLLink[] | null,
+  serializedFloatingLinks?: SerializableLLink[] | null,
 ): Set<number> {
   return new Set([
     ...(serializedFloatingLinks ?? []).map((link) => link.id),

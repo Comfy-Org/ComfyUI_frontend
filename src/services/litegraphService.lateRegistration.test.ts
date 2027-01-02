@@ -1,7 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  ISerialisedNode,
-  SerialisableGraph,
+  ISerializedNode,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
@@ -57,7 +57,7 @@ function nodeDef(name: string): ComfyNodeDefV1 {
   }
 }
 
-function serializedNode(id: number, type: string): ISerialisedNode {
+function serializedNode(id: number, type: string): ISerializedNode {
   return {
     id,
     type,
@@ -73,12 +73,7 @@ function serializedNode(id: number, type: string): ISerialisedNode {
   }
 }
 
-/**
- * Two nodes of a type that is registered before the load, and one of a type
- * that is not registered until afterwards. The third node is what makes this a
- * mid-session install rather than a bare registry mutation.
- */
-const workflow = (): SerialisableGraph => ({
+const workflow = (): SerializableGraph => ({
   id: GRAPH_ID,
   version: 1,
   revision: 0,

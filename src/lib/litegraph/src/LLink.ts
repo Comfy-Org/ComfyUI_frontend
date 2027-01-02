@@ -11,7 +11,7 @@ import {
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type {
-  CanvasColour,
+  CanvasColor,
   ISlotType,
   LinkSegment,
 } from '@comfyorg/graph-model/interfaces'
@@ -32,7 +32,7 @@ import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   Serializable,
-  SerialisableLLink,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
 import type {
@@ -140,7 +140,7 @@ type BasicReadonlyNetwork = Pick<
 >
 
 // this is the class in charge of storing link information
-export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
+export class LLink implements LinkSegment, Serializable<SerializableLLink> {
   static _drawDebug = false
 
   /**
@@ -248,13 +248,13 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
   /** @inheritdoc */
   _dragging?: boolean
 
-  private _color?: CanvasColour | null
+  private _color?: CanvasColor | null
   /** Custom color for this link only */
-  public get color(): CanvasColour | null | undefined {
+  public get color(): CanvasColor | null | undefined {
     return this._color
   }
 
-  public set color(value: CanvasColour) {
+  public set color(value: CanvasColor) {
     this._color = value === '' ? null : value
   }
 
@@ -321,7 +321,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
    * @param data Serialized LLink data to create the link from
    * @returns A new LLink
    */
-  static create(data: SerialisableLLink): LLink {
+  static create(data: SerializableLLink): LLink {
     return new LLink(
       toLinkId(data.id),
       data.type,
@@ -620,8 +620,8 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
     ]
   }
 
-  asSerialisable(): SerialisableLLink {
-    const copy: SerialisableLLink = {
+  asSerialisable(): SerializableLLink {
+    const copy: SerializableLLink = {
       id: this.id,
       origin_id: serializeNodeId(this.origin_id),
       origin_slot: this.origin_slot,

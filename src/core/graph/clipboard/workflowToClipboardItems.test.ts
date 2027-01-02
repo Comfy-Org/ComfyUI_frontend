@@ -2,8 +2,8 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph,
+  ISerializedGraph,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
@@ -21,7 +21,7 @@ import { createUuidv4 } from '@/utils/uuid'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 
-function workflowV1(): SerialisableGraph {
+function workflowV1(): SerializableGraph {
   return {
     id: createUuidv4(),
     revision: 0,
@@ -113,7 +113,7 @@ describe('workflowToClipboardItems', () => {
   })
 
   it('normalizes legacy links and reroutes', () => {
-    const workflow: ISerialisedGraph = {
+    const workflow: ISerializedGraph = {
       id: createUuidv4(),
       revision: 0,
       version: 0.4,
@@ -145,7 +145,7 @@ describe('workflowToClipboardItems', () => {
   })
 
   it('carries 0.4 sidecar presentation onto object links', () => {
-    const workflow = fromPartial<ISerialisedGraph>({
+    const workflow = fromPartial<ISerializedGraph>({
       id: createUuidv4(),
       version: 0.4,
       nodes: [],
@@ -173,7 +173,7 @@ describe('workflowToClipboardItems', () => {
   })
 
   it('tolerates a legacy workflow with no links', () => {
-    const workflow = fromPartial<ISerialisedGraph>({
+    const workflow = fromPartial<ISerializedGraph>({
       id: createUuidv4(),
       version: 0.4,
       nodes: [],

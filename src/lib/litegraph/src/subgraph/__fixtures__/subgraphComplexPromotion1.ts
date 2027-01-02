@@ -1,4 +1,4 @@
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 
 import {
   SUBGRAPH_INPUT_ID,
@@ -324,4 +324,4 @@ export const subgraphComplexPromotion1 = {
     frontendVersion: '1.42.3',
   },
   version: 0.4,
-} as const as unknown as ISerialisedGraph
+} as const as unknown as ISerializedGraph

@@ -5,7 +5,7 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -151,7 +151,7 @@ function setWidget(node: LGraphNode, name: string, value: number): void {
   widget.value = value
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
+function toWorkflowJson({ nodes, ...rest }: ISerializedGraph): WorkflowJSON {
   return {
     ...rest,
     nodes: nodes.map(({ flags, ...node }) => ({

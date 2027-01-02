@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -40,7 +40,7 @@ function restoreWidgetValue(
     order: 0,
     mode: 0,
     widgets_values: [value],
-  } satisfies ISerialisedNode)
+  } satisfies ISerializedNode)
 }
 
 const cases = [

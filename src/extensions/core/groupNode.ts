@@ -1,6 +1,6 @@
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyNode,
   ComfyWorkflowJSON,
@@ -88,7 +88,7 @@ interface GroupNodeConfigEntry {
 
 interface GroupNodeData extends Partial<
   Pick<
-    ISerialisedNode,
+    ISerializedNode,
     'type' | 'title' | 'inputs' | 'outputs' | 'widgets_values'
   >
 > {

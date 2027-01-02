@@ -10,7 +10,7 @@ import type {
   IPinnable,
   Positionable,
 } from '@comfyorg/graph-model/interfaces'
-import type { ISerialisedGroup } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGroup } from '@comfyorg/graph-model/serialisation'
 import {
   hexToRgb,
   luminance,
@@ -297,7 +297,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this.pin(false)
   }
 
-  configure(o: ISerialisedGroup): void {
+  configure(o: ISerializedGroup): void {
     this.id = toGroupId(o.id)
     this.title = o.title
     const [x, y, width, height] = o.bounding
@@ -306,7 +306,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this.flags = o.flags || this.flags
   }
 
-  serialize(): ISerialisedGroup {
+  serialize(): ISerializedGroup {
     const b = this._bounding
     return {
       id: this.id,

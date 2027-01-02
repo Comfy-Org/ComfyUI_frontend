@@ -1,6 +1,6 @@
 import fs from 'fs'
 
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import {
   validateComfyWorkflow,
   zClipboardItems,
@@ -445,7 +445,7 @@ describe('zClipboardItems', () => {
       flags: {},
       order: 0,
       mode: 0,
-    } satisfies ISerialisedNode
+    } satisfies ISerializedNode
     const nested = createTestSubgraphData({ nodes: [node] })
     const subgraph = createTestSubgraphData({
       nodes: [node, { ...node, id: 99, properties: { retained: 7 } }],

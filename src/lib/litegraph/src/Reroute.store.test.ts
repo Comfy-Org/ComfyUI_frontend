@@ -1,6 +1,6 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 
@@ -190,7 +190,7 @@ describe('Reroute ↔ rerouteStore integration', () => {
     LiteGraph.registerNodeType('dummy', LGraphNode)
     const data = structuredClone(
       duplicateSubgraphNodeIds,
-    ) as unknown as SerialisableGraph
+    ) as unknown as SerializableGraph
     const [a, b] = data.definitions!.subgraphs!
     a.reroutes = [{ id: 1, pos: [0, 0], linkIds: [1] }]
     a.links![0].parentId = toRerouteId(1)

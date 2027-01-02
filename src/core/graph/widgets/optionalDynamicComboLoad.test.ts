@@ -1,6 +1,6 @@
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { assert, beforeEach, describe, expect, test } from 'vitest'
 
@@ -63,7 +63,7 @@ class MaskSource extends LGraphNode {
  * A node saved on mask_count "1" by a frontend that does not write the
  * unlinked selector socket, so `inputs` lists only the children.
  */
-function savedOnOneMask(): SerialisableGraph {
+function savedOnOneMask(): SerializableGraph {
   return {
     id: 'ab000000-0000-4000-8000-0000000a1fa0',
     version: 1,

@@ -1,4 +1,4 @@
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 
 import {
   SUBGRAPH_INPUT_ID,
@@ -10,7 +10,7 @@ import {
  * plus two duplicate links sharing the same connection tuple.
  * Tests that configure() rejects persisted duplicates.
  */
-export const duplicateLinksRoot: SerialisableGraph = {
+export const duplicateLinksRoot: SerializableGraph = {
   id: 'dd000000-0000-4000-8000-000000000001',
   version: 1,
   revision: 0,
@@ -74,7 +74,7 @@ export const duplicateLinksRoot: SerialisableGraph = {
   ],
 }
 
-export const conflictingOriginLinksRoot: SerialisableGraph = {
+export const conflictingOriginLinksRoot: SerializableGraph = {
   id: 'dd000000-0000-4000-8000-000000000004',
   version: 1,
   revision: 0,
@@ -148,7 +148,7 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
  * from slot 0 to slot 1. Link 1 is valid (referenced by input.link),
  * link 2 is a duplicate with the original (pre-shift) target_slot.
  */
-export const duplicateLinksSlotShift: SerialisableGraph = {
+export const duplicateLinksSlotShift: SerializableGraph = {
   id: 'dd000000-0000-4000-8000-000000000002',
   version: 1,
   revision: 0,
@@ -212,7 +212,7 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
  * duplicate links. Tests that configure() rejects persisted duplicates inside
  * subgraph definitions during root-level configure.
  */
-export const duplicateLinksSubgraph: SerialisableGraph = {
+export const duplicateLinksSubgraph: SerializableGraph = {
   id: 'dd000000-0000-4000-8000-000000000003',
   version: 1,
   revision: 0,

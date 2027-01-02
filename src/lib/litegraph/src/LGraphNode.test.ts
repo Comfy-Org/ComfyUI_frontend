@@ -10,7 +10,7 @@ import { assert, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 import type {
   INodeInputSlot,
-  ISerialisedNode,
+  ISerializedNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
@@ -35,8 +35,8 @@ interface NodeConstructorWithSlotOffset {
 }
 
 function getMockISerializedNode(
-  data: Partial<ISerialisedNode>,
-): ISerialisedNode {
+  data: Partial<ISerializedNode>,
+): ISerializedNode {
   return Object.assign(
     {
       id: 0,
@@ -169,7 +169,7 @@ describe('LGraphNode', () => {
     expect(json.pos).toEqual([10, 20])
     expect(json.size).toEqual([30, 40])
 
-    const configureData: ISerialisedNode = {
+    const configureData: ISerializedNode = {
       id: node.id,
       type: node.type,
       pos: [50, 60],

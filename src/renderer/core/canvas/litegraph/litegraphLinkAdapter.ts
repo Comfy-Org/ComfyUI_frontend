@@ -12,7 +12,7 @@ import {
   LinkMarkerShape,
   LinkRenderType,
 } from '@comfyorg/graph-model/globalEnums'
-import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
+import type { CanvasColor } from '@comfyorg/graph-model/interfaces'
 import type {
   PointTuple as Point,
   Point2D as PointObj,
@@ -46,8 +46,8 @@ export interface LinkRenderContext {
   highlightedLinks: Set<string | number>
 
   // Colors
-  defaultLinkColor: CanvasColour
-  linkTypeColors: Record<string, CanvasColour>
+  defaultLinkColor: CanvasColor
+  linkTypeColors: Record<string, CanvasColor>
 
   // Pattern for disabled links (optional)
   disabledPattern?: CanvasPattern | null
@@ -179,7 +179,7 @@ export class LitegraphLinkAdapter {
    * Convert color map to ensure all values are strings
    */
   private convertColorMap(
-    colors: Record<string, CanvasColour>,
+    colors: Record<string, CanvasColor>,
   ): Record<string, string> {
     const result: Record<string, string> = {}
     for (const [key, value] of Object.entries(colors)) {
@@ -225,7 +225,7 @@ export class LitegraphLinkAdapter {
     link: LLink | null,
     skip_border: boolean,
     flow: number | boolean | null,
-    color: CanvasColour | null,
+    color: CanvasColor | null,
     start_dir: LinkDirection,
     end_dir: LinkDirection,
     context: LinkRenderContext,
@@ -363,7 +363,7 @@ export class LitegraphLinkAdapter {
     ctx: CanvasRenderingContext2D,
     from: Readonly<Point>,
     to: Readonly<Point>,
-    color: CanvasColour,
+    color: CanvasColor,
     startDir: LinkDirection,
     endDir: LinkDirection,
     context: LinkRenderContext,

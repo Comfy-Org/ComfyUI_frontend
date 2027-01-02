@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
@@ -55,7 +55,7 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
 
 function addWidgetsFromSerializedValues(
   this: LGraphNode,
-  info: ISerialisedNode,
+  info: ISerializedNode,
 ) {
   if (!this.has_errors || !info.widgets_values) return
 

@@ -4,7 +4,7 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -105,7 +105,7 @@ const CATALOG: WidgetCatalog = {
   },
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
+function toWorkflowJson({ nodes, ...rest }: ISerializedGraph): WorkflowJSON {
   return {
     ...rest,
     nodes: nodes.map(({ flags, ...node }) => ({

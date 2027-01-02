@@ -18,7 +18,7 @@ import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   ExportedSubgraphInstance,
-  ISerialisedNode,
+  ISerializedNode,
   SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
 import type {
@@ -1219,11 +1219,11 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     ctx.restore()
   }
 
-  override serialize(): ISerialisedNode {
+  override serialize(): ISerializedNode {
     return this.serializeFromStoreState(this._state)
   }
 
-  override serializeFromStoreState(state: NodeState): ISerialisedNode {
+  override serializeFromStoreState(state: NodeState): ISerializedNode {
     const serialized = super.serializeFromStoreState(state)
     const serializedProperties = { ...serialized.properties }
     const rootGraphId = this.rootGraph.id

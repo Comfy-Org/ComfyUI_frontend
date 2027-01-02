@@ -1,5 +1,5 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -93,7 +93,7 @@ function addNodes(target: LGraph | Subgraph, root: LGraph, fakes: FakeNode[]) {
     node.mode = fake.mode ?? LGraphEventMode.ALWAYS
     node.isVirtualNode = fake.isVirtualNode
     if (fake.serializedType) {
-      node.last_serialization = fromPartial<ISerialisedNode>({
+      node.last_serialization = fromPartial<ISerializedNode>({
         type: fake.serializedType,
       })
     }

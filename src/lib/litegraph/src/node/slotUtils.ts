@@ -2,8 +2,8 @@ import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { SharedIntersection } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput,
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
 } from '@comfyorg/graph-model/serialisation'
 import type {
   IWidgetInputSlot,
@@ -14,8 +14,8 @@ import type {
 import { inputLinkId, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 
 type CommonIoSlotProps = SharedIntersection<
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput
+  ISerializableNodeInput,
+  ISerializableNodeOutput
 >
 
 function serializesLegacyLinkPresence(
@@ -61,7 +61,7 @@ export function inputAsSerializable(
   slot: INodeInputSlot,
   node: LGraphNode,
   slotIndex: number,
-): ISerialisableNodeInput {
+): ISerializableNodeInput {
   const widgetOrPos = slot.widget
     ? { widget: { name: slot.widget.name } }
     : { pos: slot.pos }
@@ -80,7 +80,7 @@ export function outputAsSerializable(
   slot: INodeOutputSlot,
   node: LGraphNode,
   slotIndex: number,
-): ISerialisableNodeOutput {
+): ISerializableNodeOutput {
   const { pos, slot_index, widget } = slot
   // Output widgets do not exist in Litegraph; this is a temporary downstream workaround.
   const outputWidget = widget ? { widget: { name: widget.name } } : null

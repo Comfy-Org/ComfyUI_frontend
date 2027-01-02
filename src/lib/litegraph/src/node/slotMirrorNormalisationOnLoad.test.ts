@@ -1,8 +1,8 @@
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  ISerialisedGraph,
-  SerialisableGraph,
+  ISerializedGraph,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -31,7 +31,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
  * is built on the same three corruptions.
  */
 
-const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
+const CORRUPT_WORKFLOW = fromPartial<ISerializedGraph>({
   last_node_id: 3,
   last_link_id: 99,
   version: 0.4,
@@ -103,7 +103,7 @@ class SinkNode extends LGraphNode {
   }
 }
 
-function load(data: ISerialisedGraph | SerialisableGraph) {
+function load(data: ISerializedGraph | SerializableGraph) {
   const graph = new LGraph()
   graph.configure(structuredClone(data))
   return graph

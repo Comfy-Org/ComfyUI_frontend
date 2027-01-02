@@ -8,8 +8,8 @@ import {
 import type { WidgetCatalog, WorkflowNode } from '@comfyorg/comfy-multi-player'
 import type {
   ExportedSubgraph,
-  ISerialisedNode,
-  SerialisableLLink,
+  ISerializedNode,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import { assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
@@ -39,8 +39,8 @@ const CATALOG: WidgetCatalog = {
 function interiorNode(
   id: number,
   type = 'dummy',
-  extra: Partial<ISerialisedNode> = {},
-): ISerialisedNode {
+  extra: Partial<ISerializedNode> = {},
+): ISerializedNode {
   return {
     id,
     type,
@@ -59,7 +59,7 @@ function interiorLink(
   id: number,
   origin: number,
   target: number,
-): SerialisableLLink {
+): SerializableLLink {
   return {
     id,
     origin_id: origin,

@@ -13,7 +13,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type {
   DefaultConnectionColors,
   Positionable,
-  CanvasColour,
+  CanvasColor,
 } from '@comfyorg/graph-model/interfaces'
 import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -135,7 +135,7 @@ export abstract class SubgraphIONodeBase<
     return this.isPointerOver ? 2.5 : 2
   }
 
-  protected get sideStrokeStyle(): CanvasColour {
+  protected get sideStrokeStyle(): CanvasColor {
     return this.isPointerOver ? 'white' : '#efefef'
   }
 

@@ -1,12 +1,12 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraph,
-  ISerialisedGroup,
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph,
-  SerialisableLLink,
-  SerialisableReroute,
+  ISerializedGroup,
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph,
+  SerializableLLink,
+  SerializableReroute,
 } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -62,7 +62,7 @@ class DummyNode extends LGraphNode {
  * `title` records which scope and which original ID a node came from, so a
  * remapped reference can be traced back to the entity it used to name.
  */
-function sourceNode(scope: string): ISerialisedNode {
+function sourceNode(scope: string): ISerializedNode {
   return {
     id: 7,
     type: 'dummy',
@@ -78,7 +78,7 @@ function sourceNode(scope: string): ISerialisedNode {
   }
 }
 
-function targetNode(scope: string): ISerialisedNode {
+function targetNode(scope: string): ISerializedNode {
   return {
     id: 8,
     type: 'dummy',
@@ -98,7 +98,7 @@ function instanceNode(
   id: number,
   definitionId: string,
   scope: string,
-): ISerialisedNode {
+): ISerializedNode {
   return {
     id,
     type: definitionId,
@@ -112,7 +112,7 @@ function instanceNode(
   }
 }
 
-function collidingLink(): SerialisableLLink {
+function collidingLink(): SerializableLLink {
   return {
     id: COLLIDING_ENTITY_ID,
     origin_id: 7,
@@ -124,7 +124,7 @@ function collidingLink(): SerialisableLLink {
   }
 }
 
-function collidingReroute(): SerialisableReroute {
+function collidingReroute(): SerializableReroute {
   return {
     id: COLLIDING_ENTITY_ID,
     pos: [200, 30],
@@ -132,7 +132,7 @@ function collidingReroute(): SerialisableReroute {
   }
 }
 
-function collidingGroup(scope: string): ISerialisedGroup {
+function collidingGroup(scope: string): ISerializedGroup {
   return {
     id: COLLIDING_ENTITY_ID,
     title: `${scope} group`,
@@ -182,7 +182,7 @@ function definition(
  * nest C, so C is shared. Root, A, B and C all claim nodes 7/8, link 1,
  * reroute 1 and group 1.
  */
-function collidingWorkflow(): SerialisableGraph {
+function collidingWorkflow(): SerializableGraph {
   return {
     id: ROOT_ID,
     version: 1,
@@ -214,7 +214,7 @@ function collidingWorkflow(): SerialisableGraph {
   }
 }
 
-function load(data: SerialisableGraph | ISerialisedGraph): LGraph {
+function load(data: SerializableGraph | ISerializedGraph): LGraph {
   const graph = new LGraph()
   registerTestSubgraphNodeTypes(graph)
   graph.configure(data)
@@ -371,7 +371,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       'linkExtensions',
     ])
 
-    const withoutExtra = (data: ISerialisedGraph) =>
+    const withoutExtra = (data: ISerializedGraph) =>
       JSON.stringify({ ...data, extra: {} })
     expect(withoutExtra(second)).toEqual(withoutExtra(first))
 

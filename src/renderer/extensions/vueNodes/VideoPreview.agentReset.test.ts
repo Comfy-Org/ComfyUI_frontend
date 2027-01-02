@@ -2,7 +2,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import { mint } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { render, screen, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import {
@@ -94,7 +94,7 @@ const i18n = createI18n({
   messages: { en: enMessages },
 })
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
+function toWorkflowJson({ nodes, ...rest }: ISerializedGraph): WorkflowJSON {
   return {
     ...rest,
     nodes: nodes.map(({ flags, ...node }) => ({
@@ -185,7 +185,7 @@ function renderCanvasHost(graph: LGraph) {
   }
 }
 
-function bindProjection(graph: LGraph, saved: ISerialisedGraph) {
+function bindProjection(graph: LGraph, saved: ISerializedGraph) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
@@ -217,7 +217,7 @@ function bindProjection(graph: LGraph, saved: ISerialisedGraph) {
    * flushes -- against a reinstated eager clear two of them fail with the gap
    * and only one without it.
    */
-  const replaceLineage = async (replacement: ISerialisedGraph) => {
+  const replaceLineage = async (replacement: ISerializedGraph) => {
     projection.replaceOnNextFrame(WORKFLOW_ID)
     await nextTick()
     const successor = new FollowerDoc()

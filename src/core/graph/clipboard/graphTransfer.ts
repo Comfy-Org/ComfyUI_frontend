@@ -14,7 +14,7 @@ import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ClipboardItems,
-  ISerialisedNode,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -347,7 +347,7 @@ function createClipboardSubgraphs(context: ClipboardPasteContext): void {
 function recordDocumentSlots(
   context: ClipboardPasteContext,
   node: LGraphNode,
-  info: ISerialisedNode,
+  info: ISerializedNode,
 ): void {
   const { documentSlotNames, targetNameByLink } = context
   for (const [name, linkId] of detachSerializedLinks(info))
@@ -375,7 +375,7 @@ export function liveSlotByName(
 
 function configurePastedSubgraphNode(
   node: LGraphNode,
-  info: ISerialisedNode,
+  info: ISerializedNode,
 ): void {
   if (!(node instanceof SubgraphNode)) return
 

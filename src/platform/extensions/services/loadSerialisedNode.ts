@@ -1,5 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -12,7 +12,7 @@ import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingM
 export function createMissingNode(
   type: string,
   title = '',
-  serialization?: ISerialisedNode,
+  serialization?: ISerializedNode,
 ) {
   const node = new LGraphNode(title, type)
   node.has_errors = true
@@ -22,7 +22,7 @@ export function createMissingNode(
 
 export function loadSerializedNode(
   graph: LGraph,
-  info: ISerialisedNode | { configuredNode: LGraphNode },
+  info: ISerializedNode | { configuredNode: LGraphNode },
   {
     resetInvalidValues = false,
     snapTo = LiteGraph.alwaysSnapToGrid ? graph.getSnapToGridSize() : 0,

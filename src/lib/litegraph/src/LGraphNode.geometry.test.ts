@@ -1,5 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -348,7 +348,7 @@ describe('configuring geometry from a saved node', () => {
     graph.add(node)
     node.pos = [10, 20]
     node.size = [300, 120]
-    const saved: ISerialisedNode = JSON.parse(
+    const saved: ISerializedNode = JSON.parse(
       JSON.stringify({ id: node.id, type: 'test', pos: [40], size: [500] }),
     )
 

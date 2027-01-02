@@ -1,4 +1,4 @@
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 
 import {
   SUBGRAPH_INPUT_ID,
@@ -179,4 +179,4 @@ export const nestedSubgraphProxyWidgets = {
       },
     ],
   },
-} as const satisfies SerialisableGraph
+} as const satisfies SerializableGraph

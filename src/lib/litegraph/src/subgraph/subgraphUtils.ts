@@ -13,8 +13,8 @@ import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
-  ISerialisedNode,
-  SerialisableLLink,
+  ISerializedNode,
+  SerializableLLink,
   SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
 import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
@@ -222,7 +222,7 @@ export function getBoundaryLinks(
   }
 }
 
-export function multiClone(nodes: Iterable<LGraphNode>): ISerialisedNode[] {
+export function multiClone(nodes: Iterable<LGraphNode>): ISerializedNode[] {
   return Array.from(nodes, (node) => structuredClone(node.serialize()))
 }
 
@@ -284,10 +284,10 @@ export function groupResolvedByOutput(
   return groupedByOutput
 }
 function mapReroutes(
-  link: SerialisableLLink,
+  link: SerializableLLink,
   reroutes: Map<RerouteId, Reroute>,
 ) {
-  let child: SerialisableLLink | Reroute = link
+  let child: SerializableLLink | Reroute = link
   let nextReroute =
     child.parentId === undefined
       ? undefined
@@ -308,7 +308,7 @@ function mapReroutes(
 
 export function mapSubgraphInputsAndLinks(
   resolvedInputLinks: ResolvedConnection[],
-  links: SerialisableLLink[],
+  links: SerializableLLink[],
   reroutes: Map<RerouteId, Reroute>,
 ): SubgraphIO[] {
   // Group matching links
@@ -318,7 +318,7 @@ export function mapSubgraphInputsAndLinks(
   const inputs: SubgraphIO[] = []
 
   for (const [, connections] of groupedByOutput) {
-    const inputLinks: SerialisableLLink[] = []
+    const inputLinks: SerializableLLink[] = []
 
     // Create serialized links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
@@ -390,7 +390,7 @@ export function mapSubgraphInputsAndLinks(
  */
 export function mapSubgraphOutputsAndLinks(
   resolvedOutputLinks: ResolvedConnection[],
-  links: SerialisableLLink[],
+  links: SerializableLLink[],
   reroutes: Map<RerouteId, Reroute>,
 ): SubgraphIO[] {
   // Group matching links
@@ -399,7 +399,7 @@ export function mapSubgraphOutputsAndLinks(
   const outputs: SubgraphIO[] = []
 
   for (const [, connections] of groupedByOutput) {
-    const outputLinks: SerialisableLLink[] = []
+    const outputLinks: SerializableLLink[] = []
 
     // Create serialized links for all links (will be recreated in subgraph)
     for (const resolved of connections) {

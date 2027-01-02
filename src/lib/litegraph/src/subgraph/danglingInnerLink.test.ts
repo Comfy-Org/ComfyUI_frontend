@@ -3,8 +3,8 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraph,
-  ISerialisedNode,
-  SerialisableLLink,
+  ISerializedNode,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import {
   assert,
@@ -57,7 +57,7 @@ class ShrunkHostNode extends LGraphNode {
     this.addInput(KEPT, 'number')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = (data.inputs ?? []).filter((input) => input.name === KEPT)
     super.configure(data)
   }
@@ -69,7 +69,7 @@ class DuplicateNameHostNode extends LGraphNode {
     this.addInput(KEPT, 'number')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = (data.inputs ?? []).slice(0, 1)
     super.configure(data)
   }
@@ -84,7 +84,7 @@ class EmptyHostNode extends LGraphNode {
     super(title ?? 'EmptyHost')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = []
     super.configure(data)
   }
@@ -97,7 +97,7 @@ class BothSidesShrunkNode extends LGraphNode {
     this.addOutput(KEPT, 'number')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = (data.inputs ?? []).filter((input) => input.name === KEPT)
     data.outputs = (data.outputs ?? []).filter((output) => output.name === KEPT)
     super.configure(data)
@@ -105,7 +105,7 @@ class BothSidesShrunkNode extends LGraphNode {
 }
 
 class RenamingSinkNode extends LGraphNode {
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = (data.inputs ?? []).map((input) => ({ ...input, name: 'in' }))
     super.configure(data)
   }
@@ -139,9 +139,9 @@ beforeEach(() => {
 function serializedNode(
   id: number,
   type: string,
-  inputs: ISerialisedNode['inputs'],
-  outputs: ISerialisedNode['outputs'],
-): ISerialisedNode {
+  inputs: ISerializedNode['inputs'],
+  outputs: ISerializedNode['outputs'],
+): ISerializedNode {
   return {
     id,
     type,
@@ -158,17 +158,17 @@ function serializedNode(
 
 function link(
   id: number,
-  origin_id: SerialisableLLink['origin_id'],
+  origin_id: SerializableLLink['origin_id'],
   origin_slot: number,
-  target_id: SerialisableLLink['target_id'],
+  target_id: SerializableLLink['target_id'],
   target_slot: number,
-): SerialisableLLink {
+): SerializableLLink {
   return { id, origin_id, origin_slot, target_id, target_slot, type: 'number' }
 }
 
 interface HostOptions {
   hostType: string
-  hostInputs?: ISerialisedNode['inputs']
+  hostInputs?: ISerializedNode['inputs']
   boundaryOriginSlot?: number
   boundaryLinkIds?: number[]
 }
@@ -422,7 +422,7 @@ describe('links the prune deliberately leaves alone', () => {
 
 describe('a link whose endpoint node does not exist', () => {
   function definitionWithOutputLink(
-    outputLink: SerialisableLLink,
+    outputLink: SerializableLLink,
   ): ExportedSubgraph {
     return createTestSubgraphData({
       nodes: [

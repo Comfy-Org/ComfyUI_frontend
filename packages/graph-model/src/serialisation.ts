@@ -59,28 +59,28 @@ interface SerializableGraphState {
   lastRerouteId: number
 }
 
-export interface SerialisableGraph extends BaseExportedGraph {
+export interface SerializableGraph extends BaseExportedGraph {
   /** Schema version.  @remarks Version bump should add to const union, which is used to narrow type during deserialize. */
   version: 0 | 1
   state: SerializableGraphState
-  groups?: ISerialisedGroup[]
-  nodes?: ISerialisedNode[]
-  links?: SerialisableLLink[]
-  floatingLinks?: SerialisableLLink[]
-  reroutes?: SerialisableReroute[]
+  groups?: ISerializedGroup[]
+  nodes?: ISerializedNode[]
+  links?: SerializableLLink[]
+  floatingLinks?: SerializableLLink[]
+  reroutes?: SerializableReroute[]
   extra?: LGraphExtra
 }
 
 type ExtensionPayload = Record<string, unknown>
 
-export type ISerialisableNodeInput = Omit<
+export type ISerializableNodeInput = Omit<
   INodeInputSlot,
   'boundingRect' | 'widget' | 'link'
 > & {
   link?: number | null
   widget?: { name: string }
 }
-export type ISerialisableNodeOutput = Omit<
+export type ISerializableNodeOutput = Omit<
   INodeOutputSlot,
   'boundingRect' | '_data' | 'links'
 > & {
@@ -89,7 +89,7 @@ export type ISerialisableNodeOutput = Omit<
 }
 
 /** Serialized LGraphNode */
-export interface ISerialisedNode {
+export interface ISerializedNode {
   title?: string
   id: SerializedNodeId
   type: string
@@ -98,8 +98,8 @@ export interface ISerialisedNode {
   flags: INodeFlags
   order: number
   mode: number
-  outputs?: ISerialisableNodeOutput[]
-  inputs?: ISerialisableNodeInput[]
+  outputs?: ISerializableNodeOutput[]
+  inputs?: ISerializableNodeInput[]
   properties?: Dictionary<NodeProperty | undefined>
   shape?: RenderShape
   boxcolor?: string
@@ -119,7 +119,7 @@ export interface ISerialisedNode {
 
 /** Properties of nodes that are used by subgraph instances. */
 type NodeSubgraphSharedProps = Omit<
-  ISerialisedNode,
+  ISerializedNode,
   'properties' | 'showAdvanced'
 >
 
@@ -138,13 +138,13 @@ export interface ExportedSubgraphInstance extends NodeSubgraphSharedProps {
  * Original implementation from static litegraph.d.ts
  * Maintained for backwards compat
  */
-export interface ISerialisedGraph extends BaseExportedGraph {
+export interface ISerializedGraph extends BaseExportedGraph {
   last_node_id: SerializedNodeId
   last_link_id: number
-  nodes: ISerialisedNode[]
+  nodes: ISerializedNode[]
   links: SerializedLLinkArray[]
-  floatingLinks?: SerialisableLLink[]
-  groups: ISerialisedGroup[]
+  floatingLinks?: SerializableLLink[]
+  groups: ISerializedGroup[]
   version: LiteGraphGlobal['VERSION']
   extra?: LGraphExtra
 }
@@ -153,7 +153,7 @@ export interface ISerialisedGraph extends BaseExportedGraph {
  * Defines a subgraph and its contents.
  * Can be referenced multiple times in a schema.
  */
-export interface ExportedSubgraph extends SerialisableGraph {
+export interface ExportedSubgraph extends SerializableGraph {
   /** The display name of the subgraph. */
   name: string
   /** Optional category for organizing subgraph blueprints in the node library. */
@@ -195,7 +195,7 @@ export interface ExposedWidget {
 }
 
 /** Serialized LGraphGroup */
-export interface ISerialisedGroup {
+export interface ISerializedGroup {
   id: number
   title: string
   bounding: number[]
@@ -206,14 +206,14 @@ export interface ISerialisedGroup {
 
 /** Items copied from the canvas */
 export interface ClipboardItems {
-  nodes?: ISerialisedNode[]
-  groups?: ISerialisedGroup[]
-  reroutes?: SerialisableReroute[]
-  links?: SerialisableLLink[]
+  nodes?: ISerializedNode[]
+  groups?: ISerializedGroup[]
+  reroutes?: SerializableReroute[]
+  links?: SerializableLLink[]
   subgraphs?: ExportedSubgraph[]
 }
 
-export interface SerialisableReroute {
+export interface SerializableReroute {
   id: number
   parentId?: number
   pos: Point
@@ -221,7 +221,7 @@ export interface SerialisableReroute {
   floating?: FloatingRerouteSlot
 }
 
-export interface SerialisableLLink extends LinkPresentation {
+export interface SerializableLLink extends LinkPresentation {
   /** Link ID */
   id: number
   /** Output node ID */
@@ -243,3 +243,27 @@ export interface ExportedSubgraphIONode {
   bounding: [number, number, number, number]
   pinned?: boolean
 }
+
+/** @deprecated Use {@link ISerializableNodeInput}. */
+export type ISerialisableNodeInput = ISerializableNodeInput
+
+/** @deprecated Use {@link ISerializableNodeOutput}. */
+export type ISerialisableNodeOutput = ISerializableNodeOutput
+
+/** @deprecated Use {@link ISerializedGraph}. */
+export type ISerialisedGraph = ISerializedGraph
+
+/** @deprecated Use {@link ISerializedGroup}. */
+export type ISerialisedGroup = ISerializedGroup
+
+/** @deprecated Use {@link ISerializedNode}. */
+export type ISerialisedNode = ISerializedNode
+
+/** @deprecated Use {@link SerializableGraph}. */
+export type SerialisableGraph = SerializableGraph
+
+/** @deprecated Use {@link SerializableLLink}. */
+export type SerialisableLLink = SerializableLLink
+
+/** @deprecated Use {@link SerializableReroute}. */
+export type SerialisableReroute = SerializableReroute

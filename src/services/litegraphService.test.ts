@@ -16,8 +16,8 @@ import type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
   IContextMenuValue,
-  ISerialisedGraph,
-  ISerialisedNode,
+  ISerializedGraph,
+  ISerializedNode,
   LGraphCanvas,
 } from '@/lib/litegraph/src/litegraph'
 import {
@@ -1335,7 +1335,7 @@ describe('configuring a generated node from a saved payload', () => {
     )
   })
 
-  function savedNode(): ISerialisedNode {
+  function savedNode(): ISerializedNode {
     return {
       id: 7,
       type: nodeName,
@@ -1351,7 +1351,7 @@ describe('configuring a generated node from a saved payload', () => {
     }
   }
 
-  function savedGraph(id: string): ISerialisedGraph {
+  function savedGraph(id: string): ISerializedGraph {
     return {
       id,
       revision: 0,

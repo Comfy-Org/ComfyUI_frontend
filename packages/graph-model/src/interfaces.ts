@@ -46,7 +46,10 @@ export type SharedIntersection<T1, T2> = {
   [P in keyof T2 as P extends keyof T1 ? P : never]: T2[P]
 }
 
-export type CanvasColour = string | CanvasGradient | CanvasPattern
+export type CanvasColor = string | CanvasGradient | CanvasPattern
+
+/** @deprecated Use {@link CanvasColor}. */
+export type CanvasColour = CanvasColor
 
 export interface ColorStop {
   readonly offset: number
@@ -211,8 +214,8 @@ export interface INodeSlot extends HasBoundingRect {
   dir?: LinkDirection
   removable?: boolean
   shape?: RenderShape
-  color_off?: CanvasColour
-  color_on?: CanvasColour
+  color_off?: CanvasColor
+  color_on?: CanvasColor
   locked?: boolean
   nameLocked?: boolean
   pos?: Point
@@ -239,8 +242,8 @@ export interface INodeFlags {
 }
 
 export interface DefaultConnectionColors {
-  getConnectedColor(type: ISlotType): CanvasColour
-  getDisconnectedColor(type: ISlotType): CanvasColour
+  getConnectedColor(type: ISlotType): CanvasColor
+  getDisconnectedColor(type: ISlotType): CanvasColor
 }
 
 export type { SlotIndex } from './slotId'

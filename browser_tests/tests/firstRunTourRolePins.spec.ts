@@ -1,7 +1,7 @@
 import type {
   ExportedSubgraph,
-  ISerialisedNode,
-  SerialisableGraph,
+  ISerializedNode,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { templateApiFixture as test } from '@e2e/fixtures/templateApiFixture'
 import { expect } from '@playwright/test'
@@ -28,8 +28,8 @@ function pinnedRoles(pins: RolePins): [string, RolePin][] {
 
 /** Subgraph definitions nest, and so does the resolver's host-mapping. */
 function nodesOf(
-  graph: SerialisableGraph | ExportedSubgraph,
-): ISerialisedNode[] {
+  graph: SerializableGraph | ExportedSubgraph,
+): ISerializedNode[] {
   return [
     ...(graph.nodes ?? []),
     ...(graph.definitions?.subgraphs ?? []).flatMap(nodesOf),
@@ -37,7 +37,7 @@ function nodesOf(
 }
 
 /** Ids are graph-local, so a nested same-id node would satisfy a match-first lookup. */
-function matchingNodes(workflow: SerialisableGraph, id: number) {
+function matchingNodes(workflow: SerializableGraph, id: number) {
   return nodesOf(workflow).filter((node) => String(node.id) === String(id))
 }
 
@@ -55,7 +55,7 @@ test.describe('first-run tour role pins', { tag: '@workflow' }, () => {
         continue
       }
 
-      const workflow = (await response.json()) as SerialisableGraph
+      const workflow = (await response.json()) as SerializableGraph
       for (const [role, pin] of pinnedRoles(pins)) {
         const matches = matchingNodes(workflow, pin.id)
         expect(

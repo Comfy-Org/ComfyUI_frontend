@@ -7,7 +7,7 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type {
   Bounds,
@@ -109,7 +109,7 @@ function inputSlotMarkers(
 }
 
 function markInputSlots(
-  inputs: ISerialisedNode['inputs'],
+  inputs: ISerializedNode['inputs'],
   markerProperty: string,
 ): void {
   for (const [index, input] of (inputs ?? []).entries()) {
@@ -123,7 +123,7 @@ function markInputSlots(
 function cloneNodeForUnpack(
   node: LGraphNode,
   markerProperty: string,
-): ISerialisedNode {
+): ISerializedNode {
   const nodeInfo = structuredClone(node.serialize())
   markInputSlots(nodeInfo.inputs, markerProperty)
 
@@ -156,15 +156,15 @@ function cloneNodeForUnpack(
 function cloneNodesForUnpack(
   nodes: Iterable<LGraphNode>,
   markerProperty: string,
-): ISerialisedNode[] {
-  const clonedNodes: ISerialisedNode[] = []
+): ISerializedNode[] {
+  const clonedNodes: ISerializedNode[] = []
   for (const node of nodes) {
     clonedNodes.push(cloneNodeForUnpack(node, markerProperty))
   }
   return clonedNodes
 }
 
-function createNodeForUnpack(nodeInfo: ISerialisedNode, graph: LGraph) {
+function createNodeForUnpack(nodeInfo: ISerializedNode, graph: LGraph) {
   const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
     targetGraph: graph,
   })
@@ -191,14 +191,14 @@ export function findUnavailableSubgraphNodeType(
   }
 }
 
-function stripSerializedLinks(nodeInfo: ISerialisedNode) {
+function stripSerializedLinks(nodeInfo: ISerializedNode) {
   for (const input of nodeInfo.inputs ?? []) input.link = null
   for (const output of nodeInfo.outputs ?? []) output.links = []
 }
 
 function configuredInputSlots(
   node: LGraphNode,
-  nodeInfo: ISerialisedNode,
+  nodeInfo: ISerializedNode,
   markerProperty: string,
 ) {
   const configuredSlots = new Map<number, INodeInputSlot>()

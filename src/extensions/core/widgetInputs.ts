@@ -16,7 +16,7 @@ import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  ISerialisedNode,
+  ISerializedNode,
   ISlotType,
   LLink,
 } from '@/lib/litegraph/src/litegraph'
@@ -138,7 +138,7 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   override configure(
-    serializedNode: ISerialisedNode,
+    serializedNode: ISerializedNode,
     options?: Parameters<LGraphNode['configure']>[1],
   ) {
     const type = serializedNode.outputs?.[0]?.type

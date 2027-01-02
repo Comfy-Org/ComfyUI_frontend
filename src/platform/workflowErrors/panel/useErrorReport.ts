@@ -4,7 +4,7 @@ import { until } from '@vueuse/core'
 import { computed, reactive, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
@@ -16,7 +16,7 @@ import type { ErrorCardData } from './types'
 
 export interface SharedReportInputs {
   systemStats: SystemStats | null
-  workflow: ISerialisedGraph | null
+  workflow: ISerializedGraph | null
 }
 
 export async function collectReportInputs(): Promise<SharedReportInputs> {

@@ -12,10 +12,10 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph,
-  SerialisableLLink,
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import { useTelemetry } from '@comfyorg/telemetry'
 import cloneDeep from 'es-toolkit/compat/cloneDeep'
@@ -23,14 +23,14 @@ import cloneDeep from 'es-toolkit/compat/cloneDeep'
 import { useLinkStore } from '@/stores/linkStore'
 import type { EndpointUpdate } from '@/stores/linkStore'
 
-type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
+type ConfiguredGraph = (ISerializedGraph | SerializableGraph) &
   Partial<Pick<ExportedSubgraph, 'inputs' | 'outputs' | 'reroutes'>>
 
-type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
+type ConfiguredLink = SerializedLLinkArray | SerializableLLink
 
 export function normalizeConfiguredLink(
   link: ConfiguredLink,
-): SerialisableLLink {
+): SerializableLLink {
   if (!Array.isArray(link)) return link
   const [id, origin_id, origin_slot, target_id, target_slot, type] = link
   return { id, origin_id, origin_slot, target_id, target_slot, type }
@@ -172,7 +172,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
  * same numeric ids.
  */
 export function detachSerializedLinks(
-  nodeData: ISerialisedNode,
+  nodeData: ISerializedNode,
 ): Map<string, LinkId> {
   const linkByInputName = new Map<string, LinkId>()
   for (const input of nodeData.inputs ?? []) {
@@ -243,7 +243,7 @@ function reportUnrecoveredRejections(graph: LGraph, node: LGraphNode): void {
 /** Realigns group-widget child links before their widget values are restored. */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
-  nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>,
+  nodeData: Pick<ISerializedNode, 'id' | 'inputs'>,
 ): void {
   const { graph } = node
   if (!graph) return
@@ -267,7 +267,7 @@ interface RealignInputLinkSlotsOptions {
 export function realignInputLinkSlots(
   graph: LGraph,
   nodesData: Iterable<
-    readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]
+    readonly [NodeId, Pick<ISerializedNode, 'id' | 'inputs'>]
   >,
   { reportRejected = true }: RealignInputLinkSlotsOptions = {},
 ): void {

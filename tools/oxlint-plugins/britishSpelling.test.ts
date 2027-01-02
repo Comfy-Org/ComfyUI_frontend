@@ -13,15 +13,15 @@ new RuleTester({
     {
       name: 'contracts this file does not declare, and American spellings',
       code: `
-import { ISerialisedNode } from '@/lib/litegraph'
-import type { SerialisableGraph as Graph } from '@/lib/litegraph'
+import { ISerializedNode } from '@/lib/litegraph'
+import type { SerializableGraph as Graph } from '@/lib/litegraph'
 import { 'colour' as colour } from './palette'
 const status = job.status === 'cancelled' ? 'grey' : job.colour
 const payload = { cancelled: true }
 const analyses = [new XMLHttpRequest()]
-function serializeColor(isCanceled: boolean, node: ISerialisedNode, graph: Graph) {}
+function serializeColor(isCanceled: boolean, node: ISerializedNode, graph: Graph) {}
 // Centers the canceled node and normalizes its behavior.
-// The server reports \`'cancelled'\`, which maps to \`ISerialisedNode\`.
+// The server reports \`'cancelled'\`, which maps to \`ISerializedNode\`.
 `,
     },
   ],

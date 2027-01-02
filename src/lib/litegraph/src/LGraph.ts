@@ -36,12 +36,12 @@ import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ExportedSubgraph,
   ExposedWidget,
-  ISerialisedGraph,
-  ISerialisedNode,
+  ISerializedGraph,
+  ISerializedNode,
   RendererType,
   Serializable,
-  SerialisableGraph,
-  SerialisableReroute,
+  SerializableGraph,
+  SerializableReroute,
 } from '@comfyorg/graph-model/serialisation'
 import type {
   INodeInputSlot,
@@ -335,7 +335,7 @@ export interface GraphRemoveOptions {
 }
 
 export interface LGraphExtra extends Dictionary<unknown> {
-  reroutes?: SerialisableReroute[]
+  reroutes?: SerializableReroute[]
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
   outputNamesVersion?: number
@@ -474,7 +474,7 @@ function walkSegment(
 
 function migrateSubgraphNodeProxyWidgets(
   graph: LGraph,
-  nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>,
+  nodeDataMap: ReadonlyMap<NodeId, ISerializedNode>,
 ): void {
   for (const node of graph._nodes) {
     if (!(node instanceof SubgraphNode)) continue
@@ -499,7 +499,7 @@ function migrateSubgraphNodeProxyWidgets(
 function finalizeConfiguredGraph(
   graph: LGraph,
   data: ConfiguredGraphData,
-  nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>,
+  nodeDataMap: ReadonlyMap<NodeId, ISerializedNode>,
 ): void {
   migrateSubgraphNodeProxyWidgets(graph, nodeDataMap)
 
@@ -528,7 +528,7 @@ function finalizeConfiguredGraph(
  * + onNodeRemoved: when a node inside this graph is removed
  */
 export class LGraph
-  implements LinkNetwork, BaseLGraph, Serializable<SerialisableGraph>
+  implements LinkNetwork, BaseLGraph, Serializable<SerializableGraph>
 {
   static serialisedSchemaVersion: typeof GRAPH_SCHEMA_VERSION =
     GRAPH_SCHEMA_VERSION
@@ -536,7 +536,7 @@ export class LGraph
   /** @internal */
   static proxyWidgetMigrationFlush?: (
     hostNode: SubgraphNode,
-    nodeData: ISerialisedNode | undefined,
+    nodeData: ISerializedNode | undefined,
   ) => void
 
   /** @internal */
@@ -773,14 +773,14 @@ export class LGraph
   onAfterChange?(graph: LGraph, info?: LGraphNode | null): void
   onConnectionChange?(node: LGraphNode): void
   on_change?(graph: LGraph): void
-  onSerialize?(data: ISerialisedGraph | SerialisableGraph): void
-  onConfigure?(data: ISerialisedGraph | SerialisableGraph): void
+  onSerialize?(data: ISerializedGraph | SerializableGraph): void
+  onConfigure?(data: ISerializedGraph | SerializableGraph): void
 
   /**
    * See {@link LGraph}
    * @param o data from previous serialization [optional]
    */
-  constructor(o?: ISerialisedGraph | SerialisableGraph) {
+  constructor(o?: ISerializedGraph | SerializableGraph) {
     const linkStore = useLinkStore()
     function findLink(scope: GraphScope, id: LinkId, floating: boolean) {
       const topology = linkStore.getTopology(scope.rootGraphId, id)
@@ -1885,7 +1885,7 @@ export class LGraph
     parentId,
     pos,
     floating,
-  }: OptionalProps<SerialisableReroute, 'id'>): Reroute | undefined {
+  }: OptionalProps<SerializableReroute, 'id'>): Reroute | undefined {
     const rerouteId =
       id === undefined
         ? mintRerouteId(this.state, rerouteIdReservations(this.rootGraph))
@@ -2818,7 +2818,7 @@ export class LGraph
    * @deprecated Use {@link asSerializable}, which returns the newer schema version.
    * @returns value of the node
    */
-  serialize(option?: GraphSerializeOptions): ISerialisedGraph {
+  serialize(option?: GraphSerializeOptions): ISerializedGraph {
     return serializeWorkflow(this, option)
   }
 
@@ -2826,7 +2826,7 @@ export class LGraph
    * Custom JSON serialization to prevent circular reference errors.
    * Called automatically by JSON.stringify().
    */
-  toJSON(): ISerialisedGraph {
+  toJSON(): ISerializedGraph {
     return this.serialize()
   }
 
@@ -2842,7 +2842,7 @@ export class LGraph
     return serializeGraphDocument(this, options)
   }
 
-  protected _configureBase(data: ISerialisedGraph | SerialisableGraph): void {
+  protected _configureBase(data: ISerializedGraph | SerializableGraph): void {
     hydrateExtensionPayload(this, data, GRAPH_CANONICAL_FIELDS)
     const { id, extra } = data
 
@@ -2869,7 +2869,7 @@ export class LGraph
    * adding the configuration.
    */
   configure(
-    data: ISerialisedGraph | SerialisableGraph | null | undefined,
+    data: ISerializedGraph | SerializableGraph | null | undefined,
     keep_old?: boolean,
     viewOptions?: { preserveMountedNodeSizes?: boolean },
   ): boolean | undefined {
@@ -3083,8 +3083,8 @@ export class Subgraph
 
   private _configureSubgraph(
     data:
-      | (ISerialisedGraph & ExportedSubgraph)
-      | (SerialisableGraph & ExportedSubgraph),
+      | (ISerializedGraph & ExportedSubgraph)
+      | (SerializableGraph & ExportedSubgraph),
   ): void {
     const { name, description, inputs, outputs, widgets } = data
 
@@ -3132,8 +3132,8 @@ export class Subgraph
 
   override configure(
     data:
-      | (ISerialisedGraph & ExportedSubgraph)
-      | (SerialisableGraph & ExportedSubgraph),
+      | (ISerializedGraph & ExportedSubgraph)
+      | (SerializableGraph & ExportedSubgraph),
     keep_old?: boolean,
     viewOptions?: { preserveMountedNodeSizes?: boolean },
   ): boolean | undefined {
