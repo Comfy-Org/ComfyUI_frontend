@@ -43,9 +43,8 @@ import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDra
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
-import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
+import ResizeHandle from '@/renderer/extensions/vueNodes/components/ResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
-import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useDialogService } from '@/services/dialogService'
 import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -591,9 +590,10 @@ function forwardToCanvas(event: PointerEvent) {
       "
       :style="{ width: `${SubgraphIONodeBase.roundedRadius}px` }"
     />
-    <NodeResizeHandle
+    <ResizeHandle
       v-if="isInputNode"
-      :handle="RESIZE_HANDLES[0]"
+      direction="SE"
+      class="pointer-events-auto z-30 -m-1 size-5 opacity-0 group-hover/node:opacity-100"
       @resize="startResize"
     />
     <Menu v-bind="menuProps" :items="portMenuItems" />

@@ -260,10 +260,11 @@
           !isSelectMode
         "
       >
-        <NodeResizeHandle
-          v-for="handle in RESIZE_HANDLES"
-          :key="handle.corner"
-          :handle
+        <ResizeHandle
+          v-for="corner in NODE_RESIZE_CORNERS"
+          :key="corner"
+          :direction="corner"
+          class="pointer-events-auto z-30 -m-1 size-5 opacity-0 group-hover/node:opacity-100"
           @resize="handleResizePointerDown"
           @fit="fitToContent({ widen: true })"
         />
@@ -341,7 +342,7 @@ import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/
 import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeExecutionState } from '@/renderer/extensions/vueNodes/execution/useNodeExecutionState'
 import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
-import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { NODE_RESIZE_CORNERS } from '@/renderer/extensions/vueNodes/interactions/resize/resizeDirection'
 import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import {
@@ -397,9 +398,9 @@ import NodeContent from './NodeContent.vue'
 import NodeFooter from './NodeFooter.vue'
 import NodeHeader from './NodeHeader.vue'
 import NodeProgressBar from './NodeProgressBar.vue'
-import NodeResizeHandle from './NodeResizeHandle.vue'
 import NodeSlots from './NodeSlots.vue'
 import NodeWidgets from './NodeWidgets.vue'
+import ResizeHandle from './ResizeHandle.vue'
 
 const { nodeData } = defineProps<{
   nodeData: NodeState
@@ -686,12 +687,12 @@ const { startResize } = useNodeResize((result) => {
   )
 })
 
-const handleResizePointerDown = (
+function handleResizePointerDown(
   event: PointerEvent,
   corner: CompassCorners,
   onDrag?: () => void,
   clickTolerance = 0,
-) => {
+) {
   if (event.button !== 0 || !canResizeNode.value) return
   if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
     forwardEventToCanvas(event)
