@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, watchSyncEffect } from 'vue'
 
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createBoundaryLinkedSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
@@ -60,6 +61,35 @@ describe(useLiveGraphNode, () => {
 
     expect(live.value).toBeUndefined()
   })
+
+  it.for([
+    { name: 'unlinked', link: () => {} },
+    {
+      name: 'linked',
+      link: (graph: LGraph, node: LGraphNode) => {
+        const source = new LGraphNode('Source')
+        source.addOutput('value', 'number')
+        node.addInput('value', 'number')
+        graph.add(source)
+        source.connect(0, node, 0)
+      },
+    },
+  ])(
+    'drops a removed $name node while a synchronous reader is active',
+    ({ link }) => {
+      const { rootGraph } = graphWithSubgraph()
+      const node = new LGraphNode('Node')
+      rootGraph.add(node)
+      link(rootGraph, node)
+      const { live, scope } = liveNode(() => rootGraph.getNodeById(node.id))
+      scope.run(() => watchSyncEffect(() => void live.value))
+      expect(live.value).toBe(node)
+
+      rootGraph.remove(node)
+
+      expect(live.value).toBeUndefined()
+    },
+  )
 
   it('resolves again once the root graph is configured, even when read mid-configure, then follows the rebuilt subgraph', () => {
     const { rootGraph, interior, interiorAtId } = graphWithSubgraph()
