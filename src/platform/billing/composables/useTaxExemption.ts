@@ -145,7 +145,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
   }
 
   watch(
-    () => [workspace.activeWorkspaceId, flags.taxExemptionUploadEnabled],
+    [() => workspace.activeWorkspaceId, () => flags.taxExemptionUploadEnabled],
     () => {
       uploadAttempt++
       isUploadOpen.value = false

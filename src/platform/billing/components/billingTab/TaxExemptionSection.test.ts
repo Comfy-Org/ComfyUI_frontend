@@ -2,7 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -897,6 +897,31 @@ describe('TaxExemptionSection', () => {
     )
     expect(await screen.findByRole('button', { name: SEND })).toBeDisabled()
     expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('keeps the selected PDF when config refreshes without changing eligibility', async () => {
+    const config = shallowRef({ tax_exemption_upload_enabled: true })
+    const features = useFeatureFlags()
+    vi.mocked(useFeatureFlags).mockReturnValue({
+      ...features,
+      flags: {
+        ...features.flags,
+        get taxExemptionUploadEnabled() {
+          return config.value.tax_exemption_upload_enabled
+        },
+      },
+    })
+    const { read } = renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await chooseCertificate()
+
+    config.value = { ...config.value }
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: SEND })).toBeEnabled()
+    expect(read).toHaveBeenCalledOnce()
   })
 
   it('requires a new click to upload after the feature returns', async () => {
