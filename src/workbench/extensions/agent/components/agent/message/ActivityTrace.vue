@@ -146,7 +146,6 @@ function isCanvasConfirmed(row: Extract<ActivityRow, { kind: 'tool' }>) {
   )
 }
 
-/** These labels carry a name that can be long enough to be cut off. */
 function fullLabelTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
   return row.download || row.command ? labelOf(row) : undefined
 }
