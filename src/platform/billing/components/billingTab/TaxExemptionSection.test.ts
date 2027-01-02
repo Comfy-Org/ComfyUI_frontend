@@ -861,6 +861,59 @@ describe('TaxExemptionSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('hides the previous certificate while reading the next workspace', async () => {
+    const { read } = renderSection(fixtureTaxExemptionPort('approved'))
+    await screen.findByText(FIXTURE_FILE_NAME)
+
+    const next = deferred<null>()
+    read.mockReturnValueOnce(next.promise)
+    setActiveWorkspace('ws-other')
+    await nextTick()
+
+    expect(read).toHaveBeenLastCalledWith('ws-other')
+    expect(screen.queryByText(SECTION_TITLE)).not.toBeInTheDocument()
+    next.resolve(null)
+  })
+
+  it('discards a selected PDF when switching to another eligible workspace', async () => {
+    const { read, upload } = renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await chooseCertificate()
+    expect(screen.getByRole('button', { name: SEND })).toBeEnabled()
+
+    read.mockImplementationOnce(
+      fixtureTaxExemptionPort('needs_changes', {
+        served: { workspace_id: 'ws-other' },
+      }).read,
+    )
+    setActiveWorkspace('ws-other')
+    await screen.findByText(FIXTURE_FILE_NAME)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Upload new version' }),
+    )
+    expect(await screen.findByRole('button', { name: SEND })).toBeDisabled()
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('requires a new click to upload after the feature returns', async () => {
+    renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await screen.findByRole('dialog')
+    setFlag(false)
+    await nextTick()
+    expect(screen.queryByText(SECTION_TITLE)).not.toBeInTheDocument()
+
+    setFlag(true)
+    await screen.findByText(SECTION_TITLE)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('drops a review state read for a workspace the user already left', async () => {
     let release: () => void = () => {}
     const port: TaxExemptionPort = {
