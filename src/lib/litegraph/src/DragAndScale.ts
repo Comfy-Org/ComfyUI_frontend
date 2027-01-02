@@ -15,6 +15,8 @@ export type AnimationOptions = {
   duration?: number
   /** Relative target zoom level. 1 means the view is fit exactly on the bounding box. */
   zoom?: number
+  /** Highest scale the view may reach. */
+  maxScale?: number
   /** The animation easing function (curve) */
   easing?: EaseFunction
   /** CSS-pixel canvas region to fit and center the bounds within. */
@@ -210,7 +212,11 @@ export class DragAndScale {
    */
   fitToBounds(
     bounds: ReadOnlyRect,
-    { zoom = 0.75, viewport }: { zoom?: number; viewport?: ReadOnlyRect } = {},
+    {
+      zoom = 0.75,
+      maxScale = this.max_scale,
+      viewport,
+    }: Pick<AnimationOptions, 'zoom' | 'maxScale' | 'viewport'> = {},
   ): void {
     this.stopAnimation()
     const frame = this.framingViewport(viewport)
@@ -219,7 +225,7 @@ export class DragAndScale {
       framingTarget(bounds, frame, {
         zoom,
         scale: this.scale,
-        maxScale: this.max_scale,
+        maxScale,
       }),
       this.state,
     )
@@ -232,7 +238,12 @@ export class DragAndScale {
   animateToBounds(
     bounds: ReadOnlyRect,
     setDirty: () => void,
-    { duration = 350, zoom = 0.75, viewport }: AnimationOptions = {},
+    {
+      duration = 350,
+      zoom = 0.75,
+      maxScale = this.max_scale,
+      viewport,
+    }: AnimationOptions = {},
   ): void {
     if (!(duration > 0)) throw new RangeError('Duration must be greater than 0')
 
@@ -254,7 +265,7 @@ export class DragAndScale {
       target: framingTarget(bounds, frame, {
         zoom,
         scale: this.scale,
-        maxScale: this.max_scale,
+        maxScale,
       }),
       written: cloneState(this.state),
       setDirty,

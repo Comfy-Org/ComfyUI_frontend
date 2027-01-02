@@ -59,18 +59,20 @@ function markdownNode(id: number, pos: [number, number], text: string) {
   }
 }
 
+function addNodeOp(id: number, pos: [number, number]) {
+  return {
+    op: 'add_node' as const,
+    pos,
+    node: markdownNode(id, pos, `Template node ${id}`),
+    node_id: id,
+    class_type: 'MarkdownNote',
+  }
+}
+
 function templateAddNodeOps() {
-  return TEMPLATE_NODE_IDS.map((id) => {
-    const pos = TEMPLATE_NODE_POSITIONS[id]
-    const node = markdownNode(id, pos, `Template node ${id}`)
-    return {
-      op: 'add_node' as const,
-      pos,
-      node,
-      node_id: id,
-      class_type: 'MarkdownNote',
-    }
-  })
+  return TEMPLATE_NODE_IDS.map((id) =>
+    addNodeOp(id, TEMPLATE_NODE_POSITIONS[id]),
+  )
 }
 
 /** Reports whether each node overlaps the uncovered canvas panel. */
@@ -174,7 +176,7 @@ class AgentEmptyCanvasFramingHarness {
     await expect(panel.getByText(content).first()).toBeVisible()
   }
 
-  async insertTemplate(): Promise<void> {
+  async openEmptyCanvas(): Promise<void> {
     this.send(
       this.stampEvent({
         type: 'agent_active_tab',
@@ -183,6 +185,17 @@ class AgentEmptyCanvasFramingHarness {
     )
     await this.hostSocket.waitForSubscribe()
     await this.emptyTheCanvas()
+  }
+
+  async addNode(id: number, pos: [number, number]): Promise<void> {
+    this.send(this.host.apply([addNodeOp(id, pos)]))
+    await expect
+      .poll(() => nodePositions(this.page, [id]))
+      .toEqual({ [id]: pos })
+  }
+
+  async insertTemplate(): Promise<void> {
+    await this.openEmptyCanvas()
     this.send(this.host.apply(templateAddNodeOps()))
     this.send(
       this.stampEvent({
@@ -196,14 +209,7 @@ class AgentEmptyCanvasFramingHarness {
     whileAway: () => Promise<void>,
     { finishTurn = true }: { finishTurn?: boolean } = {},
   ): Promise<void> {
-    this.send(
-      this.stampEvent({
-        type: 'agent_active_tab',
-        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME },
-      }),
-    )
-    await this.hostSocket.waitForSubscribe()
-    await this.emptyTheCanvas()
+    await this.openEmptyCanvas()
     await whileAway()
     this.send(this.host.apply(templateAddNodeOps()))
     if (finishTurn) this.finishTurn()

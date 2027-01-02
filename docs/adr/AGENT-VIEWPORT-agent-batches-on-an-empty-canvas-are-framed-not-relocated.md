@@ -54,7 +54,9 @@ returns true only when all of these hold:
 
 `AgentGraphActivityBar` then calls the same `animateToBounds` path the "View
 nodes" button already used, and records the turn as framed only when that call
-actually started a camera move.
+actually started a camera move. Unlike the button, this move never zooms in
+past 100%, so a batch of one small node leaves room for the nodes that follow,
+and it jumps instead of animating when the user prefers reduced motion.
 
 Everything outside that intersection is unchanged. A batch landing beside
 content the user is already looking at does not move the camera:
@@ -106,11 +108,11 @@ same turn. Presentation-only phase changes do not schedule another attempt.
 The component reacts to the canvas store's displayed-graph identity and
 revalidates that identity when its debounce fires, so subgraph navigation
 cannot apply cached root-graph bounds to another camera. Separately,
-`viewNodes()` can return without moving anything: no `.graph-canvas-panel`, no
-measurable bounds, or a zero-area panel, including the graph canvas hidden in
-linear mode. It reports whether it started the animation and the turn is marked
-framed only then. Otherwise a later materialization or return to the target
-graph retries.
+`moveToFirstBatch()` can return without moving anything: no
+`.graph-canvas-panel`, no measurable bounds, or a zero-area panel, including the
+graph canvas hidden in linear mode. It reports whether it moved the camera, or
+started to, and the turn is marked framed only then. Otherwise a later
+materialization or return to the target graph retries.
 
 ## Alternatives considered
 

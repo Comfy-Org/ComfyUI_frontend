@@ -3,7 +3,11 @@ import Button from '@comfyorg/design-system/button/Button'
 import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import {
+  useMutationObserver,
+  usePreferredReducedMotion,
+  useResizeObserver,
+} from '@vueuse/core'
 import {
   computed,
   onMounted,
@@ -18,6 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { measuredVisibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { nodeBox } from '@/lib/litegraph/src/utils/arrange'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useApp } from '@/scripts/appInstance'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
@@ -32,6 +37,8 @@ const { canvas, graph } = defineProps<{
   graph: LGraph | null
 }>()
 const activity = useAgentGraphActivityStore()
+const settingStore = useSettingStore()
+const motionPreference = usePreferredReducedMotion()
 const teleportTarget = ref<HTMLElement | null>(null)
 onMounted(() => {
   teleportTarget.value = document.querySelector('.graph-canvas-panel')
@@ -178,13 +185,36 @@ function uncoveredViewportInGraphSpace(): ReadOnlyRect | null {
   ]
 }
 
-function viewNodes(): boolean {
+function nodesFraming() {
   const graph = displayedGraph.value
   const viewport = uncoveredViewport()
   const bounds = createPositionBounds(liveNodeRects.value, FRAME_PADDING)
   if (!canvas || !graph || canvas.graph !== graph || !viewport || !bounds)
-    return false
+    return null
+  return { canvas, bounds, viewport }
+}
+
+function viewNodes(): void {
+  const framing = nodesFraming()
+  if (!framing) return
+  const { canvas, bounds, viewport } = framing
   canvas.animateToBounds(bounds, { viewport })
+}
+
+function moveToFirstBatch(): boolean {
+  const framing = nodesFraming()
+  if (!framing) return false
+  const { canvas, bounds, viewport } = framing
+  const options = { viewport, maxScale: 1 }
+  if (
+    motionPreference.value === 'reduce' ||
+    settingStore.get('Comfy.Appearance.DisableAnimations')
+  ) {
+    canvas.ds.fitToBounds(bounds, options)
+    canvas.setDirty(true, true)
+  } else {
+    canvas.animateToBounds(bounds, options)
+  }
   return true
 }
 
@@ -212,7 +242,7 @@ function frameBatchIfUnseen(): void {
     viewport: uncoveredViewportInGraphSpace(),
   })
   if (!frame) return
-  if (viewNodes()) activity.markCurrentTurnFramed()
+  if (moveToFirstBatch()) activity.markCurrentTurnFramed()
 }
 
 watch(
