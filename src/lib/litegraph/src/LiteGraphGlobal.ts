@@ -217,7 +217,7 @@ export class LiteGraphGlobal {
 
   /**
    * If `true`, items always snap to the grid - modifier keys are ignored.
-   * When {@link snapToGrid} is falsy, a value of `1` is used.
+   * When {@link CANVAS_GRID_SIZE} is falsy, a value of `1` is used.
    */
   alwaysSnapToGrid?: boolean
 

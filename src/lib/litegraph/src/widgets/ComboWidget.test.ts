@@ -437,7 +437,7 @@ describe('ComboWidget', () => {
       })
       expect(
         mockCanvas.last_mouseclick,
-        'reset so the next click is not read as a double click',
+        'the legacy last_mouseclick timestamp is reset',
       ).toBe(0)
     })
 

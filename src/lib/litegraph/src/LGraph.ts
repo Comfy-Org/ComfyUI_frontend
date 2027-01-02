@@ -982,8 +982,8 @@ export class LGraph
       }
     }
 
-    const nodesInCycles = Object.values(pendingNodes)
-    ordered.push(...nodesInCycles)
+    const unorderedNodes = Object.values(pendingNodes)
+    ordered.push(...unorderedNodes)
 
     if (ordered.length != this._nodes.length && LiteGraph.debug)
       console.warn('something went wrong, nodes missing')

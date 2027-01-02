@@ -191,7 +191,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
 
     expect(
       f.copyDefId,
-      'paste clones the definition, so the instances share only the root graph',
+      'paste clones the subgraph definition, so the two instances use distinct definitions',
     ).not.toBe(f.originalDefId)
     expect(f.rootGraph.subgraphs.size).toBe(2)
     expect(f.copy.subgraph).not.toBe(f.original.subgraph)

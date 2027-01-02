@@ -35,7 +35,7 @@ function positionOf(e: PointerEvent): GesturePoint {
  * - {@link finally}
  */
 export class CanvasPointer {
-  /** Maximum gap between pointerup and pointerdown events to be considered as a double click */
+  /** A double click needs its second pointerdown less than this many ms after the first pointerdown. */
   static doubleClickTime = 300
 
   /** Maximum offset from click location */

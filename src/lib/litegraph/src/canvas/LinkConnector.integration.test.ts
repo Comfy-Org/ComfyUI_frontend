@@ -309,7 +309,7 @@ describe('LinkConnector Integration', () => {
 
       expect(
         graph.floatingLinks.size,
-        'both normal links through the removed reroute become floating',
+        'disconnecting the output turns its two normal links into floating links',
       ).toBe(2)
 
       graph.getNodeById(toNodeId(2))!.disconnectInput(0, true)
@@ -452,7 +452,7 @@ describe('LinkConnector Integration', () => {
 
       expect(
         graph.floatingLinks.size,
-        'both normal links through the removed reroute become floating',
+        'disconnecting the output turns its two normal links into floating links',
       ).toBe(2)
 
       const disconnectedNode = graph.getNodeById(toNodeId(9))!

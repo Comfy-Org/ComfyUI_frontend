@@ -1830,7 +1830,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /**
    * Calls bindEvents to add input event listeners, and (re)creates the background canvas.
    * @param canvas The canvas element to assign, or its HTML element ID.
-   * @param skip_events If true, events on the previous canvas will not be removed.  Has no effect on the first invocation.
+   * @param skip_events If true, input event listeners are not bound to the new canvas. Listeners on a previous canvas are never removed.
    */
   setCanvas(canvas: string | HTMLCanvasElement, skip_events?: boolean) {
     const element = this._validateCanvas(canvas)
@@ -4004,7 +4004,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /**
    * @param sticky Prevents deselecting individual nodes (as used by aux/right-click)
    * @remarks
-   * Accessibility: anyone using {@link multi_select} always deselects when clicking empty space.
+   * Accessibility: anyone using {@link multi_select} deselects when clicking empty space, unless {@link selectOnly} is active.
    */
   processSelect(
     item: Positionable | null | undefined,

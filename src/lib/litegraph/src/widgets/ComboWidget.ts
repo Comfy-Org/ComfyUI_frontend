@@ -27,7 +27,7 @@ function toArray(values: Values | null | undefined): (string | number)[] {
   return Array.isArray(values) ? values : Object.keys(values)
 }
 
-function cancelPendingDoubleClick(canvas: WidgetEventOptions['canvas']): void {
+function resetLegacyClickTimestamp(canvas: WidgetEventOptions['canvas']): void {
   canvas.last_mouseclick = 0
 }
 
@@ -130,7 +130,7 @@ export class ComboWidget
     const indexedValues = toArray(values)
     if (!indexedValues.length) return
 
-    cancelPendingDoubleClick(options.canvas)
+    resetLegacyClickTimestamp(options.canvas)
 
     const currentIndex = Array.isArray(values)
       ? findComboValueIndex(indexedValues, this.value)

@@ -60,7 +60,10 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
     const widget = node.widgets![0]
     const input = node.inputs[0]
 
-    expect(widget.widgetId, 'every in-graph widget has a widgetId').toBeTruthy()
+    expect(
+      widget.widgetId,
+      'this registered widget has a widgetId',
+    ).toBeTruthy()
     expect(
       input.widgetId,
       'a normal-node input never gets a widgetId; only subgraph promotion inputs do',

@@ -21,12 +21,10 @@ loadPolyfills()
 /** @deprecated Use {@link Point} instead. */
 export type Vector2 = Point
 
-type ExtraChildInnerHtml = string
-
 interface IContextMenuItem {
   content: string
   callback?: ContextMenuEventListener
-  title?: ExtraChildInnerHtml
+  title?: string
   disabled?: boolean
   has_submenu?: boolean
   submenu?: {

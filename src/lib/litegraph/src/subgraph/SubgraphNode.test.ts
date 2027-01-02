@@ -668,7 +668,9 @@ describe('SubgraphNode widget name collision on rename', () => {
     const key1 = subgraphNode.inputs[1].widget?.name
     expect(key0).toBeDefined()
     expect(key1).toBeDefined()
-    expect(key0, 'widget.name is a per-node composite key').not.toBe(key1)
+    expect(key0, 'the two promoted inputs have distinct widget names').not.toBe(
+      key1,
+    )
 
     subgraph.inputs[1].label = 'prompt_a'
     subgraph.events.dispatch('renaming-input', {
@@ -726,7 +728,9 @@ describe('SubgraphNode widget name collision on rename', () => {
 
     expect(key0).toBeDefined()
     expect(key1).toBeDefined()
-    expect(key0, 'widget.name is a per-node composite key').not.toBe(key1)
+    expect(key0, 'the two promoted inputs have distinct widget names').not.toBe(
+      key1,
+    )
 
     subgraph.inputs[1].label = 'seed'
     subgraph.events.dispatch('renaming-input', {
