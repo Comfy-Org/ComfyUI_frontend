@@ -623,6 +623,19 @@ describe('agentWorkflowTabBindingStore', () => {
       expect(api.getUserData).not.toHaveBeenCalled()
     })
 
+    it('leaves its chat behind when the tab shows a draft of another document', async () => {
+      const { workflows, bindings } = await closeBoundFile()
+      const tab = savedTab(filePath, DRAFT_GRAPH_ID)
+      const draft = { ...blankGraph, id: OTHER_GRAPH_ID }
+      tab.changeTracker = new ChangeTracker(tab, draft)
+      workflows.attachWorkflow(tab, 0)
+      await nextTick()
+
+      expect(tab.activeState?.id).toBe(OTHER_GRAPH_ID)
+      expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+      expect(bindings.holdsRecordedDocument('wf-draft', tab)).toBe(false)
+    })
+
     it('leaves its chat behind when another tab is renamed onto its path', async () => {
       const { workflows, bindings } = await closeBoundFile()
       const other = savedTab('workflows/Other.json', DRAFT_GRAPH_ID)

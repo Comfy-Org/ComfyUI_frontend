@@ -396,6 +396,17 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       )
     }
 
+    function showsSameFile(
+      record: PersistedBinding,
+      tab: ComfyWorkflow,
+    ): boolean {
+      const shownId = tab.activeState?.id
+      return (
+        isSameFile(record, documentIdOf(tab)) &&
+        (shownId === undefined || isSameFile(record, shownId))
+      )
+    }
+
     function dropClosedRecordsAt(tabPath: string): void {
       for (const [workflowId, record] of Object.entries(tabByWorkflow.value)) {
         if (record.closed && record.tabPath === tabPath)
@@ -434,7 +445,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         ([, record]) =>
           record.closed &&
           record.tabPath === tab.path &&
-          isSameFile(record, documentIdOf(tab)),
+          showsSameFile(record, tab),
       )
       if (closed !== undefined) bind(closed[0], tab.path)
     }
@@ -445,9 +456,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       tab: ComfyWorkflow,
     ): boolean {
       const record = anyRecordFor(workflowId)
-      return (
-        record?.tabPath === tab.path && isSameFile(record, documentIdOf(tab))
-      )
+      return record?.tabPath === tab.path && showsSameFile(record, tab)
     }
 
     function stillClosedAt(
