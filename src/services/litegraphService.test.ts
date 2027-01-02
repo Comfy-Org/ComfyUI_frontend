@@ -703,12 +703,6 @@ describe('useLitegraphService().addNodeOnGraph', () => {
     expect(announced).toEqual([])
   })
 
-  it('returns null when the graph refuses the node', () => {
-    vi.spyOn(app.rootGraph, 'add').mockReturnValue(undefined)
-
-    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
-  })
-
   it('refuses to add a registered node while a project switch is in progress and allows it afterwards', () => {
     const rootGraph = app.rootGraph
     setProjectSwitching(true)

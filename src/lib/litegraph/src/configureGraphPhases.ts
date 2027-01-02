@@ -14,7 +14,6 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
-import { restoreShadowedNodeId } from '@/core/graph/nodeShell/nodeShellState'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -202,13 +201,12 @@ export function createConfiguredNodes(
       targetGraph: graph,
     })
     if (!createdNode) created.missingNodeTypes = true
+    const node = createdNode ?? createPlaceholderNode(nodeInfo)
+
     const requestedId = toNodeId(nodeInfo.id)
-    const node = addLoadedNodeOrPlaceholder(
-      graph,
-      createdNode,
-      nodeInfo,
-      requestedId,
-    )
+    node.id = requestedId
+    captureWidgetRestorationSlots(node)
+    graph.add(node, true)
     if (node.id !== requestedId) {
       recordUnambiguousRemint(
         created.remintedIds,
@@ -224,24 +222,6 @@ export function createConfiguredNodes(
     })
   }
   return created
-}
-
-function addLoadedNodeOrPlaceholder(
-  graph: LGraph,
-  createdNode: LGraphNode | null,
-  nodeInfo: ISerialisedNode,
-  requestedId: NodeId,
-): LGraphNode {
-  if (createdNode) {
-    if (restoreShadowedNodeId(createdNode)) createdNode.id = requestedId
-    captureWidgetRestorationSlots(createdNode)
-    if (graph.add(createdNode, true)) return createdNode
-  }
-  const placeholder = createPlaceholderNode(nodeInfo)
-  placeholder.id = requestedId
-  captureWidgetRestorationSlots(placeholder)
-  graph.add(placeholder, true)
-  return placeholder
 }
 
 function createPlaceholderNode(nodeInfo: ISerialisedNode): LGraphNode {

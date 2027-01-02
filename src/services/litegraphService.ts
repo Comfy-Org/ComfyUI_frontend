@@ -1153,7 +1153,8 @@ export const useLitegraphService = () => {
     })
     if (!node) return null
 
-    return graph.add(node, addOptions) ? node : null
+    graph.add(node, addOptions)
+    return node
   }
 
   function getCanvasCenter(): Point {

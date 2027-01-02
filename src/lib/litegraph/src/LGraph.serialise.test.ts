@@ -10,7 +10,6 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { registerSubgraphNodeLifetime } from '@/lib/litegraph/src/subgraph/subgraphNodeLifetime'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 
@@ -733,7 +732,7 @@ describe('LGraph Serialisation', () => {
       ).toEqual([node.id])
     })
 
-    test('refuses a node whose own id cannot be removed', ({ expect }) => {
+    test('leaves a non-configurable own id as it is', ({ expect }) => {
       const graph = new LGraph()
       const node = new LGraphNode('Locked shadow')
       Object.defineProperty(node, 'id', {
@@ -743,31 +742,10 @@ describe('LGraph Serialisation', () => {
         configurable: false,
       })
 
-      expect(graph.add(node)).toBeUndefined()
-      expect(graph.nodes).not.toContain(node)
-      expect(node.graph).toBeFalsy()
-      expect(
-        useNodeDataStore().getGraphNodesFor(graph.rootGraph.id, graph.id),
-      ).toEqual([])
-      expect(console.warn).toHaveBeenCalledWith(
-        'LiteGraph: refusing to add a node whose own id property cannot be removed',
-      )
-    })
-
-    test('closes the lifetime of a node it refuses', ({ expect }) => {
-      const graph = new LGraph()
-      const node = new LGraphNode('Locked lifetime')
-      const lifetime = new AbortController()
-      registerSubgraphNodeLifetime(node, lifetime)
-      Object.defineProperty(node, 'id', {
-        value: -1,
-        writable: true,
-        configurable: false,
-      })
-
       graph.add(node)
 
-      expect(lifetime.signal.aborted).toBe(true)
+      expect(graph.nodes).toContain(node)
+      expect(Object.getOwnPropertyDescriptor(node, 'id')).toBeDefined()
     })
 
     test('keeps the registered id on a later write and guards a re-add', ({
@@ -801,96 +779,5 @@ describe('LGraph Serialisation', () => {
       expect(serialized.nodes.map(({ id }) => String(id))).toContain('503')
       expect(mockReportError).not.toHaveBeenCalled()
     })
-
-    test.for([
-      {
-        name: 'getter and setter',
-        descriptor: {
-          get: (): number => -1,
-          set: () => {},
-          configurable: true,
-        },
-      },
-      {
-        name: 'getter only',
-        descriptor: { get: (): number => -1, configurable: true },
-      },
-    ])('refuses a node with an own $name id', ({ descriptor }, { expect }) => {
-      const graph = new LGraph()
-      const node = new LGraphNode('Accessor shadow')
-      Object.defineProperty(node, 'id', descriptor)
-
-      expect(graph.add(node)).toBeUndefined()
-      expect(graph.nodes).not.toContain(node)
-      expect(
-        useNodeDataStore().getGraphNodesFor(graph.rootGraph.id, graph.id),
-      ).toEqual([])
-      expect(console.warn).toHaveBeenCalledWith(
-        'LiteGraph: refusing to add a node whose own id property cannot be removed',
-      )
-    })
-
-    test.for([
-      {
-        name: 'non-configurable data',
-        type: 'test/locked-own-id',
-        descriptor: { value: -1, writable: true, configurable: false },
-      },
-      {
-        name: 'getter-only',
-        type: 'test/getter-own-id',
-        descriptor: { get: (): number => -1, configurable: true },
-      },
-    ])(
-      'keeps a node with an own $name id as a placeholder during workflow load',
-      ({ type, descriptor }, { expect }) => {
-        class LockedIdNode extends LGraphNode {
-          constructor(title: string) {
-            super(title)
-            Object.defineProperty(this, 'id', descriptor)
-          }
-        }
-        LiteGraph.registerNodeType(type, LockedIdNode)
-        const graph = new LGraph()
-        const workflow: ISerialisedGraph = {
-          id: '00000000-0000-4000-8000-000000026059',
-          revision: 0,
-          version: 0.4,
-          last_node_id: 5,
-          last_link_id: 0,
-          nodes: [
-            {
-              id: 5,
-              type,
-              pos: [10, 20],
-              size: [140, 80],
-              flags: {},
-              order: 0,
-              mode: 0,
-              properties: { kept: 'yes' },
-            },
-          ],
-          links: [],
-          groups: [],
-          config: {},
-          extra: {},
-        }
-        graph.configure(workflow)
-
-        expect(graph.nodes).toHaveLength(1)
-        const [placeholder] = graph.nodes
-        expect(placeholder).not.toBeInstanceOf(LockedIdNode)
-        expect(placeholder.has_errors).toBe(true)
-        expect(placeholder.id).toBe(toNodeId(5))
-
-        const saved = graph.serialize().nodes
-        expect(saved).toHaveLength(1)
-        expect(saved[0]).toMatchObject({
-          id: 5,
-          type,
-          properties: { kept: 'yes' },
-        })
-      },
-    )
   })
 })

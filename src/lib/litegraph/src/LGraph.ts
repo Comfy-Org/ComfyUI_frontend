@@ -1290,13 +1290,7 @@ export class LGraph
       return
     }
 
-    if (!restoreShadowedNodeId(node)) {
-      closeSubgraphNodeLifetime(node)
-      console.warn(
-        'LiteGraph: refusing to add a node whose own id property cannot be removed',
-      )
-      return
-    }
+    restoreShadowedNodeId(node)
     node.id = parseNodeId(node.id) ?? UNASSIGNED_NODE_ID
 
     const nodeWithSameId = this._nodes_by_id[node.id]

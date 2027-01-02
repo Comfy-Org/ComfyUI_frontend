@@ -86,17 +86,15 @@ export function setTrackedNodeState<K extends keyof NodeState>(
 }
 
 /**
- * Moves a configurable own `id` data property back through the id accessor.
- * Returns false for any other own `id`: a non-configurable property or an
- * own accessor.
+ * Moves a configurable own `id` data property (e.g. an `id` class field on a
+ * node subclass) back through the id accessor. Any other own `id` is left
+ * as it is.
  */
-export function restoreShadowedNodeId(node: LGraphNode): boolean {
+export function restoreShadowedNodeId(node: LGraphNode): void {
   const own = Object.getOwnPropertyDescriptor(node, 'id')
-  if (!own) return true
-  if (!('value' in own) || !own.configurable) return false
+  if (!own || !('value' in own) || !own.configurable) return
   Reflect.deleteProperty(node, 'id')
   node.id = own.value
-  return true
 }
 
 /**

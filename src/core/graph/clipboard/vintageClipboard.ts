@@ -53,8 +53,7 @@ export function deserializeIntoGraph(
       node.pos[1] + position[1] - topLeft[1],
     ]
 
-    if (!withNodeAddSource('paste', () => graph.add(node, true)))
-      nodesBySourceIndex[nodesBySourceIndex.length - 1] = null
+    withNodeAddSource('paste', () => graph.add(node, true))
   }
 
   for (const info of deserialized.links) {
