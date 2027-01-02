@@ -1,5 +1,19 @@
 import { z } from 'zod'
 
+export const zChatMetadata = z
+  .object({
+    conversation_name: z.string().refine((name) => !!name.trim()),
+    message_index: z.number().int().nonnegative(),
+  })
+  .passthrough()
+
+export const zSavedChatState = z.object({
+  filename: z.string(),
+  subfolder: z.string(),
+  type: z.enum(['input', 'output']),
+  metadata: zChatMetadata,
+})
+
 export const zChatHistoryMessage = z.object({
   message_id: z.string(),
   kind: z.enum(['user', 'assistant']),

@@ -1,6 +1,5 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { EmbeddedChat } from '@e2e/fixtures/components/EmbeddedChat'
-import { conversationFilename } from '@e2e/fixtures/data/embeddedChat'
 import { embeddedChatFixture as test } from '@e2e/fixtures/embeddedChatFixture'
 
 test.describe(
@@ -74,7 +73,8 @@ test.describe(
             return (
               response.ok() &&
               url.pathname.endsWith('/api/chat/history') &&
-              url.searchParams.get('filename') === conversationFilename
+              url.searchParams.get('filename') ===
+                'chat/snapshot_00002_.safetensors [output]'
             )
           }),
           comfyPage.workflow.reloadAndWaitForApp(),
@@ -127,6 +127,63 @@ test.describe(
         await expect(chat.getByRole('log')).toBeEmpty()
         await send.hover()
       })
+    })
+
+    test('shows only deduplicated chat labels and selects the highest metadata index', async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      await page.route('**/api/chat/files', (route) =>
+        route.fulfill({
+          json: [
+            [
+              'z_99999_.safetensors [output]',
+              { conversation_name: 'Saved trip', message_index: 2 },
+            ],
+            [
+              'a.safetensors [output]',
+              { conversation_name: 'Saved trip', message_index: 10 },
+            ],
+            ['chat/Not~20a~20chat_100000_.safetensors [output]', {}],
+            [
+              'model-cache.safetensors',
+              { conversation_name: 'Invalid', message_index: -1 },
+            ],
+          ],
+        }),
+      )
+      await page.route('**/api/chat/history?**', (route) => {
+        const filename = new URL(route.request().url()).searchParams.get(
+          'filename',
+        )
+        return route.fulfill({
+          json: [
+            {
+              message_id: 'saved',
+              kind: 'assistant',
+              text:
+                filename === 'a.safetensors [output]'
+                  ? 'Latest conversation turn'
+                  : 'Earlier turn',
+            },
+          ],
+        })
+      })
+      const chat = page.getByRole('region', { name: 'Chat', exact: true })
+      await chat.getByRole('combobox', { name: 'Saved conversations' }).click()
+      const conversation = page.getByRole('option', {
+        name: 'Saved trip',
+        exact: true,
+      })
+      await expect(conversation).toHaveCount(1)
+      await expect(page.getByRole('option')).toHaveCount(2)
+      await conversation.click()
+      await expect(chat.getByRole('log')).toContainText(
+        'Latest conversation turn',
+      )
+      await expect(
+        chat.getByRole('combobox', { name: 'Saved conversations' }),
+      ).toHaveText('Saved trip')
     })
 
     test('keeps the draft and live reply across workflow tabs', async ({

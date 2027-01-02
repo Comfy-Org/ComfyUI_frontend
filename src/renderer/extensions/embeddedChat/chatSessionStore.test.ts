@@ -51,7 +51,13 @@ beforeEach(() => {
   }
 })
 
-function setup() {
+function setup(
+  initialFilename = 'chat',
+  initialMetadata = JSON.stringify({
+    conversation_name: 'chat',
+    message_index: 0,
+  }),
+) {
   const graph = new LGraph()
   const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
     rootGraph: graph,
@@ -71,6 +77,9 @@ function setup() {
         [chatId]: {
           class_type: 'Chat',
           inputs: {
+            filename: filename.value,
+            filename_prefix: filenamePrefix.value,
+            metadata: metadata.value,
             text: [generatorId, 0],
             model_state: [generatorId, 2],
             user_message: [inputId, 0],
@@ -102,12 +111,22 @@ function setup() {
   generator.addOutput('text', 'STRING')
   generator.addOutput('thinking', 'STRING')
   generator.addOutput('state', 'MODEL_STATE')
-  const chat = new LGraphNode('Chat')
+  class ChatNode extends LGraphNode {}
+  const chat = new ChatNode('Chat')
+  chat.type = 'Chat'
   chat.comfyClass = 'Chat'
+  chat.serialize_widgets = true
   chat.addInput('text', 'STRING')
   chat.addInput('model_state', 'MODEL_STATE')
   chat.addInput('user_message', 'STRING')
-  const filename = chat.addWidget('text', 'filename', 'chat', () => {})
+  const filename = chat.addWidget('text', 'filename', initialFilename, () => {})
+  const filenamePrefix = chat.addWidget(
+    'text',
+    'filename_prefix',
+    'storage/snapshot',
+    () => {},
+  )
+  const metadata = chat.addWidget('text', 'metadata', initialMetadata, () => {})
   const store = useChatSessionStore()
   graph.add(source)
   graph.add(generator)
@@ -135,7 +154,18 @@ function setup() {
     },
   )
   if (!session) throw new Error('Chat did not mount')
-  return { session, wrapper, filename, chat, generator, source, graph, appSpy }
+  return {
+    session,
+    wrapper,
+    filename,
+    filenamePrefix,
+    metadata,
+    chat,
+    generator,
+    source,
+    graph,
+    appSpy,
+  }
 }
 
 describe('embedded Chat lifecycle', () => {
@@ -194,7 +224,7 @@ describe('embedded Chat lifecycle', () => {
             { message_id: 'other', kind: 'assistant', text: 'other chat' },
           ]),
         )
-      return Promise.resolve(Response.json({ filename: 'other' }))
+      return Promise.resolve(Response.json([]))
     })
     const { session, wrapper, filename } = setup()
     await vi.waitFor(() =>
@@ -219,33 +249,329 @@ describe('embedded Chat lifecycle', () => {
       'other chat',
     ])
     session.draft.value = 'discard'
-    await session.reset()
+    mocks.fetchApi.mockClear()
+    session.reset()
     expect(session.messages.value).toEqual([])
     expect(session.draft.value).toBe('')
-    expect(mocks.fetchApi).toHaveBeenLastCalledWith(
-      '/chat/reset',
-      expect.objectContaining({
-        body: JSON.stringify({ filename: 'other' }),
-      }),
-    )
+    expect(filename.value).toBe('')
+    await flushPromises()
+    expect(mocks.fetchApi).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('keeps a newer draft with the same text while Reset is pending', async () => {
-    const { session } = setup()
-    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
-    let confirm!: (response: Response) => void
-    const resetResponse = new Promise<Response>((resolve) => {
-      confirm = resolve
+  it('keeps a reset conversation empty after refreshing saved files and serializes that choice', async () => {
+    const originalMetadata = JSON.stringify({
+      conversation_name: 'chat',
+      message_index: 8,
     })
-    mocks.fetchApi.mockReturnValueOnce(resetResponse)
-    session.draft.value = 'keep this'
-    const resetting = session.reset()
-    session.draft.value = ''
-    session.draft.value = 'keep this'
-    confirm(Response.json({ filename: 'chat' }))
-    await resetting
-    expect(session.draft.value).toBe('keep this')
+    const { session, filename, metadata, graph, chat } = setup(
+      'saved.safetensors [output]',
+      originalMetadata,
+    )
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    mocks.fetchApi.mockImplementation(async () =>
+      Response.json([
+        ['saved.safetensors [output]', JSON.parse(originalMetadata)],
+      ]),
+    )
+    session.reset()
+    await session.refreshFiles()
+    expect(filename.value).toBe('')
+    expect(session.messages.value).toEqual([])
+    expect(
+      graph.serialize().nodes.find(({ id }) => String(id) === String(chat.id))
+        ?.widgets_values,
+    ).toEqual(['', 'storage/snapshot', originalMetadata])
+    const restored = setup('', String(metadata.value))
+    await restored.session.refreshFiles()
+    expect(restored.filename.value).toBe('')
+    expect(restored.session.conversationName.value).toBe('chat')
+    session.draft.value = 'start again'
+    await session.send()
+    const submitted = mocks.queuePrompt.mock.calls[0][1][String(chat.id)]
+    expect(submitted.inputs).toMatchObject({
+      filename: '',
+      filename_prefix: 'storage/snapshot',
+    })
+    expect(JSON.parse(String(submitted.inputs.metadata))).toEqual({
+      conversation_name: 'chat',
+      message_index: 9,
+    })
+  })
+
+  it('lists only recognizable chats, deduplicates labels and selects by metadata index, not filename', async () => {
+    mocks.fetchApi.mockImplementation(async (url) =>
+      Response.json(
+        url === '/chat/files'
+          ? [
+              [
+                'z_99999_.safetensors [output]',
+                { conversation_name: 'Trip', message_index: 9 },
+              ],
+              [
+                'restored.safetensors [output]',
+                { conversation_name: 'Trip', message_index: 2 },
+              ],
+              [
+                'a.safetensors [input]',
+                { conversation_name: 'Trip', message_index: 10 },
+              ],
+              [
+                'work.safetensors',
+                { conversation_name: 'Work', message_index: 1 },
+              ],
+              ['chat/Looks~20valid_100000_.safetensors [output]', {}],
+              ['other.safetensors', { custom: true }],
+              [
+                'bad-index.safetensors',
+                { conversation_name: 'Negative', message_index: -1 },
+              ],
+              ['missing-index.safetensors', { conversation_name: 'Missing' }],
+              [
+                'bad-type.safetensors',
+                { conversation_name: 'String', message_index: '10' },
+              ],
+              [
+                'blank.safetensors',
+                { conversation_name: '   ', message_index: 0 },
+              ],
+              ['bad.safetensors', null],
+            ]
+          : [],
+      ),
+    )
+    const { session, filename, filenamePrefix } = setup(
+      'restored.safetensors [output]',
+      JSON.stringify({ conversation_name: 'Trip', message_index: 2 }),
+    )
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    await session.refreshFiles()
+    expect(filename.value).toBe('restored.safetensors [output]')
+    expect(session.chatNames.value).toEqual(['Trip', 'Work'])
+    session.selectChat('Trip')
+    expect(filename.value).toBe('a.safetensors [input]')
+    expect(filenamePrefix.value).toBe('storage/snapshot')
+    expect(session.conversationName.value).toBe('Trip')
+  })
+
+  it('keeps a fresh conversation empty until its latest saved file is selected explicitly', async () => {
+    mocks.fetchApi.mockImplementation(async (url) =>
+      Response.json(
+        url === '/chat/files'
+          ? [
+              [
+                'earlier.safetensors [output]',
+                { conversation_name: 'chat-001', message_index: 2 },
+              ],
+              [
+                'latest.safetensors [output]',
+                { conversation_name: 'chat-001', message_index: 10 },
+              ],
+            ]
+          : [],
+      ),
+    )
+    const { session, filename } = setup('', '{}')
+    await session.refreshFiles()
+    expect(filename.value).toBe('')
+    session.selectChat('chat-001')
+    expect(filename.value).toBe('latest.safetensors [output]')
+  })
+
+  it('restores metadata for the exact selected file without switching to a newer snapshot', async () => {
+    mocks.fetchApi.mockImplementation(async (url) =>
+      Response.json(
+        url === '/chat/files'
+          ? [
+              [
+                'selected.safetensors',
+                { conversation_name: 'Trip', message_index: 2 },
+              ],
+              [
+                'newer.safetensors',
+                { conversation_name: 'Trip', message_index: 10 },
+              ],
+            ]
+          : [],
+      ),
+    )
+    const { session, filename, metadata } = setup('selected.safetensors', '{}')
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    await session.refreshFiles()
+    expect(filename.value).toBe('selected.safetensors')
+    expect(session.conversationName.value).toBe('Trip')
+    expect(JSON.parse(String(metadata.value))).toEqual({
+      conversation_name: 'Trip',
+      message_index: 2,
+    })
+  })
+
+  it('continues an exact restored file without waiting for file discovery', async () => {
+    let respond!: (value: Response) => void
+    const listing = new Promise<Response>((resolve) => {
+      respond = resolve
+    })
+    mocks.fetchApi.mockImplementation(async (url) =>
+      url === '/chat/files' ? listing : Response.json([]),
+    )
+    const { session, filename, chat } = setup(
+      'chat/Trip_00005_.safetensors [output]',
+      JSON.stringify({
+        conversation_name: 'Trip',
+        message_index: 5,
+        custom: { keep: true },
+      }),
+    )
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    expect(filename.value).toBe('chat/Trip_00005_.safetensors [output]')
+    expect(session.conversationName.value).toBe('Trip')
+    session.draft.value = 'continue from here'
+    await session.send()
+    const submitted = mocks.queuePrompt.mock.calls[0][1][String(chat.id)]
+    expect(submitted.inputs).toMatchObject({
+      filename: 'chat/Trip_00005_.safetensors [output]',
+      filename_prefix: 'storage/snapshot',
+    })
+    expect(JSON.parse(String(submitted.inputs.metadata))).toEqual({
+      conversation_name: 'Trip',
+      message_index: 6,
+      custom: { keep: true },
+    })
+    respond(
+      Response.json([
+        [
+          'chat/Trip_00012_.safetensors [output]',
+          { conversation_name: 'Trip', message_index: 12 },
+        ],
+      ]),
+    )
+    await flushPromises()
+    expect(filename.value).toBe('chat/Trip_00005_.safetensors [output]')
+  })
+
+  it.for([
+    'New conversation',
+    '%year% / * ~',
+    '.',
+    '..',
+    'Trip 🌸',
+    'name~2Fname',
+  ] as const)('persists the label %s only in metadata', async (name) => {
+    const { session, filename, chat, graph } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    mocks.fetchApi.mockClear()
+    session.createChat(name)
+    expect(filename.value).toBe('')
+    expect(session.conversationName.value).toBe(name)
+    expect(session.chatNames.value).toContain(name)
+    expect(session.messages.value).toEqual([])
+    expect(
+      graph.serialize().nodes.find(({ id }) => String(id) === String(chat.id))
+        ?.widgets_values,
+    ).toEqual([
+      '',
+      'storage/snapshot',
+      JSON.stringify({ conversation_name: name, message_index: 0 }),
+    ])
+    await flushPromises()
+    expect(mocks.fetchApi).not.toHaveBeenCalled()
+    session.draft.value = 'hello'
+    await session.send()
+    const submitted = mocks.queuePrompt.mock.calls[0][1][String(chat.id)]
+    expect(submitted.inputs).toMatchObject({
+      filename: '',
+      filename_prefix: 'storage/snapshot',
+    })
+    expect(JSON.parse(String(submitted.inputs.metadata))).toEqual({
+      conversation_name: name,
+      message_index: 1,
+    })
+  })
+
+  it('keeps its own saved output across a stale listing and serializes the new snapshot', async () => {
+    const { session, chat, filename, graph } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    let respond!: (value: Response) => void
+    const listing = new Promise<Response>((resolve) => {
+      respond = resolve
+    })
+    mocks.fetchApi.mockImplementation(async (url) =>
+      url === '/chat/files' ? listing : Response.json([]),
+    )
+    const refreshing = session.refreshFiles()
+    session.draft.value = 'hello'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    const output = {
+      chat: [],
+      files: [
+        {
+          filename: 'chat_00001_.safetensors',
+          subfolder: 'chat',
+          type: 'output',
+          metadata: { conversation_name: 'chat', message_index: 1 },
+        },
+      ],
+    }
+    emit('executed', {
+      prompt_id: 'another-workflow',
+      node: String(chat.id),
+      output,
+    })
+    expect(filename.value).toBe('chat')
+    emit('executed', { prompt_id: promptId, node: String(chat.id), output })
+    expect(filename.value).toBe('chat/chat_00001_.safetensors [output]')
+    expect(
+      graph.serialize().nodes.find(({ id }) => String(id) === String(chat.id))
+        ?.widgets_values,
+    ).toEqual([
+      'chat/chat_00001_.safetensors [output]',
+      'storage/snapshot',
+      JSON.stringify({ conversation_name: 'chat', message_index: 1 }),
+    ])
+    respond(
+      Response.json([
+        [
+          'chat/chat_00000_.safetensors [output]',
+          { conversation_name: 'chat', message_index: 0 },
+        ],
+      ]),
+    )
+    await refreshing
+    emit('execution_success', { prompt_id: promptId })
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    session.selectChat('chat')
+    expect(filename.value).toBe('chat/chat_00001_.safetensors [output]')
+  })
+
+  it('recovers a saved snapshot from job outputs after missing its executed event', async () => {
+    const { session, chat, filename } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    session.draft.value = 'hello'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    mocks.fetchApi.mockImplementation(async (url) => {
+      if (url === `/jobs/${promptId}`)
+        return Response.json({
+          status: 'completed',
+          outputs: {
+            [String(chat.id)]: {
+              files: [
+                {
+                  filename: 'chat_00001_.safetensors',
+                  subfolder: 'chat',
+                  type: 'output',
+                  metadata: { conversation_name: 'chat', message_index: 1 },
+                },
+              ],
+            },
+          },
+        })
+      return Response.json([])
+    })
+    emit('reconnected', {})
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    expect(filename.value).toBe('chat/chat_00001_.safetensors [output]')
   })
 
   it('submits a queued message once, filters previews by generator and prompt, and preserves final inline media', async () => {

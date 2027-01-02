@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import Select from '@comfyorg/design-system/select/Select'
+import SelectContent from '@comfyorg/design-system/select/SelectContent'
+import SelectItem from '@comfyorg/design-system/select/SelectItem'
+import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
+import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useResizeObserver } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import type { ChatController } from './chatSessionStore'
@@ -24,6 +30,12 @@ const {
   status,
   canSend,
   filename,
+  conversationName,
+  chatNames,
+  nextChatName,
+  selectChat,
+  createChat,
+  refreshFiles,
   send,
   stop,
   reset,
@@ -31,6 +43,16 @@ const {
 const transcript = useTemplateRef<HTMLElement>('transcript')
 const content = useTemplateRef<HTMLElement>('content')
 const pinned = ref(true)
+
+async function newChat() {
+  await refreshFiles()
+  const name = await useDialogService().prompt({
+    title: t('chat.createNew'),
+    message: t('chat.conversationName'),
+    defaultValue: nextChatName.value,
+  })
+  if (name !== null) createChat(name)
+}
 
 function scrollToBottom() {
   if (pinned.value && transcript.value)
@@ -88,6 +110,38 @@ useResizeObserver(content, scrollToBottom)
     @keydown.stop
     @wheel.stop
   >
+    <div
+      class="flex items-center gap-2 border-b border-(--color-border-default) p-3"
+    >
+      <Select
+        :model-value="conversationName"
+        :disabled="run.phase !== 'idle'"
+        @update:model-value="
+          (name) => typeof name === 'string' && selectChat(name)
+        "
+        @update:open="(open) => open && refreshFiles()"
+      >
+        <SelectTrigger
+          class="min-w-0 flex-1"
+          :aria-label="t('chat.savedChats')"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem v-for="name in chatNames" :key="name" :value="name">
+            {{ name }}
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <Button
+        type="button"
+        variant="secondary"
+        :disabled="run.phase !== 'idle'"
+        @click="newChat"
+      >
+        {{ t('chat.createNew') }}
+      </Button>
+    </div>
     <div
       ref="transcript"
       class="chat-transcript min-h-0 flex-1 overflow-auto p-3 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"

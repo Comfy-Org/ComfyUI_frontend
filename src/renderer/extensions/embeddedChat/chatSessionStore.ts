@@ -44,7 +44,9 @@ import {
   zChatHistoryMessage,
   zChatInputClosed,
   zChatMessage,
+  zChatMetadata,
   zChatWaiter,
+  zSavedChatState,
 } from './chatSchema'
 import type { TranscriptMessage } from './chatTranscript'
 import {
@@ -58,13 +60,14 @@ type SubmissionOutcome = Parameters<
 >[0]
 type DraftRevision = { text: string; revision: number }
 type ChatRun =
-  | { phase: 'idle' | 'loading' | 'resetting' }
+  | { phase: 'idle' | 'loading' }
   | { phase: 'queueing'; promptId: string }
   | {
       phase: 'turn'
       promptId: string
       nodeId: NodeExecutionId
       filename: string
+      metadata: string
       generatorId: string
       thinking: boolean
       submission: 'pending' | 'unknown' | 'accepted'
@@ -83,7 +86,11 @@ type ChatSession = {
 }
 
 type Turn = Extract<ChatRun, { phase: 'turn' }>
-const zJobState = zJobDetail.pick({ status: true })
+type ChatSnapshot = {
+  filename: string
+  metadata: z.infer<typeof zChatMetadata>
+}
+const zJobState = zJobDetail.pick({ status: true, outputs: true })
 
 export type ChatController = ReturnType<typeof createChatSession>['controller']
 
@@ -207,11 +214,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
           String(detail.display_node || detail.node)
       )
         return
-      const result = z
-        .object({ chat: z.array(zChatMessage) })
-        .safeParse(detail.output)
-      if (result.success)
-        result.data.chat.forEach((message) => protocol.output(message))
+      protocol.executed(detail.output)
     },
     options,
   )
@@ -283,6 +286,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     if (!session) return
     session.seedDraft(connectChat(node))
     void session.loadHistory(true)
+    void session.refreshFiles()
   }
 
   function openSession(root: LGraph, nodeId: NodeId) {
@@ -369,6 +373,9 @@ function createChatSession(
   const links = useLinkStore()
   const widgets = useWidgetValueStore()
   const filenameId = widgetId(rootId, nodeId, 'filename')
+  const metadataId = widgetId(rootId, nodeId, 'metadata')
+  const files = shallowRef<ChatSnapshot[]>([])
+  let filesRequest = 0
   const session = shallowReactive<ChatSession>({
     messages: [],
     draft: '',
@@ -422,6 +429,104 @@ function createChatSession(
     return typeof value === 'string' ? value : ''
   }
 
+  function metadataText() {
+    const value = widgets.getWidget(metadataId)?.value
+    return typeof value === 'string' ? value : '{}'
+  }
+  const conversationMetadata = computed(() => {
+    try {
+      const result = zChatMetadata.safeParse(JSON.parse(metadataText()))
+      return result.success ? result.data : undefined
+    } catch {
+      return undefined
+    }
+  })
+  const conversationName = computed(
+    () => conversationMetadata.value?.conversation_name ?? 'chat-001',
+  )
+  const conversations = computed(() => {
+    const latest = new Map<string, ChatSnapshot>()
+    for (const snapshot of files.value) {
+      const name = snapshot.metadata.conversation_name
+      const previous = latest.get(name)
+      if (
+        !previous ||
+        snapshot.metadata.message_index > previous.metadata.message_index
+      )
+        latest.set(name, snapshot)
+    }
+    return latest
+  })
+  const chatNames = computed(() =>
+    [...new Set([conversationName.value, ...conversations.value.keys()])]
+      .filter(Boolean)
+      .sort(),
+  )
+  const nextChatName = computed(() => {
+    const counters = chatNames.value.map((name) =>
+      Number(/^chat-(\d+)$/.exec(name)?.[1] ?? 0),
+    )
+    return `chat-${String(Math.max(0, ...counters) + 1).padStart(3, '0')}`
+  })
+
+  function selectSnapshot({ filename, metadata }: ChatSnapshot) {
+    root.beforeChange()
+    widgets.setValue(metadataId, JSON.stringify(metadata))
+    widgets.setValue(filenameId, filename)
+    root.afterChange()
+  }
+
+  function selectChat(name: string) {
+    if (detached || run.value.phase !== 'idle') return
+    const snapshot = conversations.value.get(name)
+    if (!snapshot) return
+    selectSnapshot(snapshot)
+    draft.value = ''
+  }
+
+  async function refreshFiles() {
+    const request = ++filesRequest
+    const result = await chatRequest('/chat/files', async (response) => {
+      const entries = z
+        .array(z.tuple([z.string(), z.unknown()]))
+        .parse(await response.json())
+      return entries.flatMap(([filename, metadata]) => {
+        const parsed = zChatMetadata.safeParse(metadata)
+        return parsed.success ? [{ filename, metadata: parsed.data }] : []
+      })
+    })
+    if (detached || request !== filesRequest) return
+    if (!result.ok) {
+      reportFailure(
+        result.error,
+        t('chat.historyFailed'),
+        'chat_loading_history',
+      )
+      return
+    }
+    files.value = result.data
+    if (!conversationMetadata.value && canLoadHistory() && filename()) {
+      const snapshot = files.value.find((file) => file.filename === filename())
+      if (snapshot) selectSnapshot(snapshot)
+    }
+  }
+
+  function createChat(name: string) {
+    if (detached || run.value.phase !== 'idle' || !name.trim()) return
+    if (conversations.value.has(name)) {
+      error.value = t('chat.nameExists')
+      return
+    }
+    selectSnapshot({
+      filename: '',
+      metadata: { conversation_name: name, message_index: 0 },
+    })
+    historyRequest++
+    restoreHistory('', [])
+    draft.value = ''
+    error.value = ''
+  }
+
   function thinking(generatorId: string) {
     return !!getNodeByExecutionId(root, generatorId)?.widgets?.find(
       ({ name }) => name === 'thinking',
@@ -442,8 +547,6 @@ function createChatSession(
     switch (run.value.phase) {
       case 'loading':
         return t('chat.loading')
-      case 'resetting':
-        return t('chat.resetting')
       case 'queueing':
         return t('chat.running')
       case 'turn':
@@ -464,6 +567,12 @@ function createChatSession(
     if (!canLoadHistory()) return
     const name = filename()
     if (!force && historyFilename === name) return
+    if (!name) {
+      historyRequest++
+      restoreHistory('', [])
+      run.value = { phase: 'idle' }
+      return
+    }
     const request = ++historyRequest
     if (historyFilename !== name) {
       messages.value = []
@@ -514,6 +623,34 @@ function createChatSession(
     messages.value = upsertMessage(messages.value, message)
     if (!isPreview && message.kind === 'assistant' && !current.receivedReply)
       run.value = { ...current, submission: 'accepted', receivedReply: true }
+  }
+
+  function executed(value: unknown) {
+    const result = z
+      .object({
+        chat: z.array(zChatMessage).optional(),
+        files: z.array(zSavedChatState).optional(),
+      })
+      .safeParse(value)
+    if (!result.success) return
+    result.data.chat?.forEach((message) => output(message))
+    const current = activeTurn()
+    const saved = result.data.files?.at(-1)
+    if (
+      !current ||
+      !saved ||
+      detached ||
+      filename() !== current.filename ||
+      metadataText() !== current.metadata
+    )
+      return
+    const snapshot = {
+      metadata: saved.metadata,
+      filename: `${saved.subfolder ? `${saved.subfolder}/` : ''}${saved.filename} [${saved.type}]`,
+    }
+    filesRequest++
+    files.value = [...files.value, snapshot]
+    selectSnapshot(snapshot)
   }
 
   function confirmUserEcho(message: ChatMessage) {
@@ -576,6 +713,7 @@ function createChatSession(
     const graph = root
     const generation = getGraphLoadGeneration(graph)
     const name = filename()
+    const metadata = metadataText()
     const promptId = createUuidv4()
     const canPrepare = () =>
       app.rootGraph === graph &&
@@ -598,7 +736,12 @@ function createChatSession(
               submission: {
                 promptId,
                 prepare(output) {
-                  if (!canPrepare() || name !== filename()) return
+                  if (
+                    !canPrepare() ||
+                    name !== filename() ||
+                    metadata !== metadataText()
+                  )
+                    return
                   const turn = chatTurn(output, nodeId)
                   if (!turn.ok) {
                     error.value = t(
@@ -613,6 +756,7 @@ function createChatSession(
                     promptId,
                     nodeId,
                     filename: name,
+                    metadata,
                     generatorId: turn.generatorId,
                     thinking: thinking(turn.generatorId),
                     submission: 'pending',
@@ -623,7 +767,22 @@ function createChatSession(
                     receivedReply: false,
                   }
                   prompts.claim(promptId)
-                  return turn.output
+                  return {
+                    ...turn.output,
+                    [nodeId]: {
+                      ...turn.output[nodeId],
+                      inputs: {
+                        ...turn.output[nodeId].inputs,
+                        metadata: JSON.stringify({
+                          ...conversationMetadata.value,
+                          conversation_name: conversationName.value,
+                          message_index:
+                            (conversationMetadata.value?.message_index ?? 0) +
+                            1,
+                        }),
+                      },
+                    },
+                  }
                 },
                 settle: resolve,
               },
@@ -729,7 +888,9 @@ function createChatSession(
         promptId,
         new Error(`Chat job lookup: ${response.status}`),
       )
-    const { status } = zJobState.parse(await response.json())
+    const { status, outputs } = zJobState.parse(await response.json())
+    const current = turnFor(promptId)
+    if (status === 'completed' && current) executed(outputs?.[current.nodeId])
     switch (status) {
       case 'completed':
       case 'cancelled':
@@ -818,26 +979,18 @@ function createChatSession(
 
   function reset() {
     if (detached || run.value.phase !== 'idle') return
-    const name = filename()
-    const confirmedRevision = draftRevision
-    run.value = { phase: 'resetting' }
-    error.value = ''
-    return postChat('/chat/reset', { filename: name }).then((result) => {
-      if (detached) return
-      if (result.ok) {
-        restoreHistory(name, [])
-        if (draftRevision === confirmedRevision) draft.value = ''
-        historyRequest++
-      } else {
-        reportFailure(
-          result.error,
-          t('chat.resetFailed'),
-          'chat_resetting_conversation',
-        )
-      }
-      run.value = { phase: 'idle' }
-      if (name !== filename()) void loadHistory()
+    selectSnapshot({
+      filename: '',
+      metadata: {
+        ...conversationMetadata.value,
+        conversation_name: conversationName.value,
+        message_index: conversationMetadata.value?.message_index ?? 0,
+      },
     })
+    historyRequest++
+    restoreHistory('', [])
+    draft.value = ''
+    error.value = ''
   }
 
   function inputClosed(detail: z.infer<typeof zChatInputClosed>) {
@@ -896,6 +1049,7 @@ function createChatSession(
     stopWatchingLink()
     detached = true
     historyRequest++
+    filesRequest++
     const current = activeTurn()
     if (current && current.submission !== 'pending') void stop()
   }
@@ -908,6 +1062,12 @@ function createChatSession(
     status,
     canSend,
     filename,
+    conversationName,
+    chatNames,
+    nextChatName,
+    selectChat,
+    createChat,
+    refreshFiles,
     send,
     stop,
     reset,
@@ -919,6 +1079,7 @@ function createChatSession(
     finish,
     inputClosed,
     output,
+    executed,
     preview,
     reconcileStatus,
     reconcileWaiterSnapshot,

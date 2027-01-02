@@ -6,7 +6,6 @@
     "you": "You",
     "assistant": "Assistant",
     "loading": "Loading history…",
-    "resetting": "Resetting…",
     "running": "Running…",
     "yourTurn": "Your turn",
     "oneTurn": "One run = one turn",
@@ -28,9 +27,12 @@
     "resumeFailed": "Could not reconnect to the conversation.",
     "executionFailed": "The conversation run failed. Check the workflow errors for details.",
     "stopFailed": "Could not stop the conversation run.",
-    "resetFailed": "Could not reset the conversation.",
-    "resetTitle": "Delete saved conversation?",
-    "resetMessage": "This deletes the conversation history and saved model state for {filename}. Other workflows using this filename will lose that state too."
+    "resetTitle": "Reset conversation?",
+    "resetMessage": "Start this conversation again. Previous snapshots, including {filename}, remain available to workflows that reference them.",
+    "savedChats": "Saved conversations",
+    "conversationName": "Conversation name",
+    "createNew": "New chat",
+    "nameExists": "A conversation with this name already exists."
   },
   "dynamicGroup": {
     "add": "Add {group}",
