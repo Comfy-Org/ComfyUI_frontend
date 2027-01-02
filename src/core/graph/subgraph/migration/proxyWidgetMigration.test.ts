@@ -51,6 +51,23 @@ function addInnerNode(
   return node
 }
 
+function buildTwoHosts(): { first: SubgraphNode; second: SubgraphNode } {
+  const first = buildHost()
+  const second = createTestSubgraphNode(first.subgraph)
+  second.graph!.add(second)
+  return { first, second }
+}
+
+function migrateEntry(
+  hostNode: SubgraphNode,
+  sourceNode: LGraphNode,
+  widgetName: string,
+  hostWidgetValues?: readonly unknown[],
+): void {
+  hostNode.properties.proxyWidgets = [[String(sourceNode.id), widgetName]]
+  flushProxyWidgetMigration({ hostNode, hostWidgetValues })
+}
+
 function getPromotedInputValue(
   host: SubgraphNode,
   name: string,
@@ -217,6 +234,56 @@ describe('flushProxyWidgetMigration', () => {
       expect(getPromotedInputValue(host, 'seed')).toBeNull()
     })
 
+    it('createSubgraphInput: keeps the source value when JSON saved the legacy hole as null', () => {
+      const host = buildHost()
+      const inner = addInnerNode(host, 'Inner', (n) => {
+        const seed = n.addInput('seed', 'INT')
+        seed.widget = { name: 'seed' }
+        n.addWidget('number', 'seed', 7, () => {})
+        const steps = n.addInput('steps', 'INT')
+        steps.widget = { name: 'steps' }
+        n.addWidget('number', 'steps', 8, () => {})
+      })
+      const sparse: unknown[] = []
+      sparse[1] = 20
+
+      host.properties.proxyWidgets = [
+        [String(inner.id), 'seed'],
+        [String(inner.id), 'steps'],
+      ]
+      flushProxyWidgetMigration({
+        hostNode: host,
+        hostWidgetValues: JSON.parse(JSON.stringify(sparse)),
+      })
+
+      expect(getPromotedInputValue(host, 'seed')).toBe(7)
+      expect(getPromotedInputValue(host, 'steps')).toBe(20)
+    })
+
+    it.for([
+      { saved: [[null], [null]], expected: [7, 7] },
+      { saved: [[20], [null]], expected: [20, 7] },
+      { saved: [[null], [20]], expected: [7, 20] },
+    ])(
+      'createSubgraphInput: two hosts that saved $saved get $expected',
+      ({ saved, expected }) => {
+        const { first, second } = buildTwoHosts()
+        const inner = addInnerNode(first, 'Inner', (n) => {
+          const seed = n.addInput('seed', 'INT')
+          seed.widget = { name: 'seed' }
+          n.addWidget('number', 'seed', 7, () => {})
+        })
+
+        migrateEntry(first, inner, 'seed', saved[0])
+        migrateEntry(second, inner, 'seed', saved[1])
+
+        expect([
+          getPromotedInputValue(first, 'seed'),
+          getPromotedInputValue(second, 'seed'),
+        ]).toEqual(expected)
+      },
+    )
+
     it('createSubgraphInput: creates exactly one new SubgraphInput linked to the source widget', () => {
       const host = buildHost()
       const inner = addInnerNode(host, 'Inner', (n) => {
@@ -342,6 +409,43 @@ describe('flushProxyWidgetMigration', () => {
 
       expect(getPromotedInputValue(host, 'value')).toBe(11)
     })
+
+    it('seeds value from the primitive widget when JSON saved the legacy hole as null', () => {
+      const host = buildHost()
+      const { primitive } = addPrimitiveWithTargets(host, {
+        primitiveValue: 11,
+        targetCount: 1,
+      })
+
+      host.properties.proxyWidgets = [[String(primitive.id), 'value']]
+      flushProxyWidgetMigration({ hostNode: host, hostWidgetValues: [null] })
+
+      expect(getPromotedInputValue(host, 'value')).toBe(11)
+    })
+
+    it.for([
+      { saved: [[], []], expected: [11, 11] },
+      { saved: [[null], [null]], expected: [11, 11] },
+      { saved: [[20], [null]], expected: [20, 11] },
+      { saved: [[null], [20]], expected: [11, 20] },
+    ])(
+      'seeds two hosts that saved $saved with $expected',
+      ({ saved, expected }) => {
+        const { first, second } = buildTwoHosts()
+        const { primitive } = addPrimitiveWithTargets(first, {
+          primitiveValue: 11,
+          targetCount: 1,
+        })
+
+        migrateEntry(first, primitive, 'value', saved[0])
+        migrateEntry(second, primitive, 'value', saved[1])
+
+        expect([
+          getPromotedInputValue(first, 'value'),
+          getPromotedInputValue(second, 'value'),
+        ]).toEqual(expected)
+      },
+    )
 
     it('quarantines an unlinked primitive node with no fan-out', () => {
       const host = buildHost()

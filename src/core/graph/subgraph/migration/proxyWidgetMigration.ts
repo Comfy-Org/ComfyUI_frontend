@@ -171,6 +171,11 @@ const QUARANTINE_PROPERTY = 'proxyWidgetErrorQuarantine'
 const QUARANTINE_VERSION = 1
 const PROXY_BYPASS_MARKER_PROPERTY = 'proxyBypassedToSubgraphInput'
 
+const migratedSourceValues = new WeakMap<
+  SubgraphInput,
+  TWidgetValue | undefined
+>()
+
 export function flushProxyWidgetMigration(args: FlushArgs): void {
   const { hostNode, hostWidgetValues } = args
 
@@ -192,13 +197,13 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
   const cohort = normalizedEntries.map((entry) => entry.normalized)
 
   const pending: PendingEntry[] = normalizedEntries.map((entry, index) => {
-    const { value, isHole } = pickHostValue(hostWidgetValues, index)
-    return {
-      ...entry,
-      hostValue: value,
-      isHole,
-      plan: classify(hostNode, entry.normalized, cohort),
-    }
+    const plan = classify(hostNode, entry.normalized, cohort)
+    const { value, isHole } = resolveLegacyHole(
+      hostNode,
+      plan,
+      pickHostValue(hostWidgetValues, index),
+    )
+    return { ...entry, hostValue: value, isHole, plan }
   })
 
   const previewStore = usePreviewExposureStore()
@@ -255,10 +260,33 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
   delete hostNode.properties.proxyWidgets
 }
 
+interface PickedHostValue {
+  value: TWidgetValue | undefined
+  isHole: boolean
+}
+
+function resolveLegacyHole(
+  hostNode: SubgraphNode,
+  plan: Plan,
+  picked: PickedHostValue,
+): PickedHostValue {
+  if (!picked.isHole && picked.value !== null) return picked
+  if (plan.kind === 'createSubgraphInput' || plan.kind === 'primitiveBypass')
+    return { value: undefined, isHole: true }
+  if (plan.kind !== 'alreadyLinked') return picked
+
+  const subgraphInput = hostNode.subgraph.inputs.find(
+    (input) => input.name === plan.subgraphInputName,
+  )
+  if (!subgraphInput || !migratedSourceValues.has(subgraphInput)) return picked
+  const value = migratedSourceValues.get(subgraphInput)
+  return { value, isHole: value === undefined }
+}
+
 function pickHostValue(
   hostWidgetValues: readonly unknown[] | undefined,
   index: number,
-): { value: TWidgetValue | undefined; isHole: boolean } {
+): PickedHostValue {
   if (
     hostWidgetValues === undefined ||
     index < 0 ||
@@ -506,6 +534,7 @@ function repairCreateSubgraphInput(
     subgraph.removeInput(newSubgraphInput)
     return { ok: false, reason: 'missingSubgraphInput' }
   }
+  migratedSourceValues.set(newSubgraphInput, sourceWidget.value)
 
   const hostInput = hostNode.inputs.find(
     (input) => input.name === newSubgraphInput.name,
@@ -679,6 +708,11 @@ function repairPrimitive(
     return failPrimitive('mutation failed; rolled back', { error: e })
   }
 
+  const primitiveValue = primitiveNode.widgets?.find(
+    (w) => w.name === validated.sourceWidgetName,
+  )?.value
+  migratedSourceValues.set(newSubgraphInput, primitiveValue)
+
   const hostInput = hostNode.inputs.find(
     (input) => input.name === newSubgraphInput.name,
   )
@@ -686,17 +720,12 @@ function repairPrimitive(
     const valueEntry = validated.uniqueEntries.find((e) => !e.isHole)
     if (valueEntry) {
       applyHostValueToInput(hostInput, valueEntry)
-    } else {
-      const primitiveValue = primitiveNode.widgets?.find(
-        (w) => w.name === validated.sourceWidgetName,
-      )?.value
-      if (primitiveValue !== undefined) {
-        applyHostValueToInput(hostInput, {
-          ...validated.uniqueEntries[0],
-          hostValue: primitiveValue,
-          isHole: false,
-        })
-      }
+    } else if (primitiveValue !== undefined) {
+      applyHostValueToInput(hostInput, {
+        ...validated.uniqueEntries[0],
+        hostValue: primitiveValue,
+        isHole: false,
+      })
     }
   }
 
