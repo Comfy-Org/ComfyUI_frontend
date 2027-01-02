@@ -19,6 +19,7 @@ import {
 } from '@e2e/fixtures/customNode/interactionProfiles'
 import {
   customNodesManifest,
+  expectedExtensionsFor,
   loadManifest,
   packIdentity,
 } from '@e2e/fixtures/customNode/manifest'
@@ -29,10 +30,15 @@ import {
   submittedPromptCount,
   trackSubmittedPrompts,
 } from '@e2e/fixtures/utils/customNodeSuite'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.use({ initialSettings: customNodeSuiteSettings })
 
-test.beforeEach(({ comfyPage }) => {
+test.beforeEach(async ({ comfyPage, context }) => {
+  await context.route(
+    'https://raw.githubusercontent.com/lllyasviel/Fooocus/main/sdxl_styles/samples/*.jpg',
+    (route) => route.fulfill({ path: assetPath('image32x32.webp') }),
+  )
   trackSubmittedPrompts(comfyPage.page)
 })
 
@@ -44,6 +50,14 @@ for (const entry of interactionProfileEntries) {
     comfyPage,
   }) => {
     test.setTimeout(entry.timeoutMs + 120_000)
+    const registered = await comfyPage.page.evaluate(() =>
+      window.app!.extensions.map((extension) => extension.name),
+    )
+    for (const name of expectedExtensionsFor(entry))
+      expect(
+        registered,
+        `${entry.pack}: frontend extension not loaded`,
+      ).toContain(name)
     const defs = (await comfyPage.page.evaluate(() =>
       window.app!.api.getNodeDefs(),
     )) as unknown as Record<string, RawNodeDef>

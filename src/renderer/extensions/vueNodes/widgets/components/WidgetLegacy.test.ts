@@ -370,6 +370,13 @@ describe('WidgetLegacy repaint', () => {
       name: 'graph.setDirtyCanvas',
       markDirty: (node: LGraphNode) => node.graph?.setDirtyCanvas(true),
     },
+    {
+      name: 'dragging over the widget',
+      markDirty: (_node: LGraphNode, target: HTMLElement) =>
+        target.dispatchEvent(
+          new PointerEvent('pointermove', { buttons: 1, bubbles: true }),
+        ),
+    },
   ]
 
   it.for(dirtySignals)(
@@ -399,11 +406,14 @@ describe('WidgetLegacy repaint', () => {
           widgetId: widgetId(app.rootGraph.id, node.id, 'stack_data'),
         },
       })
+      // The pointer binds to the canvas in a post-flush watcher.
+      await nextTick()
       canvas.draw()
       const drawsOnMount = draw.mock.calls.length
 
-      markDirty(node)
-      markDirty(node)
+      const target = screen.getByTestId('legacy-widget-canvas')
+      markDirty(node, target)
+      markDirty(node, target)
       expect(draw).toHaveBeenCalledTimes(drawsOnMount)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)

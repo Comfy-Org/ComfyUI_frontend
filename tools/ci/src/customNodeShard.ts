@@ -19,9 +19,9 @@ import {
   customNodesManifest,
   loadApplicableAutogrowCases,
   loadManifest,
-  sliceHasPromptCombinator,
-  sliceHasVideoHelperSuite,
 } from '@e2e/fixtures/customNode/manifest'
+
+import { packSpecTestCount } from './customNodePackTests'
 
 const SLICE_INDEPENDENT_TESTS = 14
 // S1/S2/S3 need a 'load' pack; S9 needs a 'run' pack. A slice with neither
@@ -30,7 +30,6 @@ const LOAD_TIERS = 3
 const RUN_TIERS = 1
 const TESTS_PER_PACK = 2
 const TESTS_PER_AUTOGROW_CASE = 2
-const VHS_SCENARIO_TESTS = 3
 
 function expectedTestCount(): number {
   const entries = loadManifest()
@@ -38,11 +37,10 @@ function expectedTestCount(): number {
     SLICE_INDEPENDENT_TESTS +
     expectedTierTestCount(entries) +
     TESTS_PER_PACK * entries.length +
+    packSpecTestCount(entries) +
     (customNodesManifest() === 'core' ? entries.length : 0) +
     entries.filter((entry) => entry.tiers.includes('run')).length +
-    TESTS_PER_AUTOGROW_CASE * loadApplicableAutogrowCases().length +
-    (sliceHasVideoHelperSuite() ? VHS_SCENARIO_TESTS : 0) +
-    (sliceHasPromptCombinator() ? 1 : 0)
+    TESTS_PER_AUTOGROW_CASE * loadApplicableAutogrowCases().length
   )
 }
 
