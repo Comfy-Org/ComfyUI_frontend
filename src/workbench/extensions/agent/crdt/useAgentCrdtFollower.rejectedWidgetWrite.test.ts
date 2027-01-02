@@ -714,7 +714,12 @@ describe('BE-29481: a widget write the doc host already refused', () => {
     return mounted
   }
 
-  it.for(['opaque_widgets', 'uncatalogued_widget_write', 'unknown_widget'])(
+  it.for([
+    'opaque_widgets',
+    'uncatalogued_widget_write',
+    'unknown_widget',
+    'widget_out_of_range',
+  ])(
     'blocks any later value for that node and widget after %s, and nothing else',
     async (code) => {
       const { follower } = await refuseOnce(code)
@@ -728,14 +733,6 @@ describe('BE-29481: a widget write the doc host already refused', () => {
       ).toBe(false)
     },
   )
-
-  it('blocks only the refused value after widget_out_of_range', async () => {
-    const { follower } = await refuseOnce('widget_out_of_range')
-
-    expect(follower.hostRefusedWidgetWrite({ ...WIDGET_EDIT, value: 7 })).toBe(
-      false,
-    )
-  })
 
   it('does not block a write refused for a reason that is not the widget', async () => {
     const { submit, follower } = mountFollower()
@@ -759,6 +756,22 @@ describe('BE-29481: a widget write the doc host already refused', () => {
     await vi.waitFor(() =>
       expect(follower.hostRefusedWidgetWrite(WIDGET_EDIT)).toBe(false),
     )
+  })
+
+  it('does not carry a refusal of a batch sent before the re-subscribe into it', async () => {
+    const { submit, follower } = mountFollower()
+    const opId = await submit(WIDGET_EDIT)
+
+    agentSocket.receive('doc_subscribed', {
+      v: 1,
+      workflow_id: WORKFLOW_ID,
+      ok: true,
+      seq: 0,
+    })
+    answerWithOpsResult(rejection(opId, 'unknown_widget'))
+
+    await vi.waitFor(() => expect(toastDescriptions()).toHaveLength(1))
+    expect(follower.hostRefusedWidgetWrite(WIDGET_EDIT)).toBe(false)
   })
 
   it('unblocks it when the document is reset', async () => {

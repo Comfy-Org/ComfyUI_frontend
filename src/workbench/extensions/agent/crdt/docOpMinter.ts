@@ -192,9 +192,9 @@ export interface DocOpMinterDeps {
    */
   boundDoc?(): BoundDoc | null
   /**
-   * Whether the doc host already refused this widget write (same node and
-   * widget, or same value for an out-of-range refusal) since the bound
-   * document was last subscribed or reset. Such a write is not sent again.
+   * Whether the doc host already refused a write to this widget address
+   * since the bound document was last subscribed or reset. Such a write is
+   * not sent again.
    */
   hostRefusedWidgetWrite?(operation: GraphOperation): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
@@ -398,6 +398,7 @@ interface PendingGrownSlot {
 }
 
 interface PendingWidgetValue {
+  operation: GraphOperation
   nodeId: NodeId
   widgetName: string
   value: unknown
@@ -961,6 +962,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
    * it; any other value superseded it.
    */
   function widgetWriteInFlight(pending: PendingWidgetValue): boolean {
+    // A refused write never lands, so it cannot still be the next one.
+    if (deps.hostRefusedWidgetWrite?.(pending.operation)) return false
     const documentValue = deps.docWidgetValue(
       pending.nodeId,
       pending.widgetName,
@@ -1842,6 +1845,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return
     retireSettledWidgetValues()
     pendingWidgetValues.set(widgetValueKey(event.nodeId, event.name), {
+      operation,
       nodeId: event.nodeId,
       widgetName: event.name,
       value: event.value,

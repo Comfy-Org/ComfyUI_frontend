@@ -196,6 +196,9 @@ export function createRejectedOpNotifier(
     string,
     ThrottledFunction<(description: string) => void>
   >()
+  // The partial-save notice says what did land; a bare refusal notice on the
+  // same toast must not replace it while it is still showing.
+  let partialWidgetNoticeAt = Number.NEGATIVE_INFINITY
 
   function showToast(kind: string, description: string): void {
     const toast = throttledToasts.get(kind)
@@ -252,6 +255,8 @@ export function createRejectedOpNotifier(
     const kind = noticeKey(widgetWrite, partial)
     const notice = i18n.global.t(kind)
     const target = failed && rejectedTarget(rejectedOp(ops, failed))
+    if (kind === 'agent.editRejected.widgetWritePartial')
+      partialWidgetNoticeAt = Date.now()
     showToast(kind, withReason(notice, target, code))
   }
 
@@ -294,6 +299,7 @@ export function createRejectedOpNotifier(
     },
     notifyLostEdits,
     notifyWidgetWriteRefused(nodeId: string | number, widgetName: string) {
+      if (Date.now() - partialWidgetNoticeAt < NOTICE_LIFE_MS) return
       const notice = i18n.global.t('agent.editRejected.widgetWrite')
       showToast(
         'agent.editRejected.widgetWrite',

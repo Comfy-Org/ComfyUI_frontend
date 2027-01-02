@@ -1334,9 +1334,12 @@ function startAgentCrdtFollower(
     disposition?: 'discarded',
   ) => {
     unechoedInteriorAdds.settle(bridge.follower.doc, outcome)
+    if (outcome.state !== 'acknowledged')
+      refusedWidgetWrites.forget(outcome.ops)
     if (outcome.state === 'acknowledged') {
       if (workflowId !== null)
         refusedWidgetWrites.record(workflowId, outcome.ops, outcome.result)
+      else refusedWidgetWrites.forget(outcome.ops)
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
     }
@@ -1366,8 +1369,11 @@ function startAgentCrdtFollower(
     const existing = senders.get(workflowId)
     if (existing) return existing
     const sender = createOpSender({
-      sendOps: (target, tab, ops) =>
-        !followerDocIsBehind() && client.sendOps(target, tab, ops),
+      sendOps: (target, tab, ops) => {
+        const sent = !followerDocIsBehind() && client.sendOps(target, tab, ops)
+        if (sent) refusedWidgetWrites.sent(ops)
+        return sent
+      },
       onOpsResult(listener) {
         resultListeners.set(workflowId, listener)
         return () => resultListeners.delete(workflowId)

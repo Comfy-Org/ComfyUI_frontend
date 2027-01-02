@@ -72,14 +72,67 @@ describe('createRefusedWidgetWrites', () => {
     expect(writes.refuses(WORKFLOW, withoutBase(SEED))).toBe(false)
   })
 
-  it('blocks only the refused value for widget_out_of_range', () => {
+  it('blocks the whole address for widget_out_of_range, whatever the value', () => {
     const writes = createRefusedWidgetWrites()
-    writes.record(WORKFLOW, [SEED], refused(SEED, 'widget_out_of_range'))
+    writes.record(
+      WORKFLOW,
+      [INTERIOR_SEED],
+      refused(INTERIOR_SEED, 'widget_out_of_range'),
+    )
+
+    expect(writes.refuses(WORKFLOW, withoutBase(INTERIOR_SEED))).toBe(true)
+    expect(
+      writes.refuses(WORKFLOW, { ...withoutBase(INTERIOR_SEED), value: 9 }),
+    ).toBe(true)
+  })
+
+  it('keys an interior write by host path and inner widget, as the applier does', () => {
+    const writes = createRefusedWidgetWrites()
+    writes.record(
+      WORKFLOW,
+      [INTERIOR_SEED],
+      refused(INTERIOR_SEED, 'opaque_widgets'),
+    )
+
+    expect(
+      writes.refuses(WORKFLOW, { ...INTERIOR_WRITE, node_id: 99, widget: 'x' }),
+    ).toBe(true)
+    expect(
+      writes.refuses(WORKFLOW, { ...INTERIOR_WRITE, inner_widget: 'steps' }),
+    ).toBe(false)
+  })
+
+  it('never serializes widget values, so an unserializable value cannot throw', () => {
+    const writes = createRefusedWidgetWrites()
+    writes.record(WORKFLOW, [SEED], refused(SEED, 'unknown_widget'))
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+
+    expect(() =>
+      writes.refuses(WORKFLOW, { ...SEED_WRITE, widget: 'cfg', value: cyclic }),
+    ).not.toThrow()
+    expect(
+      writes.refuses(WORKFLOW, { ...SEED_WRITE, widget: 'cfg', value: 1n }),
+    ).toBe(false)
+  })
+
+  it('drops a refusal of a batch sent before the last re-subscribe', () => {
+    const writes = createRefusedWidgetWrites()
+    writes.sent([SEED])
+    writes.clear()
+    writes.record(WORKFLOW, [SEED], refused(SEED, 'unknown_widget'))
+
+    expect(writes.refuses(WORKFLOW, withoutBase(SEED))).toBe(false)
+  })
+
+  it('keeps a refusal of a batch sent again after the re-subscribe', () => {
+    const writes = createRefusedWidgetWrites()
+    writes.sent([SEED])
+    writes.clear()
+    writes.sent([SEED])
+    writes.record(WORKFLOW, [SEED], refused(SEED, 'unknown_widget'))
 
     expect(writes.refuses(WORKFLOW, withoutBase(SEED))).toBe(true)
-    expect(writes.refuses(WORKFLOW, { ...withoutBase(SEED), value: 9 })).toBe(
-      false,
-    )
   })
 
   it('finds the refused op by index when the host sends no op id', () => {

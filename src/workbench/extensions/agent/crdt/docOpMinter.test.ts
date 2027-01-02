@@ -2052,6 +2052,64 @@ describe('attachDocOpMinter', () => {
       )
     })
 
+    it('lets a dynamic-combo child grow once the host refused the pending selection (BE-29481)', async () => {
+      const { source, resize, doc, catalog } = registeredDynamicComboScenario()
+      expect(
+        applyMinted(
+          doc,
+          [
+            {
+              op: 'set_widget',
+              node_id: resize.id,
+              widget: 'resize_type',
+              value: 'match size',
+            },
+          ],
+          catalog,
+        ),
+      ).toEqual(['applied'])
+      docInputNames = (nodeId) =>
+        readDocSlotNames(doc, String(nodeId), 'inputs')
+      docWidgetValue = (nodeId, widgetName) =>
+        readDocWidgetValue(doc, String(nodeId), widgetName)
+      const hostRefused: GraphOperation[] = []
+      minter.detach()
+      minter = attachDocOpMinter({
+        ...deps,
+        hostRefusedWidgetWrite: (operation) =>
+          hostRefused.some(
+            (refused) =>
+              refused.op === 'set_widget' &&
+              operation.op === 'set_widget' &&
+              refused.node_id === operation.node_id &&
+              refused.widget === operation.widget,
+          ),
+      })
+      const selector = resize.widgets?.[0]
+      assert(selector)
+
+      selector.value = 'scale by multiplier'
+      await afterFlush()
+      hostRefused.push(...minted)
+      minted.length = 0
+      selector.value = 'match size'
+      await afterFlush()
+      expect(minted).toEqual([])
+
+      const match = resize.findInputSlot('resize_type.match')
+      expect(match).toBeGreaterThanOrEqual(0)
+      source.connect(0, resize, match)
+      await afterFlush()
+
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_crdt_link_slot_not_in_doc',
+        }),
+      )
+      expect(minted).not.toEqual([])
+    })
+
     it('grows and disconnects a selected dynamic-combo child before the grow echo lands', async () => {
       const { source, resize, doc, catalog, match } =
         registeredDynamicComboScenario()
