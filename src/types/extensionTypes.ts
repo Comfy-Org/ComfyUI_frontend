@@ -84,6 +84,16 @@ export type ToastManager = {
   warning(title: string, options?: ToastOptions): ToastId
 }
 
+export type InstanceTokenResult =
+  | { readonly status: 'ok'; readonly token: string }
+  | { readonly status: 'sign_in_required' }
+  | {
+      readonly status: 'refused'
+      readonly httpStatus: number
+      readonly code: string | undefined
+    }
+  | { readonly status: 'unavailable' }
+
 export interface ExtensionManager {
   // Sidebar tabs
   registerSidebarTab(tab: SidebarTabExtension): void
@@ -99,6 +109,10 @@ export interface ExtensionManager {
     set: (id: string, value: unknown) => void
   }
   workflow: WorkflowStore
+  user: {
+    /** Exchanges this page's Comfy account sign-in and `nonce` for a token that proves the account to this ComfyUI. Never rejects. */
+    requestInstanceToken(nonce: string): Promise<InstanceTokenResult>
+  }
 
   // Execution error state (read-only)
   lastNodeErrors: Record<string, NodeError> | null
