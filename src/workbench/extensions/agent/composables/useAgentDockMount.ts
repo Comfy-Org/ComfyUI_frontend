@@ -17,6 +17,11 @@ interface AgentDockMount {
 }
 
 const ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS = 31_000
+// Saving consent lands the free Agent grant, but the grant can arrive after the
+// first fresh read (prod median ~1.5 s, p90 ~6 s after acceptance in late Dec).
+// Re-read on this schedule while the read still says "no funds", so the
+// standing out-of-credits card is not flashed at a user whose grant is landing.
+const ACCEPTANCE_GRANT_RETRY_DELAYS_MS = [1_000, 2_000, 3_000, 4_000] as const
 
 export function useAgentDockMount(): AgentDockMount {
   const agentPanelStore = useAgentPanelStore()
@@ -55,6 +60,16 @@ export function useAgentDockMount(): AgentDockMount {
     return fetchStatusFresh?.({ fresh: true }) ?? false
   }
 
+  const readAcceptanceBillingFresh = async (): Promise<boolean> => {
+    let adopted = await readBillingFresh()
+    for (const delayMs of ACCEPTANCE_GRANT_RETRY_DELAYS_MS) {
+      if (subscription.value?.agentHasFunds !== false) return adopted
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+      adopted = (await readBillingFresh()) || adopted
+    }
+    return adopted
+  }
+
   watch(
     () => consentStore.confirmedAcceptances,
     (count) => {
@@ -79,7 +94,7 @@ export function useAgentDockMount(): AgentDockMount {
       }
       const read = agentPanelStore.refreshBillingStatus(
         acceptanceRefreshKey(type.value, identity, count),
-        readBillingFresh,
+        readAcceptanceBillingFresh,
         false,
         reportBillingRefreshError,
         settle,

@@ -744,6 +744,76 @@ describe('useAgentDockMount', () => {
         )
       })
 
+      function mountWithLateGrant(readsBeforeGrant: number) {
+        const subscription = ref({ hasFunds: false, agentHasFunds: false })
+        let reads = 0
+        const fetchStatusFresh = vi.fn(async () => {
+          reads += 1
+          if (reads > readsBeforeGrant)
+            subscription.value = { hasFunds: true, agentHasFunds: true }
+          return true
+        })
+        vi.mocked(useBillingContext).mockReturnValue({
+          ...billingContext,
+          fetchStatus: vi.fn(async () => {}),
+          fetchStatusFresh,
+          subscription: computed(() =>
+            fromPartial<SubscriptionInfo>(subscription.value),
+          ),
+        })
+        useAgentDockMount()
+        return {
+          consent: useAgentConsentStore(),
+          store: useAgentPanelStore(),
+          fetchStatusFresh,
+        }
+      }
+
+      it('keeps the standing card held until a grant that lands after the acceptance read', async () => {
+        vi.useFakeTimers()
+        try {
+          const { consent, store, fetchStatusFresh } = mountWithLateGrant(2)
+
+          consent.confirmedAcceptances += 1
+          await vi.advanceTimersByTimeAsync(0)
+          expect(fetchStatusFresh).toHaveBeenCalledOnce()
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          await vi.advanceTimersByTimeAsync(1_000)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          await vi.advanceTimersByTimeAsync(2_000)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(3)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+
+          await vi.advanceTimersByTimeAsync(10_000)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(3)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('releases the standing card hold once the grant re-reads run out', async () => {
+        vi.useFakeTimers()
+        try {
+          const { consent, store, fetchStatusFresh } = mountWithLateGrant(
+            Number.POSITIVE_INFINITY,
+          )
+
+          consent.confirmedAcceptances += 1
+          await vi.advanceTimersByTimeAsync(6_500)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(4)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          await vi.advanceTimersByTimeAsync(20_000)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(5)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
       it('releases the standing card hold when the acceptance read fails', async () => {
         const failure = new Error('status read failed')
         const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
