@@ -211,25 +211,42 @@ function reflect(index: number, length: number): number {
   return wrapped < length ? wrapped : period - wrapped
 }
 
-function convolveAxis(
+function convolveRows(
   plane: Float64Array,
   width: number,
   height: number,
   weights: Float64Array,
-  horizontal: boolean,
+): Float64Array {
+  const radius = (weights.length - 1) / 2
+  const out = new Float64Array(plane.length)
+  const padded = new Float64Array(width + radius * 2)
+  const sources = Int32Array.from(padded, (_, i) => reflect(i - radius, width))
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    for (let i = 0; i < padded.length; i++) padded[i] = plane[row + sources[i]]
+    for (let x = 0; x < width; x++) {
+      let sum = 0
+      for (let k = 0; k < weights.length; k++) sum += weights[k] * padded[x + k]
+      out[row + x] = sum
+    }
+  }
+  return out
+}
+
+function convolveColumns(
+  plane: Float64Array,
+  width: number,
+  height: number,
+  weights: Float64Array,
 ): Float64Array {
   const radius = (weights.length - 1) / 2
   const out = new Float64Array(plane.length)
   for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      let sum = 0
-      for (let k = -radius; k <= radius; k++) {
-        const source = horizontal
-          ? y * width + reflect(x + k, width)
-          : reflect(y + k, height) * width + x
-        sum += weights[k + radius] * plane[source]
-      }
-      out[y * width + x] = sum
+    const row = y * width
+    for (let k = 0; k < weights.length; k++) {
+      const weight = weights[k]
+      const source = reflect(y + k - radius, height) * width
+      for (let x = 0; x < width; x++) out[row + x] += weight * plane[source + x]
     }
   }
   return out
@@ -240,8 +257,8 @@ function blurPlane(
   { width, height }: Pixels,
   weights: Float64Array,
 ): Float64Array {
-  const rows = convolveAxis(plane, width, height, weights, true)
-  return convolveAxis(rows, width, height, weights, false)
+  const rows = convolveRows(plane, width, height, weights)
+  return convolveColumns(rows, width, height, weights)
 }
 
 function gaussianBlur(pixels: Pixels, radius: number, sigma: number): Pixels {
@@ -267,44 +284,54 @@ function sharpen(
 
 type Rgb = readonly [number, number, number]
 
+type ColorCount = readonly [Rgb, number]
+
 interface ColorBox {
-  readonly colors: readonly (readonly [Rgb, number])[]
+  readonly colors: readonly ColorCount[]
+  readonly channel: number
+  readonly range: number
 }
 
-function colorHistogram({ data }: Pixels): ColorBox {
+function colorHistogram({ data }: Pixels): ColorCount[] {
   const counts = new Map<number, number>()
   for (let i = 0; i < data.length; i += 4) {
     const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
-  return {
-    colors: [...counts].map(([key, count]) => [
-      [(key >> 16) & 255, (key >> 8) & 255, key & 255],
-      count,
-    ]),
+  return [...counts].map(([key, count]) => [
+    [(key >> 16) & 255, (key >> 8) & 255, key & 255],
+    count,
+  ])
+}
+
+function channelRange(colors: readonly ColorCount[], channel: number): number {
+  let min = Infinity
+  let max = -Infinity
+  for (const [rgb] of colors) {
+    min = Math.min(min, rgb[channel])
+    max = Math.max(max, rgb[channel])
   }
+  return max - min
 }
 
-function widestChannel({ colors }: ColorBox): {
-  channel: number
-  range: number
-} {
-  return [0, 1, 2]
-    .map((channel) => {
-      const [min, max] = colors.reduce(
-        ([low, high], [rgb]) => [
-          Math.min(low, rgb[channel]),
-          Math.max(high, rgb[channel]),
-        ],
-        [Infinity, -Infinity],
-      )
-      return { channel, range: max - min }
-    })
-    .reduce((widest, next) => (next.range > widest.range ? next : widest))
+function boxAround(colors: readonly ColorCount[]): ColorBox {
+  const widest = [0, 1, 2]
+    .map((channel) => ({ channel, range: channelRange(colors, channel) }))
+    .reduce((a, b) => (b.range > a.range ? b : a))
+  return { colors, ...widest }
 }
 
-function splitAtMedian(box: ColorBox, channel: number): [ColorBox, ColorBox] {
-  const sorted = [...box.colors].sort((a, b) => a[0][channel] - b[0][channel])
+function sortByChannel(
+  colors: readonly ColorCount[],
+  channel: number,
+): ColorCount[] {
+  const byValue = Array.from({ length: 256 }, (): ColorCount[] => [])
+  for (const color of colors) byValue[color[0][channel]].push(color)
+  return byValue.flat()
+}
+
+function splitAtMedian({ colors, channel }: ColorBox): [ColorBox, ColorBox] {
+  const sorted = sortByChannel(colors, channel)
   const half = sorted.reduce((sum, [, count]) => sum + count, 0) / 2
   let seen = 0
   let cut = 1
@@ -312,22 +339,16 @@ function splitAtMedian(box: ColorBox, channel: number): [ColorBox, ColorBox] {
     seen += sorted[cut - 1][1]
     if (seen >= half) break
   }
-  return [{ colors: sorted.slice(0, cut) }, { colors: sorted.slice(cut) }]
+  return [boxAround(sorted.slice(0, cut)), boxAround(sorted.slice(cut))]
 }
 
 function medianCutPalette(pixels: Pixels, size: number): Rgb[] {
-  const boxes = [colorHistogram(pixels)]
+  const boxes = [boxAround(colorHistogram(pixels))]
   while (boxes.length < size) {
-    const candidates = boxes
-      .map((box, index) => ({ index, ...widestChannel(box) }))
-      .filter(({ index }) => boxes[index].colors.length > 1)
-    if (!candidates.length) break
-    const widest = candidates.reduce((a, b) => (b.range > a.range ? b : a))
-    boxes.splice(
-      widest.index,
-      1,
-      ...splitAtMedian(boxes[widest.index], widest.channel),
-    )
+    const splittable = boxes.filter(({ colors }) => colors.length > 1)
+    if (!splittable.length) break
+    const widest = splittable.reduce((a, b) => (b.range > a.range ? b : a))
+    boxes.splice(boxes.indexOf(widest), 1, ...splitAtMedian(widest))
   }
   return boxes.map(({ colors }) => {
     const total = colors.reduce((sum, [, count]) => sum + count, 0)

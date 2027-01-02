@@ -28,6 +28,7 @@
   <ToastDock v-show="!platformFrame.isShown">
     <ModelImportProgressDialog />
     <AssetExportProgressDialog />
+    <HistoryExportProgressPanel />
     <ManagerProgressToast />
   </ToastDock>
   <PartnerNodesEducationCard v-if="!isCloud" />
@@ -81,6 +82,7 @@ import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vu
 import AssetExportProgressDialog from '@/platform/assets/components/AssetExportProgressDialog.vue'
 import ModelImportProgressDialog from '@/platform/assets/components/ModelImportProgressDialog.vue'
 import { registerAssetBrowserModalComponent } from '@/platform/assets/composables/useAssetBrowserDialog'
+import HistoryExportProgressPanel from '@/platform/assets/lineage/HistoryExportProgressPanel.vue'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'

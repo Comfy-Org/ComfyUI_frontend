@@ -10,7 +10,9 @@ import { WORKSPACE_INSET_RIGHT } from '@/composables/useWorkspaceInset'
 import { i18n } from '@/i18n'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { setStorageAccountSubject } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
+import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -21,6 +23,7 @@ import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
@@ -38,6 +41,10 @@ beforeEach(() => {
   )
   vi.spyOn(api, 'fetchApi').mockImplementation(fetchApi)
 })
+
+async function flushPromises() {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -195,6 +202,63 @@ describe('DockedAgentPanel', () => {
       '/agent/run-mode',
       expect.objectContaining({ method: 'GET' }),
     )
+  })
+
+  it('shows the server run mode when the workspace resolves during the first load', async () => {
+    let completeFirstLoad!: (response: Response) => void
+    fetchApi
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeFirstLoad = resolve
+        }),
+      )
+      .mockImplementation(async () =>
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+    openPanel()
+    renderPanel()
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
+
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-1')
+    const runMode = useAgentRunModeStore()
+    await vi.waitFor(() => expect(runMode.mode).toBe('auto'))
+    completeFirstLoad(
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
+    )
+    await flushPromises()
+
+    expect(runMode.mode).toBe('auto')
+    expect(runMode.creditLimit).toBeNull()
+  })
+
+  it('reloads the run mode after the account bounces away and back in one tick', async () => {
+    setStorageAccountSubject('user-1')
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    let completeFirstLoad!: (response: Response) => void
+    fetchApi
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeFirstLoad = resolve
+        }),
+      )
+      .mockImplementation(async () =>
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+    openPanel()
+    renderPanel()
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
+
+    setStorageAccountSubject('user-2')
+    setStorageAccountSubject('user-1')
+    const runMode = useAgentRunModeStore()
+    await vi.waitFor(() => expect(runMode.mode).toBe('auto'))
+    completeFirstLoad(
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
+    )
+    await flushPromises()
+
+    expect(runMode.mode).toBe('auto')
+    expect(runMode.creditLimit).toBeNull()
   })
 
   it('reports non-404 run mode load failures', async () => {

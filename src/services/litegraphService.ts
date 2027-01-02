@@ -702,13 +702,17 @@ export const useLitegraphService = () => {
         return unbindPromotedDynamicInput(this, input)
       }
 
-      override configure(data: ISerialisedNode): void {
+      override configure(
+        data: ISerialisedNode,
+        options?: Parameters<LGraphNode['configure']>[1],
+      ): void {
         super.configure(
           withDefinedSlots(
             this,
             data,
             subgraphNodeRegistration(this.subgraph).nodeDef.inputs,
           ),
+          options,
         )
       }
     }
@@ -757,12 +761,14 @@ export const useLitegraphService = () => {
         extensionService.invokeNodeCreated(this)
       }
 
-      /**
-       * Configure the node from a serialized node. Keep 'name', 'type', 'shape',
-       * and 'localized_name' information from the original node definition.
-       */
-      override configure(data: ISerialisedNode): void {
-        super.configure(withDefinedSlots(this, data, ComfyNode.nodeData.inputs))
+      override configure(
+        data: ISerialisedNode,
+        options?: Parameters<LGraphNode['configure']>[1],
+      ): void {
+        super.configure(
+          withDefinedSlots(this, data, ComfyNode.nodeData.inputs),
+          options,
+        )
       }
     }
 

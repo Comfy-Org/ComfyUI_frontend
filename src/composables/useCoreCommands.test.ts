@@ -1122,6 +1122,20 @@ describe('useCoreCommands', () => {
       )
     })
 
+    it.for([
+      { id: 'Comfy.SaveWorkflow', method: 'saveWorkflow' },
+      { id: 'Comfy.SaveWorkflowAs', method: 'saveWorkflowAs' },
+    ] as const)(
+      '$id does nothing when no workflow is active yet',
+      async ({ id, method }) => {
+        mockWorkflowStore.activeWorkflow = null
+
+        await findCmd(id).function()
+
+        expect(useWorkflowService()[method]).not.toHaveBeenCalled()
+      },
+    )
+
     it('Comfy.RefreshNodeDefinitions rescans missing models after refreshing combos', async () => {
       const order: string[] = []
       let resolveComboRefresh: () => void = () => {}

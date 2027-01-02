@@ -9,6 +9,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 const FILE_NAME = 'CA-exemption-certificate.pdf'
@@ -76,14 +77,13 @@ async function openBillingTab({
 }: TaxExemptionScenario) {
   const billing = new CloudWorkspaceMockHelper(page)
   await billing.setup(DEFAULT_TEAM_MEMBERS, workspace)
+  const features: RemoteConfig = {
+    billing_new_ux_enabled: true,
+    unified_billing_settings: true,
+    tax_exemption_upload_enabled: flagEnabled,
+  }
   await page.route('**/api/features', (route) =>
-    route.fulfill(
-      jsonRoute({
-        billing_new_ux_enabled: true,
-        unified_billing_settings: true,
-        tax_exemption_upload_enabled: flagEnabled,
-      }),
-    ),
+    route.fulfill(jsonRoute(features)),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
     route.fulfill(jsonRoute([])),
@@ -110,6 +110,7 @@ async function openBillingTab({
   const content = await billing.openPlanAndCreditsSettings('Billing')
   return {
     content,
+    features,
     section: content.getByTestId('billing-tax-exemption-section'),
     reads,
     uploads,
@@ -205,6 +206,42 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     await expect(content.getByTestId('billing-plan-section')).toBeVisible()
     await expect(section).toHaveCount(0)
     expect(reads).toEqual([])
+  })
+
+  test('discards the selected PDF when uploads are disabled and stays closed when re-enabled', async ({
+    comfyPage,
+  }) => {
+    const { page } = comfyPage
+    await page.clock.install()
+    const { features, section, uploadBodies } = await openBillingTab({
+      page,
+      statuses: ['none'],
+    })
+    const dialog = await chooseCertificate(page, 'Upload certificate')
+    const send = dialog.getByRole('button', { name: SEND })
+    await expect(dialog.getByText(PDF.name)).toBeVisible()
+    await expect(send).toBeEnabled()
+
+    features.tax_exemption_upload_enabled = false
+    await page.clock.fastForward(600_000)
+    await expect(dialog).toHaveCount(0)
+    await expect(section).toHaveCount(0)
+
+    features.tax_exemption_upload_enabled = true
+    await page.clock.fastForward(600_000)
+    const upload = section.getByRole('button', { name: 'Upload certificate' })
+    await expect(upload).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await upload.click()
+    await expect(send).toBeDisabled()
+    await expect(dialog.getByText(PDF.name)).toHaveCount(0)
+    expect(uploadBodies).toEqual([])
+
+    await pickFile(dialog.getByTestId('tax-exemption-file-input'), SECOND_PDF)
+    await send.click()
+    await expect(section).toContainText(UNDER_REVIEW)
+    expect(uploadBodies).toEqual([expect.stringContaining(SECOND_PDF.name)])
+    expect(uploadBodies[0]).not.toContain(PDF.name)
   })
 
   const states = [
@@ -375,6 +412,32 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     expect(attempts).toBe(2)
   })
 
+  test('closes the dialog without retry when a failed upload reveals read-only access', async ({
+    comfyPage,
+  }) => {
+    const { page } = comfyPage
+    const served = { can_upload: true }
+    const { section, uploads } = await openBillingTab({
+      page,
+      statuses: ['none'],
+      served,
+      upload: (route) => {
+        served.can_upload = false
+        return route.fulfill({ status: 503, body: '' })
+      },
+    })
+
+    const dialog = await sendCertificate(page, 'Upload certificate')
+
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      section.getByText('Ask a workspace owner to upload one.'),
+    ).toBeVisible()
+    await expect(section.getByRole('button')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+    expect(uploads).toHaveLength(1)
+  })
+
   const fileRefusals = [
     {
       status: 413,
@@ -469,28 +532,38 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     })
   }
 
-  test('confirms an upload whose response was lost once the status read says it is under review', async ({
-    comfyPage,
-  }) => {
-    const { page } = comfyPage
-    const { section, reads, uploads } = await openBillingTab({
-      page,
-      statuses: ['none', 'under_review'],
-      upload: (route) => route.abort('connectionreset'),
+  for (const { name, file } of [
+    { name: 'the sent file', file: PDF },
+    { name: 'another tab’s file', file: SECOND_PDF },
+  ]) {
+    test(`says a certificate is under review, without claiming receipt, when the upload response is lost and ${name} is on record`, async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      const { section, reads, uploads } = await openBillingTab({
+        page,
+        statuses: ['none', 'under_review'],
+        upload: (route) => route.abort('connectionreset'),
+      })
+
+      const dialog = await sendCertificate(page, 'Upload certificate', file)
+
+      await expect(dialog).toHaveCount(0)
+      const toasts = page.getByTestId('toast')
+      await expect(
+        toasts.getByText('A certificate is already under review.', {
+          exact: false,
+        }),
+      ).toBeVisible()
+      await expect(
+        toasts.getByText('We received your certificate.', { exact: false }),
+      ).toHaveCount(0)
+      await expect(section).toContainText(FILE_NAME)
+      await expect(section).toContainText(UNDER_REVIEW)
+      expect(reads).toHaveLength(2)
+      expect(uploads).toHaveLength(1)
     })
-
-    const dialog = await sendCertificate(page, 'Upload certificate')
-
-    await expect(dialog).toHaveCount(0)
-    await expect(
-      page.getByTestId('toast').getByText('We received your certificate.', {
-        exact: false,
-      }),
-    ).toBeVisible()
-    await expect(section).toContainText(UNDER_REVIEW)
-    expect(reads).toHaveLength(2)
-    expect(uploads).toHaveLength(1)
-  })
+  }
 
   const readFailures: {
     name: string

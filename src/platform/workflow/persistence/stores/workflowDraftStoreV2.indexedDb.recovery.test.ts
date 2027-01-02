@@ -76,6 +76,7 @@ function createFakeIndexedDb() {
   const data = new Map<string, unknown>()
   const connections: { closed: boolean; close(): void }[] = []
   let failNextWithNullError = false
+  let refusePut = false
   let refuseNextOpen = false
 
   function transaction() {
@@ -93,6 +94,10 @@ function createFakeIndexedDb() {
         getAllKeys: () => request(() => [...data.keys()]),
         getAll: () => request(() => [...data.values()]),
         put: (value: unknown, id: string) => {
+          if (refusePut) {
+            refusePut = false
+            throw new DOMException('Inactive', 'TransactionInactiveError')
+          }
           if (!failWithNull) data.set(id, structuredClone(value))
         },
         delete: (id: string) => {
@@ -165,6 +170,9 @@ function createFakeIndexedDb() {
     factory,
     data,
     connections,
+    refuseNextPut: () => {
+      refusePut = true
+    },
     failNextTransactionWithNullError: () => {
       failNextWithNullError = true
     },
@@ -184,6 +192,27 @@ async function hydrateWithFakeIndexedDb() {
 }
 
 describe('IndexedDB draft store recovery', () => {
+  it('rescues an edit when put throws after the read but the transaction completes', async () => {
+    const fake = await hydrateWithFakeIndexedDb()
+    const path = 'workflows/inactive.json'
+    const id = payloadId(path)
+    const store = useWorkflowDraftStoreV2()
+    const meta = { name: 'inactive', isTemporary: true }
+    store.saveDraft(path, '{"v":1}', meta)
+    await vi.waitFor(() =>
+      expect(fake.data.get(id)).toMatchObject({ data: '{"v":1}' }),
+    )
+    fake.refuseNextPut()
+    store.saveDraft(path, '{"v":2}', meta)
+    await vi.waitFor(() => expect(rescueKeysFor(id)).toHaveLength(1))
+    expect(fake.data.get(id)).toMatchObject({ data: '{"v":1}' })
+    expect(store.getDraft(path)?.data).toBe('{"v":2}')
+    store.saveDraft(path, '{"v":3}', meta)
+    await vi.waitFor(() =>
+      expect(fake.data.get(id)).toMatchObject({ data: '{"v":3}' }),
+    )
+  })
+
   it('keeps a draft readable when its copy fails before making room', async () => {
     const path = 'workflows/first.json'
     seedLegacyDraft({ path, data: '{}', updatedAt: 1 })

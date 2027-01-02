@@ -44,7 +44,7 @@
         variant="secondary"
         size="md"
         class="shrink-0"
-        @click="startUpload"
+        @click="openUpload"
       >
         <i class="icon-[lucide--upload]" aria-hidden="true" />
         {{ uploadLabel }}
@@ -61,7 +61,7 @@
       </Button>
     </div>
     <TaxExemptionUploadDialog
-      v-model:open="uploading"
+      v-model:open="isUploadOpen"
       :workspace-name="workspace.activeWorkspace?.name ?? null"
       :legal-name="exemption.legal_name ?? null"
       :upload
@@ -73,7 +73,7 @@
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import type { BadgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import TaxExemptionUploadDialog from '@/platform/billing/components/billingTab/TaxExemptionUploadDialog.vue'
@@ -106,9 +106,8 @@ const { port = httpTaxExemptionPort } = defineProps<{
 
 const { t, d } = useI18n()
 const workspace = useWorkspaceIdentity()
-const { exemption, openUpload, upload } = useTaxExemption(port)
+const { exemption, isUploadOpen, openUpload, upload } = useTaxExemption(port)
 const { isLoadingSupport, handleMessageSupport } = useMessageSupport()
-const uploading = ref(false)
 
 function calendarDate(isoDate: string): string {
   return d(new Date(isoDate), { dateStyle: 'medium', timeZone: 'UTC' })
@@ -170,9 +169,4 @@ const uploadLabel = computed(() =>
       'workspacePanel.billingTab.taxExemption.uploadCertificate',
   ),
 )
-
-function startUpload() {
-  openUpload()
-  uploading.value = true
-}
 </script>

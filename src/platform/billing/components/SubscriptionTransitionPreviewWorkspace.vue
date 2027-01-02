@@ -9,6 +9,7 @@
     :is-loading
     :action-url
     :authentication-state
+    :reconciliation-operation-id
     :payment-cancelable
     :canceling-payment
     :cancel-payment-error
@@ -47,6 +48,7 @@ const {
   teamPlan = null,
   actionUrl = null,
   authenticationState = null,
+  reconciliationOperationId = null,
   paymentCancelable = false,
   cancelingPayment = false,
   cancelPaymentError = null,
@@ -58,6 +60,7 @@ const {
   teamPlan?: TeamPlanSelection | null
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null
+  reconciliationOperationId?: string | null
   paymentCancelable?: boolean
   cancelingPayment?: boolean
   cancelPaymentError?: string | null

@@ -632,6 +632,14 @@ const legacyAgentKeys = [
   'Comfy.Agent.WorkflowTabBindings.v2',
   'Comfy.Agent.ChatTitles',
   'Comfy.Agent.DeletedThreads',
+  'Comfy.AgentPanel.onboarded',
+  'Comfy.Agent.RunModePreference',
+  'Comfy.Agent.RunMode',
+  'Comfy.Agent.RunCreditLimit',
+  'Comfy.AgentPanel.discovered',
+  'Comfy.AgentPanel.runNoticeDismissed',
+  'Comfy.AgentPanel.freeUseNoticeDismissed',
+  'Comfy.Agent.CrdtDevPanel.note',
 ]
 
 const sessionRestorePrefixes = [
@@ -677,6 +685,41 @@ function removeStorageKeys(
 
 export function clearLegacyAgentStorage(): void {
   removeStorageKeys(safeLocalStorage, legacyAgentKeys)
+}
+
+function moveLegacyAgentValue(legacyKey: string, scopedKey: string): void {
+  const legacy = safeLocalStorage.getItem(legacyKey)
+  if (legacy === null) return
+  if (
+    safeLocalStorage.getItem(scopedKey) === null &&
+    safeLocalStorage.setItem(scopedKey, legacy) !== 'ok'
+  )
+    return
+  safeLocalStorage.removeItem(legacyKey)
+}
+
+/** The onboarding key kept per user and workspace before agent storage was account scoped. */
+export function legacyUserScopedOnboardedKey(
+  userId: string,
+  workspaceId: string,
+): string {
+  return `Comfy.AgentPanel.onboarded.${userId}.${workspaceId}`
+}
+
+/** Moves agent flags kept per user and workspace before agent storage was account scoped into the given scope. */
+export function adoptUserScopedAgentFlags(
+  userId: string,
+  workspaceId: string,
+  scope: string,
+): void {
+  moveLegacyAgentValue(
+    legacyUserScopedOnboardedKey(userId, workspaceId),
+    StorageKeys.agentOnboarded(scope),
+  )
+  moveLegacyAgentValue(
+    `Comfy.AgentPanel.freeUseNoticeDismissed.${userId}`,
+    StorageKeys.agentFreeUseNoticeDismissed(scope),
+  )
 }
 
 export function clearWorkflowRestoreState(): void {
@@ -841,6 +884,12 @@ export function clearUnscopedAgentStorage(): void {
     StorageKeys.prefixes.agentDeletedThreads,
     StorageKeys.prefixes.agentComposerDraft,
     StorageKeys.prefixes.agentPendingSendDraft,
+    StorageKeys.prefixes.agentOnboarded,
+    StorageKeys.prefixes.agentRunModePreference,
+    StorageKeys.prefixes.agentPanelDiscovered,
+    StorageKeys.prefixes.agentRunNoticeDismissed,
+    StorageKeys.prefixes.agentFreeUseNoticeDismissed,
+    StorageKeys.prefixes.agentCrdtNote,
   ]
   for (const key of safeLocalStorage.keys()) {
     const prefix = prefixes.find((candidate) => key.startsWith(candidate))

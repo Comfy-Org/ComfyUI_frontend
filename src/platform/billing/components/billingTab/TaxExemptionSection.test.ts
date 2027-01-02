@@ -2,7 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -26,10 +26,12 @@ import type {
   TaxExemptionUpload,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 
 import TaxExemptionSection from './TaxExemptionSection.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 const i18n = createI18n({
@@ -42,6 +44,8 @@ const SECTION_TITLE = 'Tax exemptions'
 const SEND = 'Send for review'
 const RECEIVED =
   'We received your certificate. We’ll review it and update its status here.'
+const ALREADY_UNDER_REVIEW =
+  'A certificate is already under review. We’ll update its status here.'
 const CONNECTION_FAILED =
   'The upload didn’t finish. Check your connection and try again.'
 const NOT_A_PDF = 'This file isn’t a PDF. Choose a PDF instead.'
@@ -448,13 +452,99 @@ describe('TaxExemptionSection', () => {
     expect(server.pending).toEqual([PDF])
     expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
     expect(
-      useToast().toasts.filter((toast) => toast.title === RECEIVED),
-    ).toHaveLength(1)
+      useToast().toasts.map(({ kind, title }) => ({ kind, title })),
+    ).toEqual([{ kind: 'info', title: ALREADY_UNDER_REVIEW }])
     expect(
       useTelemetry()?.trackTaxExemptionSubmitted,
     ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
     expect(useTelemetry()?.trackTaxExemptionUploadFailed).not.toHaveBeenCalled()
   })
+
+  const OTHER_TAB_FILE = 'other-tab.pdf'
+
+  it.for<{ name: string; onRecord: string; answer: () => Promise<Response> }>([
+    {
+      name: 'upload never arrived, other file stored',
+      onRecord: OTHER_TAB_FILE,
+      answer: () => Promise.reject(new TypeError('Failed to fetch')),
+    },
+    {
+      name: 'upload got a 503, other file stored',
+      onRecord: OTHER_TAB_FILE,
+      answer: async () => new Response(null, { status: 503 }),
+    },
+    {
+      name: 'upload stored, response lost',
+      onRecord: PDF.name,
+      answer: () => Promise.reject(new TypeError('Failed to fetch')),
+    },
+  ])(
+    '$name: shows under review without claiming receipt',
+    async ({ onRecord, answer }) => {
+      const uploadSettles = deferred<void>()
+      let fileOnRecord: string | null = null
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async (_route, init) => {
+          if (init?.method === 'POST') {
+            await uploadSettles.promise
+            return answer()
+          }
+          return Response.json(
+            fileOnRecord
+              ? { ...taxExemptionBodies.under_review, file_name: fileOnRecord }
+              : taxExemptionBodies.none,
+          )
+        })
+      render(TaxExemptionSection, { global: { plugins: [i18n] } })
+
+      await sendCertificate()
+      fileOnRecord = onRecord
+      uploadSettles.resolve()
+
+      expect(await screen.findByText('Under review')).toBeInTheDocument()
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
+      )
+      expect(screen.getByText(onRecord)).toBeInTheDocument()
+      expect(
+        useToast().toasts.map(({ kind, title }) => ({ kind, title })),
+      ).toEqual([{ kind: 'info', title: ALREADY_UNDER_REVIEW }])
+      expect(
+        fetchApi.mock.calls.filter(([, init]) => init?.method === 'POST'),
+      ).toHaveLength(1)
+    },
+  )
+
+  it.for([
+    { status: 'none', sections: 1 },
+    { status: 'not_eligible', sections: 0 },
+  ] as const)(
+    'closes the dialog when recovery returns $status without upload permission',
+    async ({ status, sections }) => {
+      const port = fixtureTaxExemptionPort('none', { upload: { status: 503 } })
+      const { read, upload } = renderSection(port)
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Upload certificate' }),
+      )
+      await chooseCertificate()
+      read.mockImplementation(
+        fixtureTaxExemptionPort(status, { served: { can_upload: false } }).read,
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: SEND }))
+
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
+      )
+      expect(screen.queryAllByText(SECTION_TITLE)).toHaveLength(sections)
+      expect(
+        screen.queryByRole('button', { name: 'Upload certificate' }),
+      ).toBeNull()
+      expect(upload).toHaveBeenCalledExactlyOnceWith(FIXTURE_WORKSPACE_ID, PDF)
+      expect(useTelemetry()?.trackTaxExemptionSubmitted).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps Try again and claims nothing when the review state cannot be confirmed after a lost response', async () => {
     const port = fixtureTaxExemptionPort('none', {
@@ -477,6 +567,8 @@ describe('TaxExemptionSection', () => {
     )
     expect(port.read).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.getByText(PDF.name)).toBeVisible()
     expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
       RECEIVED,
     )
@@ -799,6 +891,84 @@ describe('TaxExemptionSection', () => {
         'Upload your tax exemption certificate for review. Your current tax treatment stays in place until we verify and apply the exemption.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('hides the previous certificate while reading the next workspace', async () => {
+    const { read } = renderSection(fixtureTaxExemptionPort('approved'))
+    await screen.findByText(FIXTURE_FILE_NAME)
+
+    const next = deferred<null>()
+    read.mockReturnValueOnce(next.promise)
+    setActiveWorkspace('ws-other')
+    await nextTick()
+
+    expect(read).toHaveBeenLastCalledWith('ws-other')
+    expect(screen.queryByText(SECTION_TITLE)).not.toBeInTheDocument()
+    next.resolve(null)
+  })
+
+  it('discards a selected PDF when switching to another eligible workspace', async () => {
+    const { read, upload } = renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await chooseCertificate()
+    expect(screen.getByRole('button', { name: SEND })).toBeEnabled()
+
+    read.mockImplementationOnce(
+      fixtureTaxExemptionPort('needs_changes', {
+        served: { workspace_id: 'ws-other' },
+      }).read,
+    )
+    setActiveWorkspace('ws-other')
+    await screen.findByText(FIXTURE_FILE_NAME)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Upload new version' }),
+    )
+    expect(await screen.findByRole('button', { name: SEND })).toBeDisabled()
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('keeps the selected PDF when config refreshes without changing eligibility', async () => {
+    const config = shallowRef({ tax_exemption_upload_enabled: true })
+    const features = useFeatureFlags()
+    vi.mocked(useFeatureFlags).mockReturnValue({
+      ...features,
+      flags: {
+        ...features.flags,
+        get taxExemptionUploadEnabled() {
+          return config.value.tax_exemption_upload_enabled
+        },
+      },
+    })
+    const { read } = renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await chooseCertificate()
+
+    config.value = { ...config.value }
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: SEND })).toBeEnabled()
+    expect(read).toHaveBeenCalledOnce()
+  })
+
+  it('requires a new click to upload after the feature returns', async () => {
+    renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await screen.findByRole('dialog')
+    setFlag(false)
+    await nextTick()
+    expect(screen.queryByText(SECTION_TITLE)).not.toBeInTheDocument()
+
+    setFlag(true)
+    await screen.findByText(SECTION_TITLE)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('drops a review state read for a workspace the user already left', async () => {

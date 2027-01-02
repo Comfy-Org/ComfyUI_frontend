@@ -2,10 +2,12 @@ import type {
   CurrentWorkspaceResponse,
   ListMembersResponse,
 } from '@comfyorg/ingest-types'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 import type { Page, Route } from '@playwright/test'
 
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type { operations } from '@/types/comfyRegistryTypes'
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -180,7 +182,11 @@ export const agentApiKeyAuthTest = agentTest.extend<{
   apiKeyGate: async ({ agentFlagEnabled: _agentFlagEnabled }, use) => {
     await use(new AgentApiKeyAuthGateFixture())
   },
-  initialLocalStorage: { comfy_api_key: INITIAL_API_KEY },
+  initialLocalStorage: {
+    comfy_api_key: INITIAL_API_KEY,
+    [StorageKeys.agentOnboarded(agentStorageScope('personal', CUSTOMER.id))]:
+      'true',
+  },
   page: async ({ apiKeyGate, page }, use) => {
     await apiKeyGate.install(page)
     await use(page)

@@ -9,6 +9,7 @@ import {
   cloudAppFixture as test,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
@@ -71,9 +72,9 @@ const STATUS_WITH_PENDING_SUBSCRIPTION = {
   pending_billing_op_type: 'subscription',
 } satisfies BillingStatusResponse
 
-const NEW_CREATOR_SUBSCRIPTION = {
+const CREATOR_UPGRADE = {
   allowed: true,
-  transition_type: 'new_subscription',
+  transition_type: 'upgrade',
   effective_at: '2026-09-21T00:00:00Z',
   is_immediate: true,
   cost_today_cents: 33_600,
@@ -165,7 +166,9 @@ async function setupRecovery(
     settings: { 'Comfy.TutorialCompleted': true },
   })
   await mockGraphBootExtras(page)
-  await mockBilling(page, { workspaceId: ws.id })
+  await mockBilling(page, {
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
+  })
   await mockWorkspace(page, ws, [])
 
   await page.route('**/api/billing/status', (route) =>
@@ -179,7 +182,7 @@ async function setupRecovery(
     ),
   )
   await page.route('**/api/billing/preview-subscribe', (route) =>
-    route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
+    route.fulfill(jsonRoute(CREATOR_UPGRADE)),
   )
   await page.route(`**/api/billing/ops/${RECOVERY_OPERATION_ID}`, (route) => {
     pollRequests.push(route.request())
@@ -224,8 +227,8 @@ function readPendingCheckout(page: Page) {
   )
 }
 
-const confirmPaymentHeading = (page: Page) =>
-  page.getByRole('heading', { name: 'Confirm your payment' })
+const confirmUpgradeHeading = (page: Page) =>
+  page.getByRole('heading', { name: 'Confirm your upgrade' })
 
 test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
   /**
@@ -268,15 +271,13 @@ test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
 
       await page.goto(APP_URL)
 
-      await cloudAppExpect(confirmPaymentHeading(page)).toBeVisible()
+      await cloudAppExpect(confirmUpgradeHeading(page)).toBeVisible()
       const checkoutDialog = page.getByRole('dialog')
       await expect(
-        checkoutDialog.getByRole('button', { name: 'Subscribe to Creator' }),
+        checkoutDialog.getByText('Creator', { exact: true }).last(),
       ).toBeVisible()
       await expect(
-        checkoutDialog
-          .getByText('$336 Billed yearly')
-          .filter({ visible: true }),
+        checkoutDialog.getByText('$336', { exact: false }).last(),
       ).toBeVisible()
       await expect.poll(() => readPendingCheckout(page)).toBeNull()
     })

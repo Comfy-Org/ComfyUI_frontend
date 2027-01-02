@@ -2,6 +2,7 @@ import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   LocalMcpClient,
+  LocalMcpDesktopToolsFailure,
   LocalMcpPathAction,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
@@ -56,6 +57,13 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     useTelemetry()?.trackLocalMcpEvent({
       name: TelemetryEvents.LOCAL_MCP_PATH_SELECTED,
       properties: { client, action },
+    })
+  }
+
+  function trackDesktopToolsFailed(reason: LocalMcpDesktopToolsFailure) {
+    useTelemetry()?.trackLocalMcpEvent({
+      name: TelemetryEvents.LOCAL_MCP_DESKTOP_TOOLS_FAILED,
+      properties: { reason },
     })
   }
 
@@ -123,6 +131,7 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     trackExposed,
     trackOpened,
     trackPathSelected,
+    trackDesktopToolsFailed,
     startWatching,
     stopWatching,
   }

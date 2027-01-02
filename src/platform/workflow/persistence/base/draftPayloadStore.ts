@@ -73,6 +73,28 @@ const remoteUnconfirmed = new Map<
   string,
   { payload: DraftPayloadV2; writer?: string }
 >()
+// Keep UI callbacks out of serialized payloads and cross-tab messages.
+const onDurabilityFailure = new WeakMap<DraftPayloadV2, () => void>()
+const warnedDrafts = new Set<string>()
+// Data last confirmed saved (IndexedDB or rescue copy), per draft.
+const confirmed = new Map<string, DraftPayloadV2>()
+
+export function onDraftDurabilityFailure(
+  payload: DraftPayloadV2,
+  notify: () => void,
+): void {
+  onDurabilityFailure.set(payload, notify)
+}
+
+/** Moves the failure callback onto a payload that replaces `from`. */
+export function carryDraftDurabilityFailure(
+  from: DraftPayloadV2,
+  to: DraftPayloadV2,
+): void {
+  const notify = onDurabilityFailure.get(from)
+  if (notify) onDurabilityFailure.set(to, notify)
+}
+
 const pendingWrites = new Map<string, DraftPayloadV2>()
 const deletedUpTo = new Map<string, number>()
 const ownRescues = new Map<string, { key: string; payload: DraftPayloadV2 }>()
@@ -112,11 +134,15 @@ function setMirror(id: string, payload: DraftPayloadV2): void {
 }
 
 function dropMirror(id: string): void {
+  warnedDrafts.delete(id)
+  confirmed.delete(id)
   totalBytes -= estimateBytes(mirror.get(id))
   mirror.delete(id)
 }
 
 function clearMirror(): void {
+  warnedDrafts.clear()
+  confirmed.clear()
   unconfirmed.clear()
   remoteUnconfirmed.clear()
   pendingWrites.clear()
@@ -193,6 +219,14 @@ function isSamePayload(a: DraftPayloadV2, b: DraftPayloadV2): boolean {
     { ...a, persistenceEpoch: payloadEpoch(a) },
     { ...b, persistenceEpoch: payloadEpoch(b) },
   )
+}
+
+export function isConfirmedDraftPayload(
+  id: string,
+  payload: DraftPayloadV2,
+): boolean {
+  const saved = confirmed.get(id)
+  return !!saved && isSamePayload(saved, payload)
 }
 
 function applyEviction(id: string, payload: DraftPayloadV2): boolean {
@@ -275,6 +309,8 @@ function acceptPayload(id: string, payload: DraftPayloadV2): boolean {
 
 function acceptDelete(id: string, updatedAt: number): void {
   deletedUpTo.set(id, Math.max(updatedAt, deletedUpTo.get(id) ?? -Infinity))
+  const saved = confirmed.get(id)
+  if (saved && saved.updatedAt <= updatedAt) confirmed.delete(id)
   const pending = remoteUnconfirmed.get(id)
   if (pending && pending.payload.updatedAt <= updatedAt)
     remoteUnconfirmed.delete(id)
@@ -411,6 +447,8 @@ function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
   }
   if (previous) safeLocalStorage.removeItem(previous.key)
   ownRescues.set(id, { key, payload })
+  // A skipped or superseded rescue can also return true. Confirm only the copy written.
+  confirmDurable(id, payload)
   return true
 }
 
@@ -428,6 +466,20 @@ function removeOwnRescueUpTo(id: string, updatedAt: number): void {
   removeOwnRescues(id, (version) => version.updatedAt <= updatedAt)
 }
 
+function confirmDurable(id: string, payload: DraftPayloadV2): void {
+  if (payload.updatedAt <= (deletedUpTo.get(id) ?? -Infinity)) return
+  if (!isNewerOrSame(payload, confirmed.get(id))) return
+  confirmed.set(id, payload)
+  warnedDrafts.delete(id)
+}
+
+function acceptDurable(id: string, payload: DraftPayloadV2): boolean {
+  if (!isCurrentPayload(payload)) return false
+  confirmDurable(id, payload)
+  dropRemoteCoveredBy(id, payload)
+  return acceptPayload(id, payload)
+}
+
 function settle(id: string, payload: DraftPayloadV2): void {
   unconfirmed.delete(id)
   post({ type: 'settled', id, updatedAt: payload.updatedAt, writer: writerId })
@@ -440,26 +492,38 @@ function persist(id: string, payload: DraftPayloadV2): void {
   void target.update(id, keepNewest(payload), payloadEpoch(payload)).then(
     (stored) => {
       if (!isCurrentPayload(payload)) return
-      if (stored) {
-        stored.persistenceEpoch = payloadEpoch(payload)
-        acceptPayload(id, stored)
-        dropRemoteCoveredBy(id, stored)
-      }
+      if (!stored) return
+      stored.persistenceEpoch = payloadEpoch(payload)
+      acceptDurable(id, stored)
       if (unconfirmed.get(id) !== payload) return
-      settle(id, payload)
-      if (stored)
-        removeOwnRescues(
-          id,
-          (version) =>
-            version.updatedAt < stored.updatedAt ||
-            isSameVersion(version, stored),
-        )
+      // A rejected attempt must not tell peers its data made it to disk.
+      if (isSameVersion(stored, payload)) settle(id, payload)
+      else {
+        unconfirmed.delete(id)
+        post({ type: 'put', id, payload: stored, durable: true })
+      }
+      removeOwnRescues(
+        id,
+        (version) =>
+          version.updatedAt < stored.updatedAt ||
+          isSameVersion(version, stored),
+      )
     },
     (error: unknown) => {
       if (!isCurrentPayload(payload)) return
       reportPersistFailure(error)
       if (unconfirmed.get(id) !== payload) return
-      if (writeRescueCopy(id, payload)) settle(id, payload)
+      if (writeRescueCopy(id, payload)) {
+        settle(id, payload)
+        return
+      }
+      const notify = onDurabilityFailure.get(payload)
+      if (!notify || warnedDrafts.has(id) || unconfirmed.get(id) !== payload)
+        return
+      // A redundant re-save of already-confirmed data loses nothing.
+      if (confirmed.get(id)?.data === payload.data) return
+      warnedDrafts.add(id)
+      notify()
     },
   )
 }
@@ -688,7 +752,8 @@ function applyMessage(message: DraftPayloadMessage): void {
     case 'put': {
       if (!isPayload(message.payload)) return
       message.payload.persistenceEpoch = message.epoch ?? null
-      if (acceptPayload(message.id, message.payload) && !message.durable) {
+      if (message.durable) acceptDurable(message.id, message.payload)
+      else if (acceptPayload(message.id, message.payload)) {
         remoteUnconfirmed.set(message.id, {
           payload: message.payload,
           writer: message.writer,
@@ -713,6 +778,7 @@ function applyRemoteSettled(
   const isOlder = current.payload.updatedAt < updatedAt
   const isSameWrite =
     current.payload.updatedAt === updatedAt && current.writer === writer
+  if (isSameWrite) confirmDurable(id, current.payload)
   if (isOlder || isSameWrite) remoteUnconfirmed.delete(id)
 }
 
@@ -761,7 +827,7 @@ async function storeNewest(
   )
   if (!stored || !isCurrentPayload(payload)) return null
   stored.persistenceEpoch = payloadEpoch(payload)
-  if (acceptPayload(id, stored))
+  if (acceptDurable(id, stored))
     post({ type: 'put', id, payload: stored, durable: true })
   return stored
 }
@@ -847,7 +913,7 @@ function isLegacySourceKept(key: string): boolean {
 }
 
 function acceptMovedPayload(id: string, payload: DraftPayloadV2): void {
-  if (acceptPayload(id, payload))
+  if (acceptDurable(id, payload))
     post({ type: 'put', id, payload, durable: true })
 }
 
@@ -1315,7 +1381,7 @@ async function replayRescueCopy(
     if (stored) removeCopiesUpTo(copies, stored.updatedAt)
   } catch (error) {
     reportPersistFailure(error)
-    acceptPayload(id, newest.payload)
+    acceptDurable(id, newest.payload)
   }
 }
 
@@ -1611,6 +1677,7 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
         }),
       )
       let result: DraftPayloadV2 | undefined
+      let failure: { error: unknown } | undefined
       read.onsuccess = () => {
         if (!synchronizeEpoch() || operationEpoch !== epoch) return
         const value: unknown = read.result
@@ -1619,17 +1686,22 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
             ? value
             : undefined
         const next = decide(stored)
-        result = next === undefined ? stored : (next ?? undefined)
-        if (next === null) store.delete(id)
-        else if (next)
-          store.put(
-            operationEpoch === null
-              ? next
-              : { ...next, persistenceEpoch: operationEpoch },
-            id,
-          )
+        try {
+          if (next === null) store.delete(id)
+          else if (next)
+            store.put(
+              operationEpoch === null
+                ? next
+                : { ...next, persistenceEpoch: operationEpoch },
+              id,
+            )
+          result = next === undefined ? stored : (next ?? undefined)
+        } catch (error) {
+          failure = { error }
+        }
       }
       await done
+      if (failure) return Promise.reject(failure.error)
       return result
     },
     async clear() {
@@ -1705,7 +1777,7 @@ async function hydrate(
     closeChannel()
     return hydrate(open)
   }
-  for (const [id, payload] of stored) acceptPayload(id, payload)
+  for (const [id, payload] of stored) acceptDurable(id, payload)
   const { migrated, hadIndexedDbIndex } = await withMigrationLock(async () => {
     const hadIndex = safeLocalStorage
       .keys()

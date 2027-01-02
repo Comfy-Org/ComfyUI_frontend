@@ -38,7 +38,7 @@ import {
   usePlatformFrameStore,
 } from './platformFrameStore'
 import type { PlatformFrameRequest } from './platformFrameUrl'
-import { NEW_DEPLOYMENT_FROM_NODES } from './platformFrameWaysIn'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from './platformFrameWaysIn'
 
 const env = vi.hoisted(() => ({
   cloud: true,
@@ -62,7 +62,7 @@ vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), () => ({
   captureOpenWorkflow: vi.fn(() => ({
     filename: 'portrait.json',
-    workflow: { nodes: [] },
+    workflow: { nodes: [{ type: 'KSampler' }] },
   })),
 }))
 
@@ -147,7 +147,7 @@ describe('usePlatformFrameStore', () => {
     },
     {
       request: { step: 'new', handsOverWorkflow: true },
-      params: { step: 'new' },
+      params: { step: 'new', canvas: 'workflow' },
     },
     {
       request: { step: 'nodes', deploymentId: 'dep-1' },
@@ -189,22 +189,22 @@ describe('usePlatformFrameStore', () => {
     store.open({ step: 'new', handsOverWorkflow: true }, 'extensions')
     expect(store.session?.workflow).toEqual({
       filename: 'portrait.json',
-      workflow: { nodes: [] },
+      workflow: { nodes: [{ type: 'KSampler' }] },
     })
     expect(captureOpenWorkflow).toHaveBeenCalledOnce()
   })
 
-  it('hands the open workflow to the page when Extensions opens it on Custom nodes', async () => {
+  it('hands the open workflow to import from Extensions', async () => {
     const store = usePlatformFrameStore()
     const { frame, postMessage } = framedWindow()
 
-    store.open(NEW_DEPLOYMENT_FROM_NODES, 'extensions')
+    store.open(NEW_DEPLOYMENT_FOR_WORKFLOW, 'extensions')
     store.attach(frame)
     receive({ type: 'ready', signedIn: true, userId: 'uid-ana' }, frame)
 
     expect(query(store.session?.url ?? '')).toMatchObject({
       step: 'new',
-      start: 'nodes',
+      canvas: 'workflow',
     })
     await vi.waitFor(() =>
       expect(postMessage).toHaveBeenCalledWith(
@@ -212,11 +212,31 @@ describe('usePlatformFrameStore', () => {
           type: 'workflow',
           nonce: store.session?.nonce,
           filename: 'portrait.json',
-          workflow: { nodes: [] },
+          workflow: { nodes: [{ type: 'KSampler' }] },
         },
         PLATFORM,
       ),
     )
+  })
+
+  it.for([
+    'overview_dialog',
+    'workflow_dialog',
+    'issues_toast',
+    'errors_panel',
+    'run_button',
+  ] as const)('leaves an empty workflow out of import from %s', (entry) => {
+    vi.mocked(captureOpenWorkflow).mockReturnValueOnce({
+      filename: 'empty.json',
+      workflow: { nodes: [] },
+    })
+    const store = usePlatformFrameStore()
+    store.open(NEW_DEPLOYMENT_FOR_WORKFLOW, entry)
+
+    const params = query(store.session?.url ?? '')
+    expect(params).toMatchObject({ step: 'new', canvas: 'empty' })
+    expect(params).not.toHaveProperty('start')
+    expect(store.session?.workflow).toBeNull()
   })
 
   it('gives each session a fresh nonce Platform accepts', () => {
@@ -920,7 +940,106 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
   })
 
-  it('ignores Keep working from a frame that follows no build', () => {
+  it('counts one exit when the frame reloads for sign-in after the build starts', () => {
+    vi.useFakeTimers()
+    Object.assign(useAuthStore(), {
+      currentUser: null,
+      sessionUser: { id: 'user-ana', email: 'ana@example.com' },
+    })
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+    store.attach(frame)
+    const first = store.session?.id
+    receive({ ...started, kind: 'new' }, frame)
+    receive({ type: 'ready', signedIn: false }, frame)
+    vi.advanceTimersByTime(PLATFORM_FRAME_SIGN_IN_RETRY_MS)
+    expect(store.session?.id).not.toBe(first)
+    store.reportBuilderExit('close_button')
+
+    expect(
+      funnelEvents().filter(
+        (event) => event.name === 'platform:editor_deploy_exited',
+      ),
+    ).toEqual([
+      {
+        name: 'platform:editor_deploy_exited',
+        properties: expect.objectContaining({ reason: 'build_started' }),
+      },
+    ])
+  })
+
+  it('returns to the canvas from the new build in Run on', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+    store.attach(frame)
+    receive(
+      {
+        type: 'builder-state',
+        sessionId: 'e4acdb3b-43b1-4671-8ce4-f6917042fad5',
+        compatibility: 'empty',
+        guidance: 'empty',
+        acted: true,
+        continued: false,
+      },
+      frame,
+    )
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.session).toBeNull()
+    expect(funnelEvents()).toContainEqual({
+      name: 'platform:editor_deploy_exited',
+      properties: expect.objectContaining({
+        reason: 'back_to_cloud',
+        entry: 'run_on_row',
+        cloud_compatibility: 'empty',
+        guidance_shown: 'empty',
+        continued: false,
+      }),
+    })
+  })
+
+  it('closes a frame that follows no build when Platform reports Escape', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.session).toBeNull()
+  })
+
+  it('hides the frame and keeps following its build when Platform reports Escape', () => {
+    const { store, frame } = startBuild()
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+  })
+
+  it('reports the exit as dismissed when Platform reports Escape', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+    store.attach(frame)
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.session).toBeNull()
+    expect(funnelEvents()).toContainEqual({
+      name: 'platform:editor_deploy_exited',
+      properties: expect.objectContaining({
+        reason: 'dismissed',
+        entry: 'run_on_row',
+      }),
+    })
+  })
+
+  it('ignores Keep working from an update that follows no build', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')

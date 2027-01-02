@@ -34,6 +34,7 @@ import {
   agentThreadSummary,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -43,6 +44,7 @@ import { expect } from '@playwright/test'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 
 type ViewWindow = Window & {
@@ -939,24 +941,26 @@ async function switchAccount(page: Page) {
     ),
   )
   await page.evaluate(
-    (session) => {
+    ({ session, accountBCoachSeenKey }) => {
       const stores =
         document.getElementById('vue-app')?.__vue_app__?.config.globalProperties
           .$pinia._s
       const auth = stores?.get('auth')
       const web = stores?.get('cloudWebSession')
       if (!auth || !web) throw new Error('Missing Cloud auth stores')
-      localStorage.setItem(
-        'Comfy.AgentPanel.onboarded.account-b.ws-personal',
-        'true',
-      )
+      localStorage.setItem(accountBCoachSeenKey, 'true')
       auth.currentUser = null
       web.state = { phase: 'signed_out' }
       web.state = { phase: 'signed_in', session }
     },
     {
-      ...WEB_SESSION,
-      user: { ...WEB_SESSION.user, id: 'account-b' },
+      session: {
+        ...WEB_SESSION,
+        user: { ...WEB_SESSION.user, id: 'account-b' },
+      },
+      accountBCoachSeenKey: StorageKeys.agentOnboarded(
+        agentStorageScope('personal', 'account-b'),
+      ),
     },
   )
 }

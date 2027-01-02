@@ -9,11 +9,12 @@ import {
   readBillingErrorCode,
 } from '@comfyorg/account-core/billing'
 import { assert, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { effectScope, ref } from 'vue'
 
 import type {
   AddCreditsCheckoutResult,
   AddCreditsCheckoutTab,
+  AddCreditsPorts,
 } from './useAddCreditsDialog'
 import {
   addCreditsClientPorts,
@@ -88,6 +89,28 @@ describe('addCreditsClientPorts', () => {
       })
     },
   )
+
+  it('keeps a tax refusal distinct from an unavailable quote and a retryable checkout', async () => {
+    const serverCode = readBillingErrorCode({
+      code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+      message: 'refused',
+    })
+    assert.exists(serverCode)
+    const failure = {
+      status: 'error',
+      code: 'REQUEST_FAILED',
+      serverCode,
+    } as const
+    const topup = topupAnswering(failure, failure)
+    const ports = addCreditsClientPorts({ topup }, () => '')
+    const refusal = {
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    }
+
+    expect(await ports.quote(2000, signal)).toStrictEqual(refusal)
+    expect(await ports.createCheckout(2000, signal)).toStrictEqual(refusal)
+  })
 
   it('turns a 429 into the rate-limit refusal with its wait', async () => {
     const serverCode = readBillingErrorCode({
@@ -172,10 +195,13 @@ describe('useAddCreditsDialog', () => {
 
 describe('a single-use checkout', () => {
   function singleUseDialog(tabs: (AddCreditsCheckoutTab | null)[]) {
-    const createCheckout = vi.fn(async () => ({
-      status: 'ok' as const,
-      url: 'https://billing.test/handoff#token=once',
-    }))
+    const quoteScope = ref('workspace-a')
+    const createCheckout = vi.fn<AddCreditsPorts['createCheckout']>(
+      async () => ({
+        status: 'ok' as const,
+        url: 'https://billing.test/handoff#token=once',
+      }),
+    )
     const scope = effectScope()
     const dialog = scope.run(() =>
       useAddCreditsDialog({
@@ -186,12 +212,13 @@ describe('a single-use checkout', () => {
           watchPayment: () => () => {},
           singleUseCheckout: true,
         },
+        quoteScope,
         facts: { bounds: ADD_CREDITS_FALLBACK_BOUNDS, canTopUp: true },
         initialAmount: initialAddCreditsAmount(null),
       }),
     )
     assert(dialog)
-    return { dialog, createCheckout }
+    return { dialog, createCheckout, quoteScope }
   }
 
   it('creates none while the browser blocks the tab, and never keeps its URL', async () => {
@@ -206,6 +233,54 @@ describe('a single-use checkout', () => {
       amountCents: 5000,
       origin: 'amount',
     })
+  })
+
+  it('requires a fresh quote when switching away and back during an opening', async () => {
+    const navigate = vi.fn()
+    const { dialog, createCheckout, quoteScope } = singleUseDialog([
+      { navigate, close: () => {} },
+      { navigate, close: () => {} },
+    ])
+    let settle: ((result: AddCreditsCheckoutResult) => void) | undefined
+    createCheckout.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve
+        }),
+    )
+    await vi.waitFor(() =>
+      expect(dialog.amountView.value?.canContinue).toBe(true),
+    )
+    const opening = dialog.continueToCheckout()
+    assert.exists(settle)
+    quoteScope.value = 'workspace-b'
+    quoteScope.value = 'workspace-a'
+    dialog.pickPreset(5000)
+
+    expect(dialog.quote.value?.status).toBe('loading')
+    await continueOnceQuoted(dialog)
+    settle({ status: 'ok', url: 'https://billing.test/old' })
+    await opening
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      'https://billing.test/handoff#token=once',
+    )
+  })
+
+  it('ignores a blocked retry immediately after a workspace switch', async () => {
+    const navigate = vi.fn()
+    const { dialog, createCheckout, quoteScope } = singleUseDialog([
+      null,
+      { navigate, close: () => {} },
+    ])
+    await continueOnceQuoted(dialog)
+
+    quoteScope.value = 'workspace-b'
+    await dialog.reopenCheckout()
+
+    expect(createCheckout).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(dialog.canReopen.value).toBe(false)
   })
 
   it('creates a fresh one in the blocked step click and opens it in that tab', async () => {
@@ -314,6 +389,31 @@ describe('the payment watch', () => {
 
     await vi.waitFor(() => expect(onLanded).toHaveBeenCalledOnce())
     expect(dialog.state.value.step).toBe('landed')
+  })
+
+  it('stops retrying a tax-refused reopen while watching the original payment', async () => {
+    const navigate = vi.fn()
+    const { dialog, land, onLanded } = watchedDialog({
+      tabs: [tab(), tab(), { navigate, close: () => {} }],
+      checkouts: [
+        OPENED,
+        { status: 'error', refusal: { kind: 'tax_classification_required' } },
+        OPENED,
+      ],
+    })
+    await continueOnceQuoted(dialog)
+    await dialog.reopenCheckout()
+    await dialog.reopenCheckout()
+
+    expect(navigate).not.toHaveBeenCalled()
+    expect(dialog.canReopen.value).toBe(false)
+    expect(dialog.state.value).toMatchObject({
+      step: 'checkout_opened',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    land()
+    await vi.waitFor(() => expect(onLanded).toHaveBeenCalledOnce())
   })
 
   it('watches again for a later checkout after a landing it dropped', async () => {
