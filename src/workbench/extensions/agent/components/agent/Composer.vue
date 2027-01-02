@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import Button from '@comfyorg/design-system/button/Button'
 import { menuContentClass } from '@comfyorg/design-system/lib/menu/menuStyles'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -58,6 +57,7 @@ import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
 import ComposerSkillsMenu from './composer/ComposerSkillsMenu.vue'
+import ComposerVoiceNotice from './composer/ComposerVoiceNotice.vue'
 import ComposerVoiceRow from './composer/ComposerVoiceRow.vue'
 import InlinePromptEditor from './composer/InlinePromptEditor.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
@@ -266,6 +266,8 @@ const voiceStatus = computed(() => {
   if (voiceRowState.value) return t(`agent.voice.${voiceRowState.value.phase}`)
   return voice.inserted.value ? t('agent.voice.inserted') : ''
 })
+
+const queueEditDisabled = computed(() => derivingWorkflow || voice.busy.value)
 
 function startVoice(): void {
   if (openingChat) return
@@ -660,7 +662,6 @@ function focusIsWithinComposerOrUnset(): boolean {
 }
 
 function handleEscapeOverride(event: KeyboardEvent): boolean {
-  if (focusIsWithinComposerOrUnset() && cancelVoiceOnEscape(event)) return true
   if (
     openingChat ||
     event.key !== 'Escape' ||
@@ -697,13 +698,19 @@ watch(
   },
 )
 
-let unregisterEscapeOverride: (() => void) | undefined
+const escapeOverrides: (() => void)[] = []
 onMounted(() => {
   void skills.startFlagGate({ fetch: false })
-  unregisterEscapeOverride = registerEscapeOverride(handleEscapeOverride)
+  escapeOverrides.push(
+    registerEscapeOverride(handleEscapeOverride),
+    // Registered last, so it is consulted first.
+    registerEscapeOverride(
+      (event) => focusIsWithinComposerOrUnset() && cancelVoiceOnEscape(event),
+    ),
+  )
 })
 onUnmounted(() => {
-  unregisterEscapeOverride?.()
+  for (const unregister of escapeOverrides) unregister()
 })
 
 const prefillFadeMs = ref<number | null>(null)
@@ -784,7 +791,7 @@ defineExpose({
     <PromptQueue
       :items="queueRows"
       :expanded="promptQueue.expanded"
-      :edit-disabled="derivingWorkflow || voice.busy.value"
+      :edit-disabled="queueEditDisabled"
       @toggle="promptQueue.toggle"
       @edit="promptQueue.startEdit"
       @delete="promptQueue.deleteItem"
@@ -947,31 +954,12 @@ defineExpose({
           </div>
         </div>
 
-        <span
+        <ComposerVoiceNotice
           v-if="showVoice"
-          class="sr-only"
-          role="status"
-          data-testid="composer-voice-status"
-        >
-          {{ voiceStatus }}
-        </span>
-        <div
-          v-if="voice.errorMessage.value"
-          role="alert"
-          data-testid="composer-voice-error"
-          class="flex shrink-0 items-start gap-2 px-3 pt-2 text-xs text-destructive"
-        >
-          <span class="min-w-0 flex-1">{{ voice.errorMessage.value }}</span>
-          <Button
-            type="button"
-            variant="muted-textonly"
-            size="icon-sm"
-            :aria-label="t('agent.dismiss')"
-            @click="voice.dismissError()"
-          >
-            <i-lucide:x class="size-3" />
-          </Button>
-        </div>
+          :status="voiceStatus"
+          :error="voice.errorMessage.value"
+          @dismiss="voice.dismissError()"
+        />
         <ComposerVoiceRow
           v-if="voiceRowState"
           :state="voiceRowState"
