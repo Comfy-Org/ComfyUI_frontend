@@ -358,6 +358,46 @@ describe('agentEventTransport credit usage', () => {
   })
 })
 
+describe('agentEventTransport model refusal', () => {
+  function refusedTurn(refusal: {
+    kind: string
+    can_add_credit: boolean
+  }): AssistantMessage {
+    return drive([
+      delta('You are out of credits.'),
+      {
+        type: 'agent_message_done',
+        data: { message_id: 'm', thread_id: 't', usage: null, refusal },
+      },
+    ])
+  }
+
+  it('ends a turn refused for credit with a paywall under the refusal text', () => {
+    const message = refusedTurn({ kind: 'no_funds', can_add_credit: true })
+
+    expect(message.streaming).toBe(false)
+    expect(message.parts).toEqual([
+      { type: 'text', text: 'You are out of credits.', state: 'done' },
+      { type: 'paywall' },
+    ])
+  })
+
+  it.for([
+    'manual_block',
+    'payment_required',
+    'auth',
+    'rate_limit',
+    'new_kind',
+  ])(
+    'shows only the text for a %s refusal, which credit does not clear',
+    (kind) => {
+      const message = refusedTurn({ kind, can_add_credit: false })
+
+      expect(message.parts.map(({ type }) => type)).toEqual(['text'])
+    },
+  )
+})
+
 describe('agentEventTransport thinking chip', () => {
   it('thinking before any text opens a retained activity part', () => {
     const message = drive([thinking('planning')])

@@ -2845,6 +2845,54 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
   })
 
+  it.for([
+    { name: 'billing is not read yet', type: 'unknown', funds: undefined },
+    { name: 'the last read still shows funds', type: 'workspace', funds: true },
+  ] as const)(
+    'offers Add credits on a turn the model service refused for credit while $name',
+    async ({ type, funds }) => {
+      vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
+        threadListRoute.test(String(input))
+          ? json(200, agentThreadList())
+          : json(202, { thread_id: 'th-1', message_id: 'm-1' }),
+      )
+      paywallBilling.type = type
+      paywallAgentHasFunds.value = funds
+      workflowStore.activeWorkflow = addTab('workflows/current.json')
+      renderWithSelectedTarget()
+      await sendFromComposer('build me a workflow')
+
+      dispatchApiEvent('agent_message_delta', {
+        message_id: 'm-1',
+        thread_id: 'th-1',
+        delta: 'You are out of credits.',
+      })
+      dispatchApiEvent('agent_message_done', {
+        message_id: 'm-1',
+        thread_id: 'th-1',
+        usage: null,
+        refusal: {
+          kind: 'no_funds',
+          can_add_credit: true,
+          reason: 'no_funds',
+        },
+      })
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Add credits' }),
+      )
+
+      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
+      expect(openAccountPrecondition).toHaveBeenCalledExactlyOnceWith(
+        'credits',
+        { source: 'agent_paywall' },
+      )
+      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledExactlyOnceWith({
+        reason: 'no_funds',
+        surface: 'refused_send',
+      })
+    },
+  )
+
   it('attributes its CTA to the credits_exhausted surface and opens the credits flow', async () => {
     paywallHasFunds.value = false
     render(AgentPanelRoot, { global: { plugins: [i18n] } })

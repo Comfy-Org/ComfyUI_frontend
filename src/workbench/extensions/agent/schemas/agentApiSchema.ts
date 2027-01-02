@@ -361,11 +361,18 @@ const zAgentUsage = z
   })
   .passthrough()
 
+const zAgentTurnRefusal = z.object({
+  // Open on purpose: a kind this panel does not know must not drop the frame.
+  kind: z.string(),
+  can_add_credit: z.boolean(),
+})
+
 const zAgentMessageDoneData = z
   .object({
     message_id: z.string(),
     thread_id: z.string(),
     usage: zAgentUsage.nullish().catch(undefined),
+    refusal: zAgentTurnRefusal.optional().catch(undefined),
   })
   .passthrough()
 

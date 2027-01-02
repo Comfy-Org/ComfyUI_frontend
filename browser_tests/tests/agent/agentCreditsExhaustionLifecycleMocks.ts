@@ -54,7 +54,10 @@ class AgentCreditsLifecycleFixture {
 
   async completeTurn(
     prompt: string,
-    { fundingState }: { fundingState: AgentFundingState },
+    {
+      fundingState,
+      refusalText,
+    }: { fundingState: AgentFundingState; refusalText?: string },
   ): Promise<void> {
     const acceptedTurnCount = this.acceptedTurns.length
     await this.agentPanel.sendMessage(prompt)
@@ -73,21 +76,38 @@ class AgentCreditsLifecycleFixture {
         response.request().method() === 'GET' &&
         new URL(response.url()).pathname === '/api/billing/status',
     )
+    const turn = {
+      message_id: accepted.message_id,
+      thread_id: accepted.thread_id,
+    }
     const doneEvent: AgentWsEvent = {
       type: 'agent_message_done',
-      data: {
-        message_id: accepted.message_id,
-        thread_id: accepted.thread_id,
-        usage: {
-          input_tokens: 4493,
-          output_tokens: 425,
-          total_tokens: 12393,
-          cache_read_input_tokens: 35596,
-          cache_creation_input_tokens: 0,
-        },
-      },
+      data:
+        refusalText === undefined
+          ? {
+              ...turn,
+              usage: {
+                input_tokens: 4493,
+                output_tokens: 425,
+                total_tokens: 12393,
+                cache_read_input_tokens: 35596,
+                cache_creation_input_tokens: 0,
+              },
+            }
+          : {
+              ...turn,
+              usage: null,
+              refusal: { kind: 'no_funds', can_add_credit: true },
+            },
     }
     const ws = await this.getAgentSocket()
+    if (refusalText !== undefined) {
+      const refusalDelta: AgentWsEvent = {
+        type: 'agent_message_delta',
+        data: { ...turn, delta: refusalText },
+      }
+      ws.send(JSON.stringify(refusalDelta))
+    }
     ws.send(JSON.stringify(doneEvent))
     this.completedTurns.push({ prompt, accepted })
     await billingRefresh
