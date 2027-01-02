@@ -214,6 +214,15 @@ function isActiveTracker(tracker: ChangeTracker): boolean {
   return useWorkflowStore().activeWorkflow?.changeTracker === tracker
 }
 
+function comparableExtra(extra: ComfyWorkflowJSON['extra']) {
+  const comparable: Record<string, unknown> = _.omit(extra ?? {}, ['ds'])
+  for (const key of ['reroutes', 'linkExtensions']) {
+    const items = comparable[key]
+    if (Array.isArray(items)) comparable[key] = _.sortBy(items, 'id')
+  }
+  return comparable
+}
+
 export function historyShortcut(e: KeyboardEvent): 'undo' | 'redo' | undefined {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return
   const key = e.key.toUpperCase()
@@ -1118,10 +1127,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    // Compare extra properties ignoring ds
-    if (
-      !_.isEqual(_.omit(a.extra ?? {}, ['ds']), _.omit(b.extra ?? {}, ['ds']))
-    )
+    // Compare extra properties ignoring ds. Reroutes and link extensions are
+    // keyed by id, so their array order is the canvas's insertion order and
+    // carries no meaning, as with links below.
+    if (!_.isEqual(comparableExtra(a.extra), comparableExtra(b.extra)))
       return false
 
     const linkId = (link: NonNullable<ComfyWorkflowJSON['links']>[number]) =>

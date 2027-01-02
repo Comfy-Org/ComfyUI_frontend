@@ -93,6 +93,7 @@ export type FrameOutcome =
       createdNodeIds: NodeId[]
       failureCount: number
       failureKinds: ApplyResult['failureKinds']
+      settledKeptFeed?: boolean
     }
 
 interface ProjectedFrame {
@@ -820,6 +821,7 @@ export class AgentCrdtProjection {
       createdNodeIds,
       failureCount,
       failureKinds,
+      settledKeptFeed,
       settledInteriorLinks,
       recoveredAdditions,
       replacementRemovals,
@@ -851,6 +853,7 @@ export class AgentCrdtProjection {
         createdNodeIds,
         failureCount,
         failureKinds,
+        ...(settledKeptFeed && { settledKeptFeed }),
       },
       settledInteriorLinks,
       recoveredAdditions,
