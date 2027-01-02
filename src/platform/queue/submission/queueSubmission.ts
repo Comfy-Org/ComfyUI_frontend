@@ -17,6 +17,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { partnerNodesIn } from '@/composables/node/usePartnerNodesInGraph'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
@@ -480,11 +481,21 @@ export class QueueSubmission {
         !useAuthStore().currentUser &&
         !useAuthStore().sessionOnlyUser &&
         useApiKeyAuthStore().isAuthenticated
-      if (
-        executionWorkspaceId &&
+      const missingAccountToken =
+        Boolean(executionWorkspaceId) &&
         !comfyOrgAuthToken &&
         !isApiKeySessionExecution
-      ) {
+      const hasPartnerNodes = this.queueItems.some(
+        ({ queueingGraph }) => partnerNodesIn(queueingGraph).length > 0,
+      )
+      if (missingAccountToken && (isCloud || hasPartnerNodes)) {
+        reportError(new Error('Run refused: no account token for workspace'), {
+          surface: 'auth',
+          errorType: 'queue_refused_missing_account_token',
+          level: 'warning',
+          sentryMode: 'once_per_page',
+          tags: { hasPartnerNodes, desktopHostAuth },
+        })
         useDialogService().showErrorDialog(
           new Error(t('toastMessages.userNotAuthenticated')),
           {
@@ -664,7 +675,9 @@ export class QueueSubmission {
           executionStore.beginQueueSubmission()
           try {
             api.authToken = comfyOrgAuthToken
-            api.apiKey = comfyOrgApiKey ?? undefined
+            api.apiKey = missingAccountToken
+              ? undefined
+              : (comfyOrgApiKey ?? undefined)
             api.loadedReleaseId = loadedReleaseId()
             executionErrorStore.recordNodeErrors(queuedRootGraphId, null)
             imageRun?.beginSubmission(

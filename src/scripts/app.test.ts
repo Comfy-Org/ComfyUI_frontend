@@ -3657,6 +3657,27 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    function preparePartnerPromptQueue() {
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'PartnerImageNode',
+          display_name: 'Partner Image',
+          category: 'api node',
+          python_module: 'comfy_api_nodes.nodes_partner',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {},
+          api_node: true,
+        },
+      ])
+      const graph = new LGraph()
+      const partner = new LGraphNode('PartnerImageNode')
+      partner.type = 'PartnerImageNode'
+      graph.add(partner)
+      return prepareEmptyPromptQueue(app, graph)
+    }
+
     function preparePendingBalanceRead() {
       vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
       prepareEmptyPromptQueue()
@@ -5181,7 +5202,7 @@ describe('ComfyApp', () => {
     })
 
     it('does not fall back to an API key when workspace authentication fails', async () => {
-      prepareEmptyPromptQueue()
+      preparePartnerPromptQueue()
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
         undefined,
       )
@@ -5195,7 +5216,7 @@ describe('ComfyApp', () => {
     })
 
     it('does not accept the API key when a Firebase session lost its workspace token', async () => {
-      prepareEmptyPromptQueue()
+      preparePartnerPromptQueue()
       useAuthStore().currentUser = fromPartial({
         uid: 'firebase-user',
       })
@@ -5213,7 +5234,7 @@ describe('ComfyApp', () => {
     })
 
     it('does not accept the API key when a session-only SSO tab lost its workspace token', async () => {
-      prepareEmptyPromptQueue()
+      preparePartnerPromptQueue()
       Object.assign(useAuthStore(), {
         sessionOnlyUser: { id: 'sso-user', email: 'sso@example.com' },
       })
@@ -5248,6 +5269,79 @@ describe('ComfyApp', () => {
 
       await expect(app.queuePrompt(0)).resolves.toBe(true)
       expect(queuePrompt).toHaveBeenCalledOnce()
+    })
+
+    describe('a local run whose selected workspace lost its sign-in', () => {
+      it('queues a workflow with no partner nodes without a Comfy account token', async () => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+        prepareEmptyPromptQueue()
+        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
+          undefined,
+        )
+        let sentAuthToken: string | undefined = 'not submitted'
+        vi.spyOn(api, 'queuePrompt').mockImplementation(() => {
+          sentAuthToken = api.authToken
+          return Promise.resolve({ prompt_id: 'job-1' })
+        })
+        const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+        expect(sentAuthToken).toBeUndefined()
+        expect(showDialog).not.toHaveBeenCalled()
+      })
+
+      it('does not send a stored API key with a local run that has no account token', async () => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+        prepareEmptyPromptQueue()
+        useAuthStore().currentUser = fromPartial({ uid: 'firebase-user' })
+        vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue('api-key')
+        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
+          undefined,
+        )
+        let sentApiKey: string | undefined = 'not submitted'
+        vi.spyOn(api, 'queuePrompt').mockImplementation(() => {
+          sentApiKey = api.apiKey
+          return Promise.resolve({ prompt_id: 'job-1' })
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+        expect(sentApiKey).toBeUndefined()
+      })
+
+      it('still refuses a Cloud run with no partner nodes', async () => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+        prepareEmptyPromptQueue()
+        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
+          undefined,
+        )
+        const queuePrompt = vi.spyOn(api, 'queuePrompt')
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+        expect(queuePrompt).not.toHaveBeenCalled()
+      })
+
+      it('still refuses a workflow with a partner node', async () => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+        preparePartnerPromptQueue()
+        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
+          undefined,
+        )
+        const queuePrompt = vi.spyOn(api, 'queuePrompt')
+        const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
+        vi.mocked(reportError).mockClear()
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+        expect(queuePrompt).not.toHaveBeenCalled()
+        expect(showDialog).toHaveBeenCalledOnce()
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            surface: 'auth',
+            errorType: 'queue_refused_missing_account_token',
+            tags: expect.objectContaining({ hasPartnerNodes: true }),
+          }),
+        )
+      })
     })
 
     it('does not submit after switching away and back to the same workspace', async () => {
