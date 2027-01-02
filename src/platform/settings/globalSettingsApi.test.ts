@@ -5,6 +5,7 @@ import type { GlobalSetting } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isAccountScheduledForDeletion } from '@/platform/remote/ingest/ingestApiError'
 import { api } from '@/scripts/api'
 
 import {
@@ -172,6 +173,45 @@ describe('Global Settings transport', () => {
       name: 'GlobalSettingsApiError',
       status: 401,
     })
+  })
+
+  it.for([
+    {
+      op: 'read',
+      call: () => getGlobalSetting(key, authHeader),
+    },
+    {
+      op: 'write',
+      call: () => setGlobalSetting({ key, value: true }, authHeader),
+    },
+  ])(
+    'keeps the server text of a deletion-pending 403 on a $op',
+    async ({ call }) => {
+      respondWith(
+        {
+          code: 'FORBIDDEN',
+          message: 'Account has been scheduled for deletion',
+        },
+        403,
+      )
+      const error = await call().catch((caught: unknown) => caught)
+      expect(error).toMatchObject({
+        name: 'GlobalSettingsApiError',
+        status: 403,
+      })
+      expect(isAccountScheduledForDeletion(error)).toBe(true)
+    },
+  )
+
+  it('keeps other 403 refusals on the status-line message', async () => {
+    respondWith({ code: 'FORBIDDEN', message: 'Forbidden' }, 403)
+    const error = await getGlobalSetting(key, authHeader).catch(
+      (caught: unknown) => caught,
+    )
+    expect(error).toMatchObject({
+      message: 'Global setting request failed: 403',
+    })
+    expect(isAccountScheduledForDeletion(error)).toBe(false)
   })
 
   it('surfaces rejected writes', async () => {

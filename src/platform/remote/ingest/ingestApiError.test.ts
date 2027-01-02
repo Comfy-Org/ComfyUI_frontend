@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   WorkspaceApiError,
+  accountDeletionRefusalMessage,
   isAccountScheduledForDeletion,
 } from '@/platform/remote/ingest/ingestApiError'
 
@@ -43,5 +44,25 @@ describe('isAccountScheduledForDeletion', () => {
     expect(
       isAccountScheduledForDeletion('Account has been scheduled for deletion'),
     ).toBe(false)
+  })
+})
+
+describe('accountDeletionRefusalMessage', () => {
+  it('returns the server text for the deletion-pending 403', () => {
+    expect(
+      accountDeletionRefusalMessage(
+        403,
+        'Account has been scheduled for deletion',
+      ),
+    ).toBe('Account has been scheduled for deletion')
+  })
+
+  it.for([
+    { status: 400, message: 'Account has been scheduled for deletion' },
+    { status: 403, message: 'Forbidden' },
+    { status: 403, message: undefined },
+    { status: undefined, message: 'Account has been scheduled for deletion' },
+  ])('returns nothing for $status $message', ({ status, message }) => {
+    expect(accountDeletionRefusalMessage(status, message)).toBeUndefined()
   })
 })

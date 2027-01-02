@@ -1,7 +1,10 @@
 import type { BillingResult } from '@comfyorg/account-core/billing'
 import type { BillingApiOperation } from '@comfyorg/billing-core'
 
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import {
+  accountDeletionRefusalMessage,
+  WorkspaceApiError,
+} from '@/platform/remote/ingest/ingestApiError'
 
 /**
  * A read on the SDK rail, in the shape the legacy path throws in: the HTTP
@@ -12,6 +15,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
  * `SUPERSEDED` is not a failure: the scope moved on under the read, so there
  * is nothing to publish and nothing to report, the same outcome as a stale
  * legacy read.
+ * A deletion-pending 403 keeps the server's text, as the legacy client does.
  */
 export async function readOnRail<T>(
   read: () => Promise<BillingResult<T>>,
@@ -21,7 +25,8 @@ export async function readOnRail<T>(
   if (result.status === 'ok') return result.value
   if (result.code === 'SUPERSEDED') return undefined
   throw new WorkspaceApiError(
-    result.code,
+    accountDeletionRefusalMessage(result.httpStatus, result.serverMessage) ??
+      result.code,
     result.httpStatus,
     result.code,
     undefined,

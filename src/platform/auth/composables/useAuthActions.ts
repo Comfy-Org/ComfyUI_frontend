@@ -20,6 +20,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
+  AccountDeletionRequestedError,
   SsoRequiredAuthError,
   useAuthStore,
 } from '@/platform/auth/stores/authStore'
@@ -49,6 +50,8 @@ export const localizedAuthErrorCopy = (): AuthErrorCopy => ({
   generic: t('auth.errors.generic'),
   signupBlocked: st('auth.errors.signupBlocked', t('auth.errors.generic')),
 })
+
+const ACCOUNT_DELETED_PATH = '/cloud/account-deleted'
 
 const isPopupTakenOverByDesktop = (
   classification: AuthErrorClassification,
@@ -88,8 +91,28 @@ export const useAuthActions = () => {
     return presented
   }
 
+  const presentAccountDeletionRequested = (
+    error: AccountDeletionRequestedError,
+  ) => {
+    reportTelemetryError(error, {
+      surface: 'auth',
+      errorType: 'auth_account_deletion_requested',
+      level: 'warning',
+      sentryMode: 'never',
+    })
+    if (!error.accountId || authStore.userId !== error.accountId) return
+    void logout({
+      signInPath: ACCOUNT_DELETED_PATH,
+      continueToSignInOnError: true,
+    })
+  }
+
   const reportError = (error: unknown) => {
     if (error instanceof SsoRequiredAuthError && presentSsoRefusal(error)) {
+      return
+    }
+    if (isCloud && error instanceof AccountDeletionRequestedError) {
+      presentAccountDeletionRequested(error)
       return
     }
     const classification = classifyAuthError(error)

@@ -14,6 +14,7 @@ import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountId
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
+  AccountDeletionRequestedError,
   SsoRequiredAuthError,
   useAuthStore,
 } from '@/platform/auth/stores/authStore'
@@ -527,6 +528,71 @@ describe('useAuthActions auth flow error telemetry', () => {
       const { signInWithGoogle } = useAuthActions()
 
       await signInWithGoogle()
+
+      expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
+      expect(mockAuthStore.logout).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('when the account is scheduled for deletion', () => {
+    const refusal = (accountId: string | null = 'user-a') =>
+      new AccountDeletionRequestedError('scheduled', 400, accountId)
+
+    it('signs out to the account-deleted page without a toast or Sentry report', async () => {
+      mockDistributionState.isCloud = true
+      Object.assign(mockWorkflowStore, { modifiedWorkflows: [] })
+      Object.assign(mockAuthStore, { userId: 'user-a' })
+      const navigation = vi
+        .spyOn(window.location, 'href', 'set')
+        .mockImplementation(() => {})
+      const error = refusal()
+      vi.mocked(mockAuthStore.login).mockRejectedValueOnce(error)
+      const { signInWithEmail } = useAuthActions()
+
+      await expect(
+        signInWithEmail('user@example.com', 'pw'),
+      ).resolves.toBeUndefined()
+      await vi.waitFor(() =>
+        expect(navigation).toHaveBeenCalledWith(
+          expect.stringContaining('/cloud/account-deleted'),
+        ),
+      )
+
+      expect(mockAuthStore.logout).toHaveBeenCalledOnce()
+      expect(mockToastErrorHandler).not.toHaveBeenCalled()
+      expect(reportTelemetryError).toHaveBeenCalledWith(
+        error,
+        expect.objectContaining({
+          errorType: 'auth_account_deletion_requested',
+          sentryMode: 'never',
+        }),
+      )
+      navigation.mockRestore()
+    })
+
+    it('leaves a newer account signed in when an older sign-in is refused', async () => {
+      mockDistributionState.isCloud = true
+      Object.assign(mockAuthStore, { userId: 'user-b' })
+      const error = refusal('user-a')
+      vi.mocked(mockAuthStore.login).mockRejectedValueOnce(error)
+      const { signInWithEmail } = useAuthActions()
+
+      await signInWithEmail('user@example.com', 'pw')
+
+      expect(mockAuthStore.logout).not.toHaveBeenCalled()
+      expect(mockToastErrorHandler).not.toHaveBeenCalled()
+      expect(reportTelemetryError).toHaveBeenCalledWith(
+        error,
+        expect.objectContaining({ sentryMode: 'never' }),
+      )
+    })
+
+    it('keeps the failure toast off cloud', async () => {
+      const error = refusal()
+      vi.mocked(mockAuthStore.login).mockRejectedValueOnce(error)
+      const { signInWithEmail } = useAuthActions()
+
+      await signInWithEmail('user@example.com', 'pw')
 
       expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
       expect(mockAuthStore.logout).not.toHaveBeenCalled()

@@ -22,6 +22,7 @@ import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
+  ACCOUNT_DELETION_REQUESTED,
   AUTH_HEADER_UNAVAILABLE,
   AuthStoreError,
   NOT_AUTHENTICATED,
@@ -1402,6 +1403,38 @@ describe('useAuthStore', () => {
         name: 'SsoRequiredAuthError',
         organizationId: 'org_1',
       })
+    })
+
+    it('marks a sign-in refused because the account is scheduled for deletion', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json(
+          {
+            error: 'account_deletion_requested',
+            message: 'Account deletion has been requested for this account.',
+          },
+          { status: 400 },
+        ),
+      )
+
+      await expect(store.createCustomer()).rejects.toMatchObject({
+        name: 'AccountDeletionRequestedError',
+        status: 400,
+        code: ACCOUNT_DELETION_REQUESTED,
+        accountId: store.userId,
+      })
+    })
+
+    it('keeps another 400 refusal an ordinary failure', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json(
+          { error: 'account_deleted', message: 'Account has been deleted' },
+          { status: 400 },
+        ),
+      )
+
+      const error = await store.createCustomer().catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(AuthStoreError)
+      expect((error as AuthStoreError).code).toBeUndefined()
     })
 
     it('throws when the response is ok but carries no customer id', async () => {

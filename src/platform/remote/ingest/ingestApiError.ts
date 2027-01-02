@@ -30,6 +30,16 @@ export class NoWorkspaceAccessError extends WorkspaceApiError {
 
 const ACCOUNT_SCHEDULED_FOR_DELETION = 'Account has been scheduled for deletion'
 
+/** The deletion-pending refusal text when `status` and `message` are that 403, else undefined. */
+export function accountDeletionRefusalMessage(
+  status: number | undefined,
+  message: unknown,
+): string | undefined {
+  return status === 403 && message === ACCOUNT_SCHEDULED_FOR_DELETION
+    ? ACCOUNT_SCHEDULED_FOR_DELETION
+    : undefined
+}
+
 export function isAccountScheduledForDeletion(error: unknown): boolean {
   if (!(error instanceof Error)) return false
   if (error.message !== ACCOUNT_SCHEDULED_FOR_DELETION) return false
