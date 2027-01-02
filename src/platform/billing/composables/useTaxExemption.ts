@@ -94,7 +94,13 @@ export function useTaxExemption(port: TaxExemptionPort) {
     const read = await port.read(workspaceId)
     if (generation !== readGeneration || !isCurrent(workspaceId, attempt))
       return 'refreshed'
-    if (read?.status !== 'under_review') return reason
+    if (!read) return reason
+    if (read.status !== 'under_review') {
+      if (read.can_upload) return reason
+      isUploadOpen.value = false
+      show(read)
+      return 'refreshed'
+    }
     toast.info(
       t('workspacePanel.billingTab.taxExemption.refusedAlreadyUnderReview'),
     )
