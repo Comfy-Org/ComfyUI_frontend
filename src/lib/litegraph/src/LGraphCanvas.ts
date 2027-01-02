@@ -4555,6 +4555,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   draw(force_canvas?: boolean, force_bgcanvas?: boolean): void {
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
+    // Single owner of device pixel ratio changes (e.g. moving the window to a
+    // monitor with different scaling, or a GPU context reset): checked every
+    // frame so the backing store follows the live ratio at the same CSS size.
     if (readBrowserDpr() !== this.dpr) {
       const vp = measureViewportFromElement(this.canvas)
       if (vp.cssWidth > 0 && vp.cssHeight > 0) {

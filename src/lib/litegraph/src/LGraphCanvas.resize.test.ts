@@ -155,4 +155,30 @@ describe('LGraphCanvas.resize', () => {
 
     expect(canvas.low_quality).toBe(false)
   })
+
+  it('re-applies the backing store on the next frame when DPR changes at the same CSS size', () => {
+    const { canvas } = createParentSizedCanvas()
+    canvas.resize(800, 600)
+    vi.spyOn(canvas.canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 800, 600),
+    )
+
+    const drawBack = vi
+      .spyOn(canvas, 'drawBackCanvas')
+      .mockImplementation(() => {})
+    canvas.dirty_canvas = false
+    canvas.dirty_bgcanvas = false
+
+    vi.stubGlobal('devicePixelRatio', 1.5)
+    canvas.draw()
+
+    expect([
+      canvas.dpr,
+      canvas.canvas.width,
+      canvas.canvas.height,
+      canvas.bgcanvas.width,
+      canvas.bgcanvas.height,
+    ]).toEqual([1.5, 1200, 900, 1200, 900])
+    expect(drawBack).toHaveBeenCalled()
+  })
 })
