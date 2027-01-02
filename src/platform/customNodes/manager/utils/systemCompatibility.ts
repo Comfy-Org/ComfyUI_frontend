@@ -32,6 +32,7 @@ function getRegistryAccelerator(
   if (lower === 'cuda') return 'CUDA'
   if (lower === 'mps') return 'Metal'
   if (lower === 'rocm') return 'ROCm'
+  if (lower === 'xpu') return 'GPU :: Intel Arc'
   if (lower === 'cpu') return 'CPU'
 
   return undefined
