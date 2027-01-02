@@ -599,7 +599,9 @@ test.describe(
       test.setTimeout(120_000)
       const seed = agentSubgraphWorkflowWithSource()
       const host = agentSubgraphHostDocFor(seed)
-      const nextLineage = agentSubgraphHostDocFor(withoutHost(seed), 2)
+      const nextLineage = agentSubgraphHostDocFor(withoutHost(seed), {
+        lineageSeq: 2,
+      })
       const socket = new AgentFollowerHostSocket(
         page,
         AGENT_SUBGRAPH_WORKFLOW_ID,

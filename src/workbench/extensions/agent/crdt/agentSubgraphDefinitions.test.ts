@@ -1,6 +1,7 @@
 import {
   applyOps,
   mint,
+  nodesMap,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
   WIDGET_FORM_KEY,
@@ -22,6 +23,7 @@ import {
   docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
   readInteriorInputNames,
+  readInteriorNodeStamps,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
   readBoundaryDeclarations,
@@ -1389,4 +1391,54 @@ describe('resolveBoundaryInput', () => {
       resolve({ doc, definitionId: inner.id, index: 0, slots: [first] }),
     ).toBeUndefined()
   })
+})
+
+describe('readInteriorNodeStamps', () => {
+  function stampedTwoInstances(
+    first: [number, string, string],
+    second: [number, string, string],
+  ): Y.Doc {
+    const doc = new Y.Doc()
+    doc.transact(() => {
+      for (const host of ['1', '2'])
+        nodesMap(doc).set(host, new Y.Map<unknown>([['type', 'definition']]))
+      const stamps = doc.getMap<unknown>('__stamps')
+      stamps.set(JSON.stringify(['node', ['1'], '5']), first)
+      stamps.set(JSON.stringify(['node', ['2'], '5']), second)
+    })
+    return doc
+  }
+
+  it.for([
+    { order: 'latest first', first: 40, second: 20 },
+    { order: 'latest last', first: 20, second: 40 },
+  ])(
+    'keeps the latest stamp across instance paths ($order)',
+    ({ first, second }) => {
+      const doc = stampedTwoInstances(
+        [first, 'actor', `op-${first}`],
+        [second, 'actor', `op-${second}`],
+      )
+      expect(readInteriorNodeStamps(doc).get('definition')?.get('5')).toEqual([
+        40,
+        'actor',
+        'op-40',
+      ])
+    },
+  )
+
+  it.for([-1, 1.5, Number.NaN])(
+    'does not let an out-of-domain counter %s shadow a valid stamp',
+    (counter) => {
+      const doc = stampedTwoInstances(
+        [counter, 'actor', 'op-bad'],
+        [20, 'actor', 'op-20'],
+      )
+      expect(readInteriorNodeStamps(doc).get('definition')?.get('5')).toEqual([
+        20,
+        'actor',
+        'op-20',
+      ])
+    },
+  )
 })

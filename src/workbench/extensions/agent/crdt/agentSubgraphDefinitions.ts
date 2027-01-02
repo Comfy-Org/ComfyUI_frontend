@@ -2,9 +2,11 @@ import {
   LEGACY_NODE_INCARNATION,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
+  compareStampKeys,
   linksMap,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
+import type { StampKey } from '@comfyorg/comfy-multi-player'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import {
   zComfyLink,
@@ -385,6 +387,173 @@ export function readSubgraphInteriorWidgets(
   doc: Y.Doc,
 ): Map<string, Map<string, InteriorWidgetValues>> {
   return readAllInteriors(doc, readInteriorWidgets)
+}
+
+function readNodeStampTargets(doc: Y.Doc): [string[], string][] {
+  const targets: [string[], string][] = []
+  for (const key of doc.getMap<unknown>('__stamps').keys()) {
+    if (!key.startsWith('["node",[')) continue
+    const target = parseStampKey(key)
+    if (isInteriorStampTarget(target))
+      targets.push([target[1].map(String), target[2]])
+  }
+  return targets
+}
+
+function parseStampKey(key: string): unknown {
+  try {
+    return JSON.parse(key)
+  } catch {
+    return undefined
+  }
+}
+
+function isInteriorStampTarget(
+  target: unknown,
+): target is [unknown, unknown[], string] {
+  return (
+    Array.isArray(target) &&
+    target.length === 3 &&
+    Array.isArray(target[1]) &&
+    target[1].length > 0 &&
+    typeof target[2] === 'string'
+  )
+}
+
+function resolveHostDefinition(
+  doc: Y.Doc,
+  interiorTypes: Map<string, Map<string, string | undefined>>,
+  path: string[],
+): unknown {
+  let host: unknown = nodesMap(doc).get(path[0])?.get('type')
+  for (const step of path.slice(1))
+    host =
+      typeof host === 'string' ? interiorTypes.get(host)?.get(step) : undefined
+  return host
+}
+
+function hasOpaqueValues(node: Y.Map<unknown>): boolean {
+  const values = node.get(OPAQUE_WIDGETS_KEY)
+  return Array.isArray(values) && values.length > 0
+}
+
+/** Latest `["node", path, id]` stamp per interior, by resolved definition; a deletion's for a deleted interior. */
+export function readInteriorNodeStamps(
+  doc: Y.Doc,
+): Map<string, Map<string, unknown>> {
+  const result = new Map<string, Map<string, unknown>>()
+  const targets = readNodeStampTargets(doc)
+  if (targets.length === 0) return result
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const stamps = doc.getMap<unknown>('__stamps')
+  for (const [path, id] of targets) {
+    const host = resolveHostDefinition(doc, interiorTypes, path)
+    if (typeof host !== 'string') continue
+    const byId = result.get(host) ?? new Map<string, unknown>()
+    const stamp = stamps.get(JSON.stringify(['node', path, id]))
+    if (!byId.has(id) || isLaterStamp(stamp, byId.get(id))) byId.set(id, stamp)
+    result.set(host, byId)
+  }
+  return result
+}
+
+function isStampKey(value: unknown): value is StampKey {
+  return (
+    Array.isArray(value) &&
+    value.length >= 3 &&
+    Number.isSafeInteger(value[0]) &&
+    value[0] >= 0 &&
+    typeof value[1] === 'string' &&
+    typeof value[2] === 'string'
+  )
+}
+
+function isLaterStamp(candidate: unknown, current: unknown): boolean {
+  if (!isStampKey(candidate)) return false
+  if (!isStampKey(current)) return true
+  try {
+    return compareStampKeys(candidate, current) > 0
+  } catch {
+    return false
+  }
+}
+
+/** Interior ids the document deleted and then added again. */
+export function readReaddedInteriors(
+  doc: Y.Doc,
+  beforeRootRemoval?: (definitionId: string, key: string) => boolean,
+): Map<string, Set<string>> {
+  const result = new Map<string, Set<string>>()
+  someDefinition(doc, (definition) => {
+    const id = plain(definition.get('id'))
+    const nodes = definition.get('nodes')
+    if (typeof id !== 'string' || !(nodes instanceof Y.Map)) return false
+    const ids = new Set<string>()
+    for (const [key, item] of nodes._map)
+      if (!item.deleted && hasDeletedPredecessor(item)) {
+        if (
+          beforeRootRemoval?.(id, key) &&
+          firstAddedAfterRootRemoval(doc, key, item)
+        )
+          continue
+        ids.add(key)
+      }
+    result.set(id, ids)
+    return false
+  })
+  return result
+}
+
+// Only one writer's clock can order these two insertions. A redo replaces
+// the order stamp, so inspect the earliest retained version of this key.
+function firstAddedAfterRootRemoval(
+  doc: Y.Doc,
+  key: string,
+  item: Y.Item,
+): boolean {
+  if (!nodesMap(doc)._map.get(key)?.deleted) return false
+  const removal = doc.getMap('__stamps')._map.get(JSON.stringify(['node', key]))
+  if (!removal || removal.deleted) return false
+  let first = item
+  for (let left = item.left; left; left = left.left)
+    if (left.parentSub === key) first = left
+  return (
+    first.id.client === removal.id.client && first.id.clock > removal.id.clock
+  )
+}
+
+function hasDeletedPredecessor(item: Y.Item): boolean {
+  for (let left = item.left; left; left = left.left)
+    if (left.parentSub === item.parentSub && left.deleted) return true
+  return false
+}
+
+/** Interiors of `definitionId` deleted and added again whose positional values the document cannot edit. */
+export function readReaddedPositionalInteriors(
+  doc: Y.Doc,
+  definitionId: string,
+): Set<string> {
+  const ids = new Set<string>()
+  const targets = readNodeStampTargets(doc)
+  if (targets.length === 0) return ids
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const types = interiorTypes.get(definitionId)
+  const fixed = readAllInteriors(doc, hasOpaqueValues).get(definitionId)
+  const readded = readReaddedInteriors(doc).get(definitionId)
+  for (const [path, id] of targets) {
+    const type = types?.get(id)
+    const isPlainFixed =
+      type !== undefined &&
+      !interiorTypes.has(type) &&
+      fixed?.get(id) === true &&
+      readded?.has(id) === true
+    if (
+      isPlainFixed &&
+      resolveHostDefinition(doc, interiorTypes, path) === definitionId
+    )
+      ids.add(id)
+  }
+  return ids
 }
 
 /** Every definition's interior nodes as serialized records, in mint order. */
