@@ -87,6 +87,7 @@ export class SubgraphOutput extends SubgraphSlot {
       if (existingLink) subgraph.afterChange()
       return
     }
+    subgraph._addLink(link)
 
     existingLink?.disconnect(subgraph, 'input')
 

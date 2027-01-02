@@ -2264,7 +2264,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return true
   }
 
-  function mintConnect(event: IntentOf<'connect'>): void {
+  function mintConnect(event: IntentOf<'connect'>, restored = false): void {
     const { graph, link } = event
     if (!isBoundRootGraph(graph, 'connect', link.id)) return
     const entry: Extract<PendingLinkOp, { kind: 'connect' }> = {
@@ -2286,6 +2286,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const interior = interiorConnectRoute(graph, link, entry.target)
     if (typeof interior === 'string') {
       reportUnrepresentableInterior(graph, 'connect', link.id, interior)
+      if (
+        interior === 'subgraph_io_endpoint' &&
+        !restored &&
+        deps.docHasSubgraphDefinition(graph.id)
+      )
+        deps.onUnboundLocalIntent?.('dropped')
       return
     }
     schedule({ ...entry, interior })
@@ -2626,7 +2632,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     for (const live of graph.links.values()) {
       const link = after.links.get(live.id)
       if (link && !sameLinkEnds(link, before.links.get(live.id)))
-        mintIntent({ type: 'connect', graph, link: live, source: 'local' })
+        mintConnect(
+          { type: 'connect', graph, link: live, source: 'local' },
+          true,
+        )
     }
   }
 

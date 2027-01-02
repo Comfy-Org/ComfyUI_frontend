@@ -425,6 +425,7 @@
           "src/workbench/extensions/agent/crdt/linkMintOutboundPositionCorruption.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.changeTracker.test.ts",
+          "src/workbench/extensions/agent/crdt/liveGraphApplier.deferredBoundaryReplacements.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.demotedHostInput.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.docOnlyHostInput.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.interiorDivergence.test.ts",

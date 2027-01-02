@@ -92,7 +92,7 @@ import {
 import {
   allSubgraphDefinitions,
   declaredInputNames,
-  definitionIoNames,
+  definitionIo,
   readBoundaryDeclarations,
   readDocInteriorHostPromotedNames,
   resolveBoundaryInput,
@@ -110,6 +110,7 @@ import {
   uniqueUnbackedNames,
 } from './agentSubgraphDefinitions'
 import type {
+  DefinitionIoNames,
   DocItemId,
   BoundaryDeclarations,
   DocPromotedWidgets,
@@ -173,6 +174,8 @@ export interface FrameChanges {
   /** Interior node ids each definition's document `nodes` map gained. */
   interiorAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /** Intermediate boundary layouts seen before a later replacement in this batch. */
+  boundarySnapshots?: ReadonlyMap<string, readonly DroppedInteriorLink[]>
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -189,12 +192,13 @@ export interface FrameChanges {
   interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
   /**
-   * The document record of each link in `interiorLinkDeletes` that a
-   * definition replacement dropped, as it stood before the replacement.
+   * Every document record a definition replacement dropped under each key in
+   * `interiorLinkDeletes`, oldest first, as it stood before that replacement.
+   * A key reused and dropped again before one frame keeps every record.
    */
   interiorLinkDeleteRecords?: ReadonlyMap<
     string,
-    ReadonlyMap<string, InteriorLink>
+    ReadonlyMap<string, readonly DroppedInteriorLink[]>
   >
 
   /** Live interior node ids to drop when no document node is paired to them. */
@@ -1728,6 +1732,7 @@ function rootAbsence(
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
+  private readonly boundaryIds = new WeakMap<LLink, string>()
   private readonly interiorIds = new Map<string, InteriorMapping>()
   /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
@@ -2014,9 +2019,9 @@ export class LiveGraphApplier {
       }
       this.forgetLinkPairings(scope, ownDeletions)
       this.recordLinkPairings(scope, docTypes.get(id), {
+        boundaryIds: this.boundaryIds,
         nodes: slotNames.get(id),
-        inputs: definitionIoNames(doc, id, 'inputs'),
-        outputs: definitionIoNames(doc, id, 'outputs'),
+        ...definitionIo(doc, id),
       })
     }
   }
@@ -2058,6 +2063,7 @@ export class LiveGraphApplier {
       const itemKey = itemKeyOf(item)
       const join = liveJoinOfDocLink(link, subgraph, names, resolve)
       const live = join === undefined ? undefined : liveByJoin.get(join)
+      if (live) this.pairBoundaryCable(live, link, names)
       if (join === undefined || !live || String(live.id) === key) {
         this.linkPairings.delete(itemKey)
         continue
@@ -2190,9 +2196,9 @@ export class LiveGraphApplier {
           pairing.mapping,
           docLinks.get(id),
           {
+            boundaryIds: this.boundaryIds,
             nodes: slotNames.get(id),
-            inputs: definitionIoNames(doc, id, 'inputs'),
-            outputs: definitionIoNames(doc, id, 'outputs'),
+            ...definitionIo(doc, id),
           },
           removedHere.links,
           this.deletedLinkPairings(id, linkItems.get(id), removedHere.links),
@@ -2367,6 +2373,27 @@ export class LiveGraphApplier {
     changes: FrameChanges,
     context: RemoteApplyContext,
   ): void {
+    // A second replacement can rename the new slot before the canvas sees it.
+    for (const [id, snapshots] of changes.boundarySnapshots ?? []) {
+      const subgraph = graph.rootGraph.subgraphs.get(id)
+      if (!subgraph) continue
+      const cables = new Map(
+        [...subgraph.links.values()].map((cable) => [
+          liveJoinKey(cable),
+          cable,
+        ]),
+      )
+      for (const { link, io } of snapshots) {
+        const join = liveJoinOfDocLink(
+          link,
+          subgraph,
+          { ...io, nodes: undefined, boundaryIds: this.boundaryIds },
+          (node) => this.liveInteriorNode(subgraph, id, node),
+        )
+        const cable = join === undefined ? undefined : cables.get(join)
+        if (cable) this.pairBoundaryCable(cable, link, io)
+      }
+    }
     this.applyInteriorDeletes(graph, doc, changes, context)
     this.applyInteriorLinkDeletes(
       graph,
@@ -3286,10 +3313,9 @@ export class LiveGraphApplier {
           records: records?.get(definitionId),
         },
       )
-      for (const key of linkKeys) {
-        const live = liveOfDeleted(key)
-        if (live) this.try(context, () => removeInteriorLink(subgraph, live))
-      }
+      for (const key of linkKeys)
+        for (const live of liveOfDeleted(key))
+          this.try(context, () => disconnectInteriorLink(subgraph, live))
     }
   }
 
@@ -3304,17 +3330,26 @@ export class LiveGraphApplier {
     }: {
       kept: readonly InteriorLink[]
       names: ReadonlyMap<string, InteriorSlotNames> | undefined
-      records: ReadonlyMap<string, InteriorLink> | undefined
+      records: ReadonlyMap<string, readonly DroppedInteriorLink[]> | undefined
     },
-  ): (key: string) => LLink | undefined {
+  ): (key: string) => LLink[] {
     const io: DefinitionSlotNames = {
+      boundaryIds: this.boundaryIds,
       nodes: names,
-      inputs: definitionIoNames(doc, definitionId, 'inputs'),
-      outputs: definitionIoNames(doc, definitionId, 'outputs'),
+      ...definitionIo(doc, definitionId),
     }
     const ioJoin = (link: InteriorLink) =>
       liveJoinOfDocLink(link, subgraph, io, (docId) =>
         this.liveInteriorNode(subgraph, definitionId, docId),
+      )
+    // Survivors name replacement slots; each dropped record names the slots
+    // of the snapshot it was dropped from.
+    const priorJoin = ({ link, io: prior }: DroppedInteriorLink) =>
+      liveJoinOfDocLink(
+        link,
+        subgraph,
+        { ...io, ids: undefined, ...prior },
+        (docId) => this.liveInteriorNode(subgraph, definitionId, docId),
       )
     const keptIoJoins = new Set(kept.filter(isInteriorIoEndpoint).map(ioJoin))
     const stillJoined = (live: LLink) =>
@@ -3322,13 +3357,28 @@ export class LiveGraphApplier {
       kept.some((link) =>
         this.joinsDocLink(subgraph, definitionId, live, link, names),
       )
+    const liveOfRecord = (key: string, dropped?: DroppedInteriorLink) =>
+      dropped && isInteriorIoEndpoint(dropped.link)
+        ? this.liveIoLinkOfDeleted(subgraph, priorJoin(dropped))
+        : this.liveLinkOfDeleted(
+            subgraph,
+            definitionId,
+            key,
+            dropped?.link,
+            names,
+          )
     return (key) => {
-      const record = records?.get(key)
-      const live =
-        record && isInteriorIoEndpoint(record)
-          ? this.liveIoLinkOfDeleted(subgraph, key, ioJoin(record))
-          : this.liveLinkOfDeleted(subgraph, definitionId, key, record, names)
-      return live && !stillJoined(live) ? live : undefined
+      const dropped = records?.get(key)
+      const candidates = dropped?.length
+        ? dropped.map((record) => liveOfRecord(key, record))
+        : [liveOfRecord(key)]
+      return [
+        ...new Set(
+          candidates.filter(
+            (live): live is LLink => live !== undefined && !stillJoined(live),
+          ),
+        ),
+      ]
     }
   }
 
@@ -3355,17 +3405,19 @@ export class LiveGraphApplier {
     return linkId === undefined ? undefined : subgraph.links.get(linkId)
   }
 
+  /**
+   * The live link joining what a deleted boundary record joined. A record
+   * that no longer resolves leaves every link alone: load can renumber, so the
+   * id it carries may now name another cable.
+   */
   private liveIoLinkOfDeleted(
     subgraph: LGraph,
-    key: string,
     join: string | undefined,
   ): LLink | undefined {
-    if (join !== undefined)
-      return [...subgraph.links.values()].find(
-        (live) => liveJoinKey(live) === join,
-      )
-    const linkId = parseLinkId(key)
-    return linkId === undefined ? undefined : subgraph.links.get(linkId)
+    if (join === undefined) return undefined
+    return [...subgraph.links.values()].find(
+      (live) => liveJoinKey(live) === join,
+    )
   }
 
   /** Whether `live` joins the same nodes and slots as document `link`. */
@@ -3482,6 +3534,7 @@ export class LiveGraphApplier {
     if (!interiorLinkAdds?.size && (rollback || !this.ambiguousFeeds.size))
       return
     const boundaries = readBoundaryDeclarations(doc)
+    const outputBoundaries = readBoundaryDeclarations(doc, 'outputs')
     const linkAdds = mergeInteriorKeys(
       interiorLinkAdds,
       rollback ? new Map() : this.takeAgreedFeeds(boundaries),
@@ -3496,6 +3549,7 @@ export class LiveGraphApplier {
       const finished = this.try(context, () =>
         this.buildInteriorLink({
           boundaries,
+          outputBoundaries,
           subgraph: add.subgraph,
           definitionId: add.definitionId,
           key: add.key,
@@ -3791,17 +3845,37 @@ export class LiveGraphApplier {
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
 
-  private buildInteriorInputLink({
-    boundaries,
+  private pairBoundaryCable(
+    live: LLink,
+    link: InteriorLink,
+    io: DefinitionIoNames,
+  ): void {
+    const id =
+      link.origin === String(SUBGRAPH_INPUT_ID)
+        ? io.ids?.inputs[link.originSlot]
+        : link.target === String(SUBGRAPH_OUTPUT_ID)
+          ? io.ids?.outputs[link.targetSlot]
+          : undefined
+    if (id) this.boundaryIds.set(live, id)
+  }
+
+  private rememberBoundary(
+    cable: LLink,
+    declarations: BoundaryDeclarations,
+    definitionId: string,
+    index: number,
+  ): void {
+    const id = declarations.get(definitionId)?.[index]?.id
+    if (id) this.boundaryIds.set(cable, id)
+  }
+
+  private interiorInputEnds({
     subgraph,
     definitionId,
-    key,
     link,
     slotNames,
-    rollback,
-    reselected,
-  }: InteriorLinkBuild): void {
-    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    boundaries,
+  }: InteriorLinkBuild) {
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
       ? documentInputSlot(
@@ -3811,38 +3885,80 @@ export class LiveGraphApplier {
         )
       : -1
     const input = target?.inputs[targetSlot]
-    if (input?.link != null) return
     const source = resolveBoundaryInput({
       declarations: boundaries,
       definitionId,
       index: link.originSlot,
       slots: subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots,
     })
+    if (input?.link != null) {
+      const existing = source?.getLinks().find((live) => live.id === input.link)
+      if (existing)
+        this.rememberBoundary(
+          existing,
+          boundaries,
+          definitionId,
+          link.originSlot,
+        )
+      return undefined
+    }
     const typeCompatible =
       !!source &&
       !!input &&
       LiteGraph.isValidConnection(source.type, input.type)
+    return { target, input, source, typeCompatible }
+  }
+
+  private reportUnresolvedInput(
+    {
+      definitionId,
+      link,
+      rollback,
+      reselected,
+      boundaries,
+      key,
+    }: InteriorLinkBuild,
+    {
+      target,
+      input,
+      source,
+      typeCompatible,
+    }: NonNullable<ReturnType<LiveGraphApplier['interiorInputEnds']>>,
+  ): void {
+    const unresolved = [
+      `interior-link:${definitionId}:${link.id}`,
+      `Cannot resolve document interior link ${link.id} on the canvas`,
+      'agent_graph_link_unresolved',
+      {
+        definitionId,
+        linkId: link.id,
+        originFound: !!source,
+        targetFound: !!target,
+        inputFound: !!input,
+        typeCompatible,
+      },
+    ] as const
+    if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
+    else this.reportTerminal(...unresolved)
+    if (target && !rollback && boundaries.get(definitionId) === null)
+      addInteriorKey(this.ambiguousFeeds, definitionId, key)
+  }
+
+  private buildInteriorInputLink(build: InteriorLinkBuild): void {
+    const { definitionId, link, boundaries } = build
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    const ends = this.interiorInputEnds(build)
+    if (!ends) return
+    const { target, input, source, typeCompatible } = ends
     if (!target || !input || !source || !typeCompatible) {
-      const unresolved = [
-        `interior-link:${definitionId}:${link.id}`,
-        `Cannot resolve document interior link ${link.id} on the canvas`,
-        'agent_graph_link_unresolved',
-        {
-          definitionId,
-          linkId: link.id,
-          originFound: !!source,
-          targetFound: !!target,
-          inputFound: !!input,
-          typeCompatible,
-        },
-      ] as const
-      if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
-      else this.reportTerminal(...unresolved)
-      if (target && !rollback && boundaries.get(definitionId) === null)
-        addInteriorKey(this.ambiguousFeeds, definitionId, key)
+      this.reportUnresolvedInput(build, ends)
       return
     }
-    if (source.connect(input, target)) return
+    const cable = source.connect(input, target)
+    if (cable) {
+      this.rememberBoundary(cable, boundaries, definitionId, link.originSlot)
+      return
+    }
     this.reportTerminal(
       `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -3851,10 +3967,96 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * Builds a document link from an interior node into a boundary output. The
+   * output is resolved from the definition's output declaration, as a
+   * boundary input is, and joined through `SubgraphOutput.connect`, which
+   * replaces whatever fed that output before; a replaced link is settled as a
+   * deleted one is. An output already fed by the same node and slot is left
+   * alone, so a replayed frame is a no-op.
+   */
+  private buildInteriorOutputLink(build: InteriorLinkBuild): void {
+    const { definitionId, link } = build
+    const { origin, originSlot, slot, output, typeCompatible } =
+      this.interiorOutputLinkEnds(build)
+    if (!origin || !slot || !output || !typeCompatible) {
+      const unresolved = [
+        `interior-link:${definitionId}:${link.id}`,
+        `Cannot resolve document interior link ${link.id} on the canvas`,
+        'agent_graph_link_unresolved',
+        {
+          definitionId,
+          linkId: link.id,
+          originFound: origin !== null,
+          outputFound: !!output,
+          typeCompatible,
+        },
+      ] as const
+      if (origin) this.reportTerminal(...unresolved)
+      else this.reportOnce(...unresolved)
+      return
+    }
+    const cable =
+      output
+        .getLinks()
+        .find(
+          (live) =>
+            live.origin_id === origin.id && live.origin_slot === originSlot,
+        ) ?? connectBoundaryOutput(output, slot, origin)
+    if (cable) {
+      this.rememberBoundary(
+        cable,
+        build.outputBoundaries,
+        definitionId,
+        link.targetSlot,
+      )
+      return
+    }
+    this.reportTerminal(
+      `interior-link:${definitionId}:${link.id}`,
+      `Live graph refused document interior link ${link.id}`,
+      'agent_graph_link_refused',
+      { definitionId, linkId: link.id },
+    )
+  }
+
+  /** The live origin slot and boundary output a document output link joins. */
+  private interiorOutputLinkEnds({
+    outputBoundaries,
+    subgraph,
+    definitionId,
+    link,
+    slotNames,
+  }: InteriorLinkBuild) {
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const originSlot = origin
+      ? liveOutputSlot(
+          origin,
+          slotNames?.get(link.origin)?.outputs,
+          link.originSlot,
+        )
+      : -1
+    const slot = origin?.outputs[originSlot]
+    const definition = subgraph.rootGraph.subgraphs.get(definitionId)
+    const output = resolveBoundaryInput({
+      declarations: outputBoundaries,
+      definitionId,
+      index: link.targetSlot,
+      slots: definition?.outputNode.slots,
+    })
+    const typeCompatible =
+      !!slot && !!output && LiteGraph.isValidConnection(slot.type, output.type)
+    return { origin, originSlot, slot, output, typeCompatible }
+  }
+
   private buildInteriorLink(build: InteriorLinkBuild): void {
     const { subgraph, definitionId, link, slotNames } = build
     if (link.origin === String(SUBGRAPH_INPUT_ID)) {
       this.buildInteriorInputLink(build)
+      return
+    }
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) {
+      this.buildInteriorOutputLink(build)
       return
     }
     if (isInteriorIoEndpoint(link)) return
@@ -5561,6 +5763,8 @@ interface InteriorAdd<T> {
 
 interface InteriorLinkBuild {
   boundaries: BoundaryDeclarations
+  /** Boundary output declarations, resolved like `boundaries`. */
+  outputBoundaries: BoundaryDeclarations
   subgraph: LGraph
   definitionId: string
   key: string
@@ -6206,6 +6410,100 @@ function joinsInteriorLink(
   )
 }
 
+type BoundaryOutput = Subgraph['outputs'][number]
+
+interface BoundarySlot {
+  name: string
+  id?: string
+  type?: unknown
+  getLinks(): LLink[]
+}
+
+/**
+ * Connects `output` to `slot` of `origin`. `SubgraphOutput.connect` removes
+ * the link it replaces without clearing that link's id from a boundary input
+ * it started at, so the replaced link is settled here.
+ */
+function connectBoundaryOutput(
+  output: BoundaryOutput,
+  slot: LGraphNode['outputs'][number],
+  origin: LGraphNode,
+): LLink | undefined {
+  const { subgraph } = output.parent
+  const replaced = output.getLinks()
+  const cable = output.connect(slot, origin)
+  if (!cable) return
+  for (const live of replaced)
+    if (!subgraph.links.has(live.id))
+      settleDeletedInteriorLink(subgraph, live, output)
+  return cable
+}
+
+function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
+  const output =
+    live.target_id === SUBGRAPH_OUTPUT_ID
+      ? subgraph.outputs[live.target_slot]
+      : undefined
+  // removeInteriorLink() removes the link before notifying the origin node
+  // and clears the slot after, so a throwing callback must not leave the
+  // deleted id behind.
+  try {
+    removeInteriorLink(subgraph, live, output)
+  } finally {
+    settleDeletedInteriorLink(subgraph, live, output)
+  }
+}
+
+/**
+ * Removes `live`. A boundary output fed only by it is disconnected through
+ * the output, which notifies the origin node. disconnect() walks the whole
+ * slot, so it visits the live cable once and never runs while a replacement
+ * shares the slot.
+ */
+function removeInteriorLink(
+  subgraph: Subgraph,
+  live: LLink,
+  output: BoundaryOutput | undefined,
+): void {
+  if (!output?.linkIds.length || output.linkIds.some((id) => id !== live.id)) {
+    subgraph.removeLink(live.id)
+    return
+  }
+  output.linkIds.length = 1
+  output.disconnect()
+}
+
+/**
+ * Drops a deleted link's id from the boundary slots that listed it. When a
+ * boundary output link is gone, bumps the version and, for a direct
+ * pass-through, notifies the subgraph input as a human disconnect would.
+ */
+function settleDeletedInteriorLink(
+  subgraph: Subgraph,
+  live: LLink,
+  output: BoundaryOutput | undefined,
+): void {
+  const input =
+    live.origin_id === SUBGRAPH_INPUT_ID
+      ? subgraph.inputs.at(live.origin_slot)
+      : undefined
+  if (input) pruneLinkId(input.linkIds, live.id)
+  if (!output) return
+  pruneLinkId(output.linkIds, live.id)
+  if (subgraph.links.has(live.id)) return
+  subgraph.incrementVersion()
+  if (!input) return
+  if (input.linkIds.length) {
+    input.events.dispatch('input-disconnected', { input })
+  } else input.disconnect()
+}
+
+function pruneLinkId(ids: LinkId[], id: LinkId): void {
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (ids[i] === id) ids.splice(i, 1)
+  }
+}
+
 /** A definition's document-to-live pairing, and whether a frame recorded it. */
 interface DefinitionPairing {
   mapping: InteriorMapping | undefined
@@ -6250,11 +6548,16 @@ function interiorNodeAbsence(
   return absence
 }
 
+/** A dropped document link and the boundary names its slot indexes refer to. */
+export interface DroppedInteriorLink {
+  link: InteriorLink
+  io: DefinitionIoNames
+}
+
 /** A definition's slot names in document order: interior nodes and its IO. */
-interface DefinitionSlotNames {
+interface DefinitionSlotNames extends DefinitionIoNames {
+  boundaryIds?: WeakMap<LLink, string>
   nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
-  inputs: readonly string[]
-  outputs: readonly string[]
 }
 
 /**
@@ -6364,15 +6667,6 @@ function sameItem(a: DocItemId, b: DocItemId): boolean {
   return a.client === b.client && a.clock === b.clock
 }
 
-function removeInteriorLink(subgraph: Subgraph, live: LLink): void {
-  const output =
-    live.target_id === SUBGRAPH_OUTPUT_ID
-      ? subgraph.outputs.at(live.target_slot)
-      : undefined
-  if (output?.linkIds.includes(live.id)) output.disconnect()
-  else subgraph.removeLink(live.id)
-}
-
 function liveJoinKey(live: LLink): string {
   return joinKey(
     live.origin_id,
@@ -6408,21 +6702,110 @@ function joinKey(
 /**
  * The live index of document IO slot `slot`, by name when the document names
  * it, since the canvas may order a definition's IO differently.
+ * The canvas does not take a definition replacement's IO renames, so a
+ * document name the canvas lacks still resolves to the live slot at the same
+ * index when that slot's live name is one the document no longer declares:
+ * the slot was renamed in place. Every link of a frame, surviving or dropped,
+ * is then read against the one live layout.
  */
 function liveIoSlot(
+  live: readonly BoundarySlot[],
+  documentNames: readonly string[],
+  slot: number,
+  documentIds?: readonly (string | undefined)[],
+  boundaryIds?: WeakMap<LLink, string>,
+  type?: unknown,
+  matchesCable?: (link: LLink) => boolean,
+): number {
+  const byId = liveIoSlotById(live, documentIds, slot)
+  if (byId !== undefined) return byId
+  const name = documentNames.at(slot)
+  if (name === undefined) return slot
+  const id = documentIds?.at(slot)
+  const remembered = rememberedBoundarySlot(
+    live,
+    id,
+    documentIds,
+    boundaryIds,
+    matchesCable,
+  )
+  if (remembered !== undefined) return remembered
+  function canMatch(index: number): boolean {
+    const liveId = live.at(index)?.id
+    if (liveId === undefined || liveId === id) return true
+    return id === undefined && !documentIds?.includes(liveId)
+  }
+  const matches = live.flatMap((candidate, index) =>
+    candidate.name === name &&
+    (type === undefined || candidate.type === type) &&
+    (candidate.id === undefined || !documentIds?.includes(candidate.id))
+      ? [index]
+      : [],
+  )
+  const declared = documentNames.filter((candidate) => candidate === name)
+  if (matches.length > 1 || declared.length > 1)
+    return canMatch(slot) ? slot : -1
+  return (
+    matches.at(0) ??
+    (canMatch(slot) ? renamedInPlace(live, documentNames, slot) : -1)
+  )
+}
+
+function rememberedBoundarySlot(
+  live: readonly BoundarySlot[],
+  id: string | undefined,
+  documentIds: readonly (string | undefined)[] | undefined,
+  boundaryIds: WeakMap<LLink, string> | undefined,
+  matchesCable?: (link: LLink) => boolean,
+): number | undefined {
+  if (
+    !id ||
+    !boundaryIds ||
+    documentIds?.filter((value) => value === id).length !== 1
+  )
+    return
+  // A rewire creates a different link, even if it reuses the same slot.
+  const matches = live.filter((candidate) =>
+    candidate
+      .getLinks()
+      .some(
+        (link) =>
+          boundaryIds.get(link) === id && (!matchesCable || matchesCable(link)),
+      ),
+  )
+  if (matches.length !== 1) return
+  const candidate = matches[0]
+  if (candidate.id && documentIds.includes(candidate.id)) return -1
+  return live.indexOf(candidate)
+}
+
+/**
+ * The live index of the slot carrying document slot `slot`'s stable id, when
+ * exactly one document slot and one live slot carry it. Ids survive renames
+ * and reorders, so they are matched before names or indexes.
+ */
+function liveIoSlotById(
+  live: readonly { id?: string }[],
+  documentIds: readonly (string | undefined)[] | undefined,
+  slot: number,
+): number | undefined {
+  const id = documentIds?.at(slot)
+  if (id === undefined) return undefined
+  if (documentIds!.filter((candidate) => candidate === id).length !== 1)
+    return undefined
+  const matches = live.flatMap((candidate, index) =>
+    candidate.id === id ? [index] : [],
+  )
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+function renamedInPlace(
   live: readonly { name: string }[],
   documentNames: readonly string[],
   slot: number,
 ): number {
-  const name = documentNames.at(slot)
-  if (name === undefined) return slot
-  const matches = live.flatMap((candidate, index) =>
-    candidate.name === name ? [index] : [],
-  )
-  const declared = documentNames.filter((candidate) => candidate === name)
-  // A name declared more than once cannot pick one slot; keep the index.
-  if (matches.length > 1 || declared.length > 1) return slot
-  return matches.at(0) ?? -1
+  const liveName = live.at(slot)?.name
+  return liveName === undefined || documentNames.includes(liveName) ? -1 : slot
 }
 
 /**
@@ -6442,20 +6825,36 @@ function liveJoinOfDocLink(
   const target = toOutput ? null : resolve(link.target)
   const originId = fromInput ? SUBGRAPH_INPUT_ID : origin?.id
   const targetId = toOutput ? SUBGRAPH_OUTPUT_ID : target?.id
-  const originSlot = origin
-    ? liveOutputSlot(
-        origin,
-        slotNames?.get(link.origin)?.outputs,
-        link.originSlot,
-      )
-    : liveIoSlot(subgraph.inputs, names.inputs, link.originSlot)
   const targetSlot = target
     ? matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,
       )
-    : liveIoSlot(subgraph.outputs, names.outputs, link.targetSlot)
+    : liveIoSlot(
+        subgraph.outputs,
+        names.outputs,
+        link.targetSlot,
+        names.ids?.outputs,
+        names.boundaryIds,
+        names.types?.outputs[link.targetSlot],
+      )
+  const originSlot = origin
+    ? liveOutputSlot(
+        origin,
+        slotNames?.get(link.origin)?.outputs,
+        link.originSlot,
+      )
+    : liveIoSlot(
+        subgraph.inputs,
+        names.inputs,
+        link.originSlot,
+        names.ids?.inputs,
+        names.boundaryIds,
+        names.types?.inputs[link.originSlot],
+        (cable) =>
+          cable.target_id === targetId && cable.target_slot === targetSlot,
+      )
   if (originId === undefined || targetId === undefined) return undefined
   if (originSlot < 0 || targetSlot < 0) return undefined
   return joinKey(originId, originSlot, targetId, targetSlot)

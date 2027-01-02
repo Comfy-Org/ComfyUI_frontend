@@ -996,19 +996,58 @@ function nestedSubgraphs(definition: Y.Map<unknown>): Y.Map<unknown> | null {
   return subgraphs instanceof Y.Map ? subgraphs : null
 }
 
+/** Boundary input and output names of one definition, in document order. */
+export interface DefinitionIoNames {
+  types?: { inputs: readonly unknown[]; outputs: readonly unknown[] }
+  inputs: readonly string[]
+  outputs: readonly string[]
+  /** Each slot's stable id, at the same index as its name. */
+  ids?: {
+    inputs: readonly (string | undefined)[]
+    outputs: readonly (string | undefined)[]
+  }
+}
+
 /**
- * Input or output names a subgraph definition declares in the document,
- * nested definitions included, in document order.
+ * Boundary input and output names and stable ids `definition` declares, in
+ * document order. An entry without an id has `undefined` at its index.
  */
-export function definitionIoNames(
+export function ioOf(definition: Y.Map<unknown>): DefinitionIoNames {
+  const typesOf = (kind: 'inputs' | 'outputs') =>
+    namedInputs(definition.get(kind))?.map(([, input]) =>
+      plain(readField(input, 'type')),
+    ) ?? []
+  const idsOf = (kind: 'inputs' | 'outputs') =>
+    namedInputs(definition.get(kind))?.map(([, input]) => {
+      const id = readField(input, 'id')
+      return typeof id === 'string' ? id : undefined
+    }) ?? []
+  return {
+    inputs: ioNamesOf(definition, 'inputs'),
+    outputs: ioNamesOf(definition, 'outputs'),
+    types: { inputs: typesOf('inputs'), outputs: typesOf('outputs') },
+    ids: { inputs: idsOf('inputs'), outputs: idsOf('outputs') },
+  }
+}
+
+/** {@link ioOf} for definition `definitionId` of `doc`, nested ones included. */
+export function definitionIo(
   doc: Y.Doc,
   definitionId: string,
-  kind: 'inputs' | 'outputs',
-): string[] {
+): DefinitionIoNames {
   const definition =
     definitionsMap(doc)?.get(definitionId) ??
     findDefinitionInDoc(doc, definitionId)
-  if (!(definition instanceof Y.Map)) return []
+  return definition instanceof Y.Map
+    ? ioOf(definition)
+    : { inputs: [], outputs: [], ids: { inputs: [], outputs: [] } }
+}
+
+/** Input or output names `definition` declares, in document order. */
+function ioNamesOf(
+  definition: Y.Map<unknown>,
+  kind: 'inputs' | 'outputs',
+): string[] {
   return namedInputs(definition.get(kind))?.map(([name]) => name) ?? []
 }
 
@@ -1116,10 +1155,14 @@ function boundaryDeclaration(input: unknown): BoundaryDeclaration {
 }
 
 /**
- * Reads every definition's boundary declarations once per frame. A nested
- * definition carried twice resolves only when both copies agree.
+ * Reads every definition's boundary declarations on one side (inputs by
+ * default) once per frame. A nested definition carried twice resolves only
+ * when both copies agree.
  */
-export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
+export function readBoundaryDeclarations(
+  doc: Y.Doc,
+  side: 'inputs' | 'outputs' = 'inputs',
+): BoundaryDeclarations {
   const index = new Map<string, BoundaryDeclaration[] | null>()
   const root = definitionsMap(doc)
   if (!root) return index
@@ -1128,7 +1171,7 @@ export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
     for (const definition of walkDefinitions(value)) {
       const id = plain(readField(definition, 'id'))
       if (typeof id !== 'string') continue
-      const inputs = readList(plain(readField(definition, 'inputs'))).map(
+      const inputs = readList(plain(readField(definition, side))).map(
         boundaryDeclaration,
       )
       if (!index.has(id)) index.set(id, inputs)

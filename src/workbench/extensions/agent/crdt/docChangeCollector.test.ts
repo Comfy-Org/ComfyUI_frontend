@@ -318,6 +318,198 @@ describe('DocChangeCollector', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429270
+  it('reports each dropped link with the boundary names of the snapshot it left', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (outputs: string[], links: number[]) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['outputs', outputs.map((name) => ({ name, type: 'INT' }))],
+        [
+          'links',
+          new Y.Map(
+            links.map((id) => [
+              String(id),
+              {
+                id,
+                origin_id: 1,
+                origin_slot: 0,
+                target_id: -20,
+                target_slot: outputs.indexOf(id === 30 ? 'first' : 'second'),
+              },
+            ]),
+          ),
+        ],
+      ])
+    definitions.set('def', definition(['first', 'second'], [30, 31]))
+    collector.take()
+    definitions.set('def', definition(['second', 'first'], [31]))
+    definitions.set('def', definition(['renamed'], []))
+
+    const changes = collector.take()
+
+    expect(changes.interiorLinkDeletes).toEqual(
+      new Map([['def', new Set(['30', '31'])]]),
+    )
+    const dropped = changes.interiorLinkDeleteRecords?.get('def')
+    expect(dropped?.get('30')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['first', 'second'],
+        }),
+      },
+    ])
+    expect(dropped?.get('31')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'first'],
+        }),
+      },
+    ])
+    expect(collector.take().interiorLinkDeleteRecords).toEqual(new Map())
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6530120501
+  it('reports a surviving link key that moves to another slot with its old record', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (outputs: string[], links: [number, string][]) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['outputs', outputs.map((name) => ({ name, type: 'INT' }))],
+        [
+          'links',
+          new Y.Map(
+            links.map(([id, output]) => [
+              String(id),
+              {
+                id,
+                origin_id: 1,
+                origin_slot: 0,
+                target_id: -20,
+                target_slot: outputs.indexOf(output),
+              },
+            ]),
+          ),
+        ],
+      ])
+    definitions.set(
+      'def',
+      definition(
+        ['first', 'second'],
+        [
+          [30, 'first'],
+          [31, 'second'],
+        ],
+      ),
+    )
+    collector.take()
+    // A reorder and an in-place rename leave each key on its slot.
+    definitions.set(
+      'def',
+      definition(
+        ['second', 'first'],
+        [
+          [30, 'first'],
+          [31, 'second'],
+        ],
+      ),
+    )
+    definitions.set(
+      'def',
+      definition(
+        ['second', 'renamed'],
+        [
+          [30, 'renamed'],
+          [31, 'second'],
+        ],
+      ),
+    )
+    expect(collector.take().interiorLinkDeletes).toEqual(new Map())
+
+    // 30 is dropped and 31 moves onto the join it held.
+    definitions.set('def', definition(['second', 'renamed'], [[31, 'renamed']]))
+    const changes = collector.take()
+
+    expect(changes.interiorLinkDeletes).toEqual(
+      new Map([['def', new Set(['30', '31'])]]),
+    )
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6543113473
+    // The moved key is rebuilt too, since its new join may hold no cable.
+    expect(changes.interiorLinkAdds).toEqual(
+      new Map([['def', new Set(['31'])]]),
+    )
+    expect(changes.interiorLinkDeleteRecords?.get('def')?.get('31')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'renamed'],
+        }),
+      },
+    ])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5063236101
+  it('keeps every record of a link key dropped, reused and dropped again', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (outputs: string[], target?: string) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['outputs', outputs.map((name) => ({ name, type: 'INT' }))],
+        [
+          'links',
+          new Y.Map(
+            target === undefined
+              ? []
+              : [
+                  [
+                    '30',
+                    {
+                      id: 30,
+                      origin_id: 1,
+                      origin_slot: 0,
+                      target_id: -20,
+                      target_slot: outputs.indexOf(target),
+                    },
+                  ],
+                ],
+          ),
+        ],
+      ])
+    definitions.set('def', definition(['first', 'second'], 'first'))
+    collector.take()
+    definitions.set('def', definition(['second', 'first']))
+    definitions.set('def', definition(['second', 'first'], 'second'))
+    definitions.set('def', definition(['second', 'first']))
+
+    const dropped = collector.take().interiorLinkDeleteRecords?.get('def')
+
+    expect(dropped?.get('30')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['first', 'second'],
+        }),
+      },
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'first'],
+        }),
+      },
+    ])
+  })
+
   it('drops only absent descendants when an outer definition loses its container', () => {
     const { doc, collector } = setup()
     const definitions = doc.getMap('definitions')
