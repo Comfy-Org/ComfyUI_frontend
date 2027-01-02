@@ -2,6 +2,7 @@ import {
   LEGACY_NODE_INCARNATION,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
+  WIDGET_FORM_KEY,
   linksMap,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
@@ -385,6 +386,22 @@ export function readSubgraphInteriorWidgets(
   doc: Y.Doc,
 ): Map<string, Map<string, InteriorWidgetValues>> {
   return readAllInteriors(doc, readInteriorWidgets)
+}
+
+/** Whether the document stores a node's widget values without names. */
+export function docStoresWidgetsOpaquely(
+  doc: Y.Doc,
+  nodeId: string,
+  definitionId?: string,
+): boolean {
+  const isOpaque = (node: Y.Map<unknown>) =>
+    !node.has(WIDGET_FORM_KEY) && node.has(OPAQUE_WIDGETS_KEY)
+  if (definitionId !== undefined)
+    return (
+      readAllInteriors(doc, isOpaque).get(definitionId)?.get(nodeId) ?? false
+    )
+  const node = nodesMap(doc).get(nodeId)
+  return node !== undefined && isOpaque(node)
 }
 
 /** Every definition's interior nodes as serialized records, in mint order. */

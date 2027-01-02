@@ -482,11 +482,7 @@ async function driveThroughWidgetEdit(
     outcome: 'accept' | 'refuse'
   },
 ): Promise<WidgetEditHandles> {
-  const types = { ...catalog.types }
-  if (delayed?.outcome === 'refuse') delete types.KSampler
-  const handles = await driveThroughDuplicateInsert(page, getAgentSocket, {
-    types,
-  })
+  const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
   const accepted = turn ? await exportGraph(page, 'accepted') : undefined
   if (turn) {
     const queue = await finishTurn(
@@ -577,17 +573,11 @@ async function driveThroughWidgetEdit(
   await expect.poll(seedFrame).toBeDefined()
   const opsFrame = seedFrame()
   if (!opsFrame) throw new Error('expected a doc_ops frame for the widget edit')
-  if (delayed) {
+  if (delayed?.outcome === 'accept') {
     const { result, update } = handles.host.applyWire(opsFrame.data.ops)
-    if (delayed.outcome === 'refuse') {
-      expect(result).toMatchObject({
-        data: { failed: { code: 'opaque_widgets' } },
-      })
-    } else {
-      expect(update).not.toBeNull()
-    }
+    expect(update).not.toBeNull()
     socket.send(JSON.stringify(result))
-    if (update) socket.send(JSON.stringify(update))
+    socket.send(JSON.stringify(update))
     await nextFrame(page)
     await nextFrame(page)
     return { ...handles, seedInput, accepted }
@@ -627,6 +617,55 @@ test.describe(
   () => {
     test.use({ connectWebSocketToServer: false })
     test.describe.configure({ timeout: 60_000 })
+
+    test('FRONT-5441 refuses an edit the document cannot name without losing the next one', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      const { KSampler: _uncatalogued, ...types } = catalog.types
+      const { vueNodes, host, socket, outboundFrames, copyBNodeId } =
+        await driveThroughDuplicateInsert(page, getAgentSocket, { types })
+      const start = outboundFrames.length
+      const sentEdits = () =>
+        outboundFrames
+          .slice(start)
+          .map(
+            (frame) =>
+              JSON.parse(frame) as { type: string; data: { ops: Op[] } },
+          )
+          .filter((frame) => frame.type === 'doc_ops')
+          .flatMap((frame) => frame.data.ops)
+      const seedInput = vueNodes
+        .getNodeLocator(copyBNodeId)
+        .getByRole('spinbutton', { name: 'seed', exact: true })
+      const prompt = vueNodes.nodes.locator('textarea').first()
+
+      await seedInput.fill(String(EDITED_SEED_VALUE))
+      await seedInput.blur()
+      await expect(
+        toast.toastErrors.filter({
+          hasText: enMessages.agent.editRejected.widgetWrite,
+        }),
+      ).toBeVisible()
+      await expect(seedInput).toHaveValue(String(SEED_VALUE))
+
+      await prompt.fill(EDITED_TEXT)
+      await prompt.blur()
+      await expect.poll(() => sentEdits().length).toBeGreaterThan(0)
+      const edits = sentEdits()
+      expect(edits).not.toContainEqual(
+        expect.objectContaining({ widget: 'seed' }),
+      )
+      const { result, update } = host.applyWire(edits)
+      expect(result).toMatchObject({ data: { ok: true } })
+      expect(update).not.toBeNull()
+      socket.send(JSON.stringify(result))
+      socket.send(JSON.stringify(update))
+      await nextFrame(page)
+      await expect(prompt).toHaveValue(EDITED_TEXT)
+      await expect(seedInput).toHaveValue(String(SEED_VALUE))
+    })
 
     // https://linear.app/comfyorg/issue/FRONT-5440
     for (const [outcome, seed] of [
