@@ -5,6 +5,7 @@ import type { NodeMenuItemId } from '@/renderer/extensions/graphContextMenu/node
 export interface MenuOption {
   id?: NodeMenuItemId
   label?: string
+  toggled?: boolean
   icon?: string
   shortcut?: string
   hasSubmenu?: boolean

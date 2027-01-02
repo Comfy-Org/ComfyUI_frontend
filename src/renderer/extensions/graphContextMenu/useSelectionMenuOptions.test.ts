@@ -76,7 +76,7 @@ function setupComposable() {
 describe('useSelectionMenuOptions - multiple nodes options', () => {
   it('keeps Tidy up beside alignment actions outside Extensions', () => {
     const { getAlignmentOptions } = setupComposable()
-    const menu = buildStructuredMenu(getAlignmentOptions(), 'Extensions')
+    const menu = buildStructuredMenu(getAlignmentOptions(), (key) => key)
 
     expect(menu.map((option) => option.label)).toEqual([
       'contextMenu.Align Selected To',

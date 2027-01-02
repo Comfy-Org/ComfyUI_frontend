@@ -15,14 +15,17 @@ import {
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import {
-  CLASSIC_NODE_MENU_SECTIONS,
+  CLASSIC_NODE_MENU,
+  LITEGRAPH_NODE_MENU_SECTIONS,
   NODE_MENU_SECTIONS,
   getNodeMenuCallbackId,
 } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import type { NodeMenuProfile } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -39,6 +42,7 @@ import { isLGraphGroup } from '@/utils/litegraphUtil'
 
 import { buildStructuredMenu } from './contextMenuConverter'
 import type { MenuOption } from './menuOption'
+import { useClassicNodeMenuOptions } from './useClassicNodeMenuOptions'
 import { useGroupMenuOptions } from './useGroupMenuOptions'
 import { useImageMenuOptions } from './useImageMenuOptions'
 import { useNodeMenuOptions } from './useNodeMenuOptions'
@@ -134,6 +138,8 @@ export function useMoreOptionsMenu() {
   } = useSelectionState()
 
   const canvasStore = useCanvasStore()
+  const settingStore = useSettingStore()
+  const nodeMenuStyle = computed(() => settingStore.get('Comfy.NodeMenu.Style'))
   const nodeOutputStore = useNodeOutputStore()
   const { can } = useProjectPermissions()
 
@@ -150,6 +156,7 @@ export function useMoreOptionsMenu() {
     getBypassOption,
     getRunBranchOption,
   } = useNodeMenuOptions()
+  const classicMenuOptions = useClassicNodeMenuOptions()
   const {
     getFitGroupToNodesOption,
     getGroupColorOptions,
@@ -197,6 +204,9 @@ export function useMoreOptionsMenu() {
       selectedGroups.length === 1 && selectedNodes.value.length === 0
         ? selectedGroups[0]
         : null
+    const classic =
+      nodeMenuStyle.value === 'classic' && selectedNodes.value.length > 0
+    const profile = nodeMenuProfile(classic)
     const hasSubgraphsSelected = hasSubgraphs.value
 
     const node: LGraphNode | undefined =
@@ -302,6 +312,10 @@ export function useMoreOptionsMenu() {
         action: () => canvasStore.getCanvas().showShowNodePanel(node),
       })
     }
+    if (node && classic) {
+      options.push(classicMenuOptions.getModeOption(selectedNodes.value, bump))
+      options.push(classicMenuOptions.getPropertiesOption(node, bump))
+    }
     if (node instanceof SubgraphNode) {
       options.push({
         id: 'editSubgraphWidgets',
@@ -374,14 +388,15 @@ export function useMoreOptionsMenu() {
       ),
     )
 
-    return buildStructuredMenu(
-      options,
-      t('contextMenu.Extensions'),
-      shouldRenderVueNodes.value
-        ? NODE_MENU_SECTIONS
-        : CLASSIC_NODE_MENU_SECTIONS,
-    )
+    return buildStructuredMenu(options, t, profile)
   })
+
+  function nodeMenuProfile(classic: boolean): NodeMenuProfile {
+    if (classic) return CLASSIC_NODE_MENU
+    if (nodeMenuStyle.value === 'standard' || shouldRenderVueNodes.value)
+      return { layout: NODE_MENU_SECTIONS }
+    return { layout: LITEGRAPH_NODE_MENU_SECTIONS }
+  }
 
   const menuOptionsWithSubmenu = computed(() =>
     menuOptions.value.filter((option) => option.hasSubmenu && option.submenu),
@@ -389,6 +404,7 @@ export function useMoreOptionsMenu() {
 
   return {
     menuOptions,
+    nodeMenuStyle,
     invocationContext,
     menuOptionsWithSubmenu,
     bump,
