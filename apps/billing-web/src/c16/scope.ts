@@ -120,9 +120,16 @@ export function bind(session: OwnerSession, signal: AbortSignal) {
   let changed = false
   let actor: string | undefined
   let login: string | undefined
-  const sameActor = () =>
-    (!actor || localStorage.getItem(windowKey + 'actor') === actor) &&
-    (!login || localStorage.getItem(windowKey + 'login') === login)
+  function sameActor() {
+    try {
+      return (
+        (!actor || localStorage.getItem(windowKey + 'actor') === actor) &&
+        (!login || localStorage.getItem(windowKey + 'login') === login)
+      )
+    } catch {
+      return false
+    }
+  }
   const matches = () => {
     const active = scopeSource.getScope()
     const tab = session.context()

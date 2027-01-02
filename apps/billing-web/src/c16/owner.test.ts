@@ -510,3 +510,75 @@ it('rejects a role change after consent was prepared', async () => {
   expect(await execute(owner, quote, 'enable', true)).toEqual({ kind: 'hold' })
   expect(env.writes).toEqual([])
 })
+
+it.for(['Standard', 'Team'] as const)(
+  'holds $0 when storage fails and lets the verified owner disable after recovery',
+  async (plan) => {
+    const env = scenario(plan)
+    const user = userEvent.setup()
+    const owner = env.open()
+    assert.exists(owner)
+    render(C16Owner, {
+      props: { owner },
+      global: { plugins: [createBillingI18n()] },
+    })
+    const read = screen.getByRole('button', { name: 'Read settings' })
+    await user.click(read)
+    await user.click(
+      await screen.findByRole('button', { name: 'Check preview' }),
+    )
+    await user.click(await screen.findByRole('checkbox'))
+    await user.click(
+      screen.getByRole('button', { name: 'Enable C16 · $21.73' }),
+    )
+    const disable = await screen.findByRole('button', {
+      name: 'Disable reloads',
+    })
+    await user.click(screen.getByRole('checkbox'))
+    const storage = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable', 'SecurityError')
+    })
+    try {
+      await user.click(disable)
+      expect(await screen.findByText(/Hold. Reconcile/)).toBeVisible()
+      expect(read).toBeEnabled()
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(env.writes).toHaveLength(1)
+    } finally {
+      storage.mockRestore()
+    }
+    await user.click(read)
+    const recovered = await screen.findByRole('button', {
+      name: 'Disable reloads',
+    })
+    expect(recovered).toBeDisabled()
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(recovered)
+    expect(await screen.findByText(/Disabled settings read back/)).toBeVisible()
+    expect(env.writes).toHaveLength(2)
+    expect(env.settings.enabled).toBe(false)
+  },
+)
+
+it('invalidates a binding when the owner proof cannot be read during a scope event', async () => {
+  const env = scenario()
+  const owner = env.open()
+  const enabled = await execute(owner, await prepare(owner), 'enable', true)
+  const storage = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+    throw new DOMException('Storage unavailable', 'SecurityError')
+  })
+  try {
+    env.change(env.control.scope)
+  } finally {
+    storage.mockRestore()
+  }
+  expect(await execute(owner, enabled, 'disable', true)).toEqual({
+    kind: 'hold',
+  })
+  expect(env.writes).toHaveLength(1)
+  const recovered = env.open()
+  const fresh = await execute(recovered, start, 'read')
+  expect((await execute(recovered, fresh, 'disable', true)).kind).toBe(
+    'disabled',
+  )
+})
