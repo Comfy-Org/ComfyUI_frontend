@@ -688,4 +688,17 @@ describe('sentryBeforeSend foreign thrown values', () => {
     expect(result).not.toBeNull()
     expect(result?.tags?.error_origin).toBeUndefined()
   })
+
+  it('leaves a first-party error with an illegal access cause untagged', () => {
+    const event = reported('illegal access')
+    event.exception?.values?.push({
+      type: 'WorkspaceApiError',
+      value: 'Failed to refresh billing',
+    })
+
+    const result = sentryBeforeSend(event, {})
+
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
 })
