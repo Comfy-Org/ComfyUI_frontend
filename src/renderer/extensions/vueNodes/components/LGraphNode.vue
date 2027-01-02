@@ -96,9 +96,8 @@
             !isRerouteNode && !compactHeader && 'min-w-(--min-node-width)',
             shapeClass,
             hasAnyError && 'ring-4',
-            (errorSeverity === 'missing' || errorSeverity === 'warning') &&
-              'ring-warning',
-            errorSeverity === 'error' && 'ring-destructive',
+            errorTone === 'warning' && 'ring-warning',
+            errorTone === 'destructive' && 'ring-destructive',
             bypassed && bypassOverlayClass,
             muted && mutedOverlayClass,
             isDraggingOver && 'bg-primary/10 ring-4 ring-primary',
@@ -381,6 +380,7 @@ import {
   useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
+import { getErrorSeverityTone } from '@/utils/errorSeverityTone'
 import {
   getNodeByLocatorId,
   locatorIdFromState,
@@ -437,6 +437,8 @@ const errorSeverity = computed(() =>
     lgraphNode.value ?? null,
   ),
 )
+
+const errorTone = computed(() => getErrorSeverityTone(errorSeverity.value))
 
 const hasAnyError = computed(() => errorSeverity.value !== 'none')
 

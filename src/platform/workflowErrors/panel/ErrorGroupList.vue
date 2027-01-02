@@ -130,7 +130,7 @@
                 cn(
                   'h-7 shrink-0 gap-1 rounded-lg px-3 font-semibold hover:bg-transparent',
                   chip.active && 'gap-2 pr-2',
-                  SEVERITY_CHIP_CLASS[chip.severity][
+                  TONE_CHIP_CLASS[getErrorSeverityTone(chip.severity)][
                     chip.active ? 'active' : 'idle'
                   ],
                 )
@@ -486,6 +486,7 @@ import {
   useBootDeploymentLabel,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { getErrorSeverityTone } from '@/utils/errorSeverityTone'
 
 import {
   buildAllErrorContext,
@@ -550,14 +551,10 @@ const SEVERITIES = [
   'warning',
 ] as const satisfies readonly ErrorGroupSeverity[]
 
-const SEVERITY_CHIP_CLASS = {
-  error: {
+const TONE_CHIP_CLASS = {
+  destructive: {
     idle: 'border-border text-destructive',
     active: 'border-destructive/45 text-destructive',
-  },
-  missing: {
-    idle: 'border-border text-warning',
-    active: 'border-warning/50 text-warning',
   },
   warning: {
     idle: 'border-border text-warning',
