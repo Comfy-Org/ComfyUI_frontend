@@ -55,6 +55,14 @@ const CLEAR_EPOCH_KEY = 'Comfy.Workflow.DraftEpoch'
 /** Mirrored payload cap (UTF-16 estimate); past it a write fails as quota. */
 export const DRAFT_PAYLOAD_BUDGET_BYTES = 64 * 1024 * 1024
 
+/**
+ * Why `writeMirroredPayload` refused a payload. Only
+ * `budget` means storage is full: `epoch-unreadable` (the sign-out epoch
+ * could not be read from localStorage) and `stale-epoch` (the payload predates
+ * a sign-out clear) are not quota problems.
+ */
+export type MirroredWriteRefusal = 'budget' | 'epoch-unreadable' | 'stale-epoch'
+
 type DraftPayloadState =
   | { storage: 'pending' | 'localStorage' }
   | { storage: 'indexedDB'; backend: DraftPayloadBackend }
@@ -76,6 +84,7 @@ const remoteUnconfirmed = new Map<
 // Keep UI callbacks out of serialized payloads and cross-tab messages.
 const onDurabilityFailure = new WeakMap<DraftPayloadV2, () => void>()
 const warnedDrafts = new Set<string>()
+const writeRefusals = new WeakMap<DraftPayloadV2, MirroredWriteRefusal>()
 // Data last confirmed saved (IndexedDB or rescue copy), per draft.
 const confirmed = new Map<string, DraftPayloadV2>()
 
@@ -351,36 +360,45 @@ export function mirroredPayloadIds(prefix: string): string[] {
   return [...mirror.keys()].filter((id) => id.startsWith(prefix))
 }
 
-function toReportable(error: unknown, fallback: string): unknown {
-  return error ?? new Error(fallback)
+function describeThrown(value: object): string {
+  const { name, message } = value as { name?: unknown; message?: unknown }
+  const parts = [name, message].filter(
+    (part): part is string => typeof part === 'string' && part !== '',
+  )
+  if (parts.length > 0) return parts.join(': ')
+  const tag = Object.prototype.toString.call(value)
+  return tag === '[object Object]' ? 'non-Error object thrown' : tag
+}
+
+function toReportable(error: unknown, failure: string): Error {
+  if (error instanceof Error) return error
+  if (error === null || error === undefined)
+    return new Error(`${failure} without an error`)
+  return new Error(
+    `${failure}: ${typeof error === 'object' ? describeThrown(error) : String(error)}`,
+  )
 }
 
 function reportPersistFailure(error: unknown): void {
   if (reportedPersistFailure) return
   reportedPersistFailure = true
-  reportError(
-    toReportable(error, 'IndexedDB draft write failed without an error'),
-    {
-      surface: 'graph',
-      errorType: 'workflow_draft_indexeddb_write_failed',
-      level: 'warning',
-      tags: { store: 'workflowDraftStoreV2' },
-    },
-  )
+  reportError(toReportable(error, 'IndexedDB draft write failed'), {
+    surface: 'graph',
+    errorType: 'workflow_draft_indexeddb_write_failed',
+    level: 'warning',
+    tags: { store: 'workflowDraftStoreV2' },
+  })
 }
 
 function reportLocalStorageFailure(error: unknown): void {
   if (reportedLocalStorageFailure) return
   reportedLocalStorageFailure = true
-  reportError(
-    toReportable(error, 'localStorage draft write failed without an error'),
-    {
-      surface: 'graph',
-      errorType: 'workflow_draft_localstorage_write_failed',
-      level: 'warning',
-      tags: { store: 'workflowDraftStoreV2' },
-    },
-  )
+  reportError(toReportable(error, 'localStorage draft access failed'), {
+    surface: 'graph',
+    errorType: 'workflow_draft_localstorage_write_failed',
+    level: 'warning',
+    tags: { store: 'workflowDraftStoreV2' },
+  })
 }
 
 function isPayload(value: unknown): value is DraftPayloadV2 {
@@ -573,19 +591,39 @@ export function writeMirroredPayload(
   id: string,
   payload: DraftPayloadV2,
 ): boolean {
-  if (!synchronizeEpoch()) return false
-  if (payload.persistenceEpoch !== undefined && payloadEpoch(payload) !== epoch)
+  const refusal = mirroredWriteRefusalFor(id, payload)
+  if (refusal !== null) {
+    writeRefusals.set(payload, refusal)
     return false
-  if (
-    totalBytes - estimateBytes(mirror.get(id)) + estimateBytes(payload) >
-    DRAFT_PAYLOAD_BUDGET_BYTES
-  )
-    return false
+  }
+  writeRefusals.delete(payload)
   payload.persistenceEpoch = epoch
   deletedUpTo.delete(id)
   setMirror(id, payload)
   queueWrite(id, payload)
   return true
+}
+
+function mirroredWriteRefusalFor(
+  id: string,
+  payload: DraftPayloadV2,
+): MirroredWriteRefusal | null {
+  if (!synchronizeEpoch()) return 'epoch-unreadable'
+  if (payload.persistenceEpoch !== undefined && payloadEpoch(payload) !== epoch)
+    return 'stale-epoch'
+  if (
+    totalBytes - estimateBytes(mirror.get(id)) + estimateBytes(payload) >
+    DRAFT_PAYLOAD_BUDGET_BYTES
+  )
+    return 'budget'
+  return null
+}
+
+/** Why the last `writeMirroredPayload` call for `payload` refused it, if it did. */
+export function mirroredWriteRefusal(
+  payload: DraftPayloadV2,
+): MirroredWriteRefusal | undefined {
+  return writeRefusals.get(payload)
 }
 
 function queueWrite(id: string, payload: DraftPayloadV2): void {

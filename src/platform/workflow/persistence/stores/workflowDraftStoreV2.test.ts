@@ -1108,6 +1108,8 @@ describe('workflowDraftStoreV2', () => {
           evictedDrafts: 0,
           draftStorage: 'localStorage',
           draftStoreBytes: 0,
+          secureContext: null,
+          webLocks: expect.any(Boolean),
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
           storageKeyCount: 2,

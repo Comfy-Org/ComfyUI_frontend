@@ -22,11 +22,13 @@ import {
   touchOrder,
   upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
+import type { MirroredWriteRefusal } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   draftPayloadStorage,
   isConfirmedDraftPayload,
   isDraftPayloadStoreReady,
   mirroredPayloadBytes,
+  mirroredWriteRefusal,
   carryDraftDurabilityFailure,
   onDraftDurabilityFailure,
   reclaimMirroredPayload,
@@ -56,6 +58,19 @@ import {
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useApp } from '@/scripts/appInstance'
 
+function browserStorageSupport(): {
+  secureContext: boolean | null
+  webLocks: boolean
+} {
+  return {
+    secureContext:
+      typeof globalThis.isSecureContext === 'boolean'
+        ? globalThis.isSecureContext
+        : null,
+    webLocks: typeof navigator !== 'undefined' && 'locks' in navigator,
+  }
+}
+
 interface DraftMeta {
   name: string
   isTemporary: boolean
@@ -81,6 +96,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   const lineageByDraft = new Map<string, DraftLineage>()
   const pendingLineageByPath = new Map<string, DraftLineage>()
   const reportedQuotaByDraft = new Set<string>()
+  const reportedRefusalByDraft = new Set<string>()
+  const nonQuotaRefusalPaths = new Set<string>()
   const authSubject = ref<string | null | undefined>(undefined)
 
   function scopeWithSubject(baseScope: string): string {
@@ -320,6 +337,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       evictionPolicy,
     }: SaveDraftOptions = {},
   ): boolean {
+    nonQuotaRefusalPaths.delete(path)
     if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
     const workspaceId = currentWorkspaceId()
@@ -350,8 +368,9 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     let baseIndex = index
     let evictedDrafts = 0
     let payloadWritten = writePayload(workspaceId, draftKey, payload)
+    const refusal = payloadWritten ? undefined : mirroredWriteRefusal(payload)
     const policy = evict ? evictionPolicyFor(evictionPolicy) : undefined
-    if (!payloadWritten && policy) {
+    if (!payloadWritten && policy && isQuotaRefusal(refusal)) {
       const eviction = evictUntilWritten(
         workspaceId,
         index,
@@ -363,6 +382,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       baseIndex = eviction.index
       evictedDrafts = eviction.evicted
       payloadWritten = eviction.written
+    }
+
+    if (!payloadWritten && !isQuotaRefusal(refusal)) {
+      nonQuotaRefusalPaths.add(path)
+      reportWriteRefused(draftId, refusal)
+      return false
     }
 
     if (!payloadWritten) {
@@ -415,7 +440,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         readIndex(workspaceId)?.entries[draftKey]?.name ?? name,
       ),
     )
-    reportedQuotaByDraft.delete(draftId)
+    forgetReportedFailures(draftId)
     return true
   }
 
@@ -456,7 +481,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     policy: DraftEvictionPolicy
     isCurrent?: () => boolean
   }): Promise<boolean> {
-    if (draftPayloadStorage() !== 'indexedDB') return false
+    if (draftPayloadStorage() !== 'indexedDB' || nonQuotaRefusalPaths.has(path))
+      return false
     const workspaceId = currentWorkspaceId()
     const index = loadIndex()
     const cached = getCachedIndex(workspaceId)
@@ -519,7 +545,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         continue
       deletePayload(workspaceId, key)
       lineageByDraft.delete(lineageKey(workspaceId, key))
-      reportedQuotaByDraft.delete(lineageKey(workspaceId, key))
+      forgetReportedFailures(lineageKey(workspaceId, key))
       evicted.push(key)
       if (writePayload(workspaceId, draftKey, payload)) {
         written = true
@@ -553,6 +579,34 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       .length
   }
 
+  function forgetReportedFailures(draftId: string): void {
+    reportedQuotaByDraft.delete(draftId)
+    reportedRefusalByDraft.delete(draftId)
+  }
+
+  function isQuotaRefusal(refusal: MirroredWriteRefusal | undefined): boolean {
+    return refusal === undefined || refusal === 'budget'
+  }
+
+  function reportWriteRefused(
+    draftId: string,
+    reason: MirroredWriteRefusal | undefined,
+  ): void {
+    if (reportedRefusalByDraft.has(draftId)) return
+    reportedRefusalByDraft.add(draftId)
+
+    reportError(
+      new Error('Workflow draft write refused: not a quota failure'),
+      {
+        surface: 'graph',
+        errorType: 'workflow_draft_write_refused',
+        level: 'warning',
+        tags: { store: 'workflowDraftStoreV2' },
+        context: { reason, draftStorage: draftPayloadStorage() },
+      },
+    )
+  }
+
   function reportQuotaExhausted(
     draftId: string,
     index: DraftIndexV2,
@@ -577,6 +631,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           evictedDrafts,
           draftStorage: draftPayloadStorage(),
           draftStoreBytes: mirroredPayloadBytes(),
+          ...browserStorageSupport(),
           ...measureLocalStorage(),
         },
       },
@@ -589,7 +644,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const draftId = lineageKey(workspaceId, resolveDraftKey(index, path))
     const { index: newIndex, removedKey } = removeEntry(index, path)
 
-    reportedQuotaByDraft.delete(draftId)
+    forgetReportedFailures(draftId)
 
     if (removedKey) {
       deletePayload(workspaceId, removedKey)
@@ -617,7 +672,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
     if (result) {
       persistIndex(result.index)
-      reportedQuotaByDraft.delete(lineageKey(workspaceId, result.oldKey))
+      forgetReportedFailures(lineageKey(workspaceId, result.oldKey))
     }
   }
 
@@ -637,7 +692,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       return false
     }
     movePendingLineage(workspaceId, index, oldPath, newPath)
-    reportedQuotaByDraft.delete(lineageKey(workspaceId, result.oldKey))
+    forgetReportedFailures(lineageKey(workspaceId, result.oldKey))
     return true
   }
 
@@ -847,9 +902,10 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     for (const key of pendingLineageByPath.keys()) {
       if (key.startsWith(`${workspaceId}:`)) pendingLineageByPath.delete(key)
     }
-    for (const key of reportedQuotaByDraft) {
-      if (key.startsWith(`${workspaceId}:`)) reportedQuotaByDraft.delete(key)
+    for (const key of [...reportedQuotaByDraft, ...reportedRefusalByDraft]) {
+      if (key.startsWith(`${workspaceId}:`)) forgetReportedFailures(key)
     }
+    nonQuotaRefusalPaths.clear()
   }
 
   return {
