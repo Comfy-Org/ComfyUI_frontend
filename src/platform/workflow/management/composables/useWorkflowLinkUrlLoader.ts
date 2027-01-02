@@ -24,6 +24,7 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import { rateLimitedLoadReporting } from '@/platform/workflow/management/stores/userFileRequestError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -253,6 +254,7 @@ function useWorkflowLinkUrlLoaderInternal() {
         surface: 'graph',
         errorType: 'error_opening_workflow_link',
         context: failureContext(cause),
+        ...rateLimitedLoadReporting(cause),
       })
       return { kind: 'error' }
     }

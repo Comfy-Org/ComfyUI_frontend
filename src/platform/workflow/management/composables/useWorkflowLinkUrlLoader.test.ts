@@ -30,6 +30,7 @@ import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQuery
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -602,6 +603,32 @@ describe('workflow-id links', () => {
       })
       expect(vi.mocked(reportError).mock.calls[0]?.[0]).not.toHaveProperty(
         'cause',
+      )
+    },
+  )
+
+  it.for([
+    { status: 429, reporting: { sentryMode: 'never' } },
+    { status: 500, reporting: {} },
+  ])(
+    'keeps a $status link file read on the matching Sentry reporting',
+    async ({ status, reporting }) => {
+      serveFile()
+      vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(
+        new UserFileRequestError('load', status, 'Refused'),
+      )
+      await navigate({ workflowId: ID })
+
+      expect(await loader.openWorkflowLinkFromUrl()).toBe('failed')
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('Could not open workflow link'),
+        {
+          surface: 'graph',
+          errorType: 'error_opening_workflow_link',
+          context: { error_name: 'Error' },
+          ...reporting,
+        },
       )
     },
   )
