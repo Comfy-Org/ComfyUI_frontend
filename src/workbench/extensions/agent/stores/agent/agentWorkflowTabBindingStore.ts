@@ -78,6 +78,14 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || isNonEmptyString(value)
+}
+
+function isOptionalTrue(value: unknown): value is true | undefined {
+  return value === undefined || value === true
+}
+
 function isSaveAsSource(value: unknown): value is SaveAsSource {
   if (typeof value !== 'object' || value === null) return false
   const { tabPath, graphId } = value as Record<string, unknown>
@@ -104,10 +112,8 @@ function isPersistedBinding(value: unknown): value is PersistedBinding {
     typeof confirmedAt === 'number' &&
     (!('draftFingerprint' in value) || isValidUuid(value.draftFingerprint)) &&
     (!('legacyFingerprint' in value) || isValidUuid(value.legacyFingerprint)) &&
-    (followsSaveAs === undefined || followsSaveAs === true) &&
-    (copyId === undefined || isNonEmptyString(copyId)) &&
-    (closed === undefined || closed === true) &&
-    (carriedChat === undefined || isNonEmptyString(carriedChat)) &&
+    [followsSaveAs, closed].every(isOptionalTrue) &&
+    [copyId, carriedChat].every(isOptionalString) &&
     (saveAsSource === undefined ||
       (followsSaveAs === true && isSaveAsSource(saveAsSource)))
   )
