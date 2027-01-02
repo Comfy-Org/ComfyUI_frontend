@@ -2,7 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -859,6 +859,84 @@ describe('TaxExemptionSection', () => {
         'Upload your tax exemption certificate for review. Your current tax treatment stays in place until we verify and apply the exemption.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('hides the previous certificate while reading the next workspace', async () => {
+    const { read } = renderSection(fixtureTaxExemptionPort('approved'))
+    await screen.findByText(FIXTURE_FILE_NAME)
+
+    const next = deferred<null>()
+    read.mockReturnValueOnce(next.promise)
+    setActiveWorkspace('ws-other')
+    await nextTick()
+
+    expect(read).toHaveBeenLastCalledWith('ws-other')
+    expect(screen.queryByText(SECTION_TITLE)).not.toBeInTheDocument()
+    next.resolve(null)
+  })
+
+  it('discards a selected PDF when switching to another eligible workspace', async () => {
+    const { read, upload } = renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await chooseCertificate()
+    expect(screen.getByRole('button', { name: SEND })).toBeEnabled()
+
+    read.mockImplementationOnce(
+      fixtureTaxExemptionPort('needs_changes', {
+        served: { workspace_id: 'ws-other' },
+      }).read,
+    )
+    setActiveWorkspace('ws-other')
+    await screen.findByText(FIXTURE_FILE_NAME)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Upload new version' }),
+    )
+    expect(await screen.findByRole('button', { name: SEND })).toBeDisabled()
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('keeps the selected PDF when config refreshes without changing eligibility', async () => {
+    const config = shallowRef({ tax_exemption_upload_enabled: true })
+    const features = useFeatureFlags()
+    vi.mocked(useFeatureFlags).mockReturnValue({
+      ...features,
+      flags: {
+        ...features.flags,
+        get taxExemptionUploadEnabled() {
+          return config.value.tax_exemption_upload_enabled
+        },
+      },
+    })
+    const { read } = renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await chooseCertificate()
+
+    config.value = { ...config.value }
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: SEND })).toBeEnabled()
+    expect(read).toHaveBeenCalledOnce()
+  })
+
+  it('requires a new click to upload after the feature returns', async () => {
+    renderSection(fixtureTaxExemptionPort('none'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' }),
+    )
+    await screen.findByRole('dialog')
+    setFlag(false)
+    await nextTick()
+    expect(screen.queryByText(SECTION_TITLE)).not.toBeInTheDocument()
+
+    setFlag(true)
+    await screen.findByText(SECTION_TITLE)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('drops a review state read for a workspace the user already left', async () => {

@@ -32,6 +32,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
   const workspace = useWorkspaceIdentity()
 
   const exemption = shallowRef<ShownTaxExemption | null>(null)
+  const isUploadOpen = shallowRef(false)
   let readGeneration = 0
   let uploadAttempt = 0
   let lastViewed = ''
@@ -62,7 +63,8 @@ export function useTaxExemption(port: TaxExemptionPort) {
 
   function openUpload() {
     const current = exemption.value
-    if (!current) return
+    if (!current?.can_upload) return
+    isUploadOpen.value = true
     useTelemetry()?.trackTaxExemptionUploadOpened({
       workspace_id: current.workspace_id,
       status: current.status,
@@ -143,9 +145,11 @@ export function useTaxExemption(port: TaxExemptionPort) {
   }
 
   watch(
-    () => [workspace.activeWorkspaceId, flags.taxExemptionUploadEnabled],
+    [() => workspace.activeWorkspaceId, () => flags.taxExemptionUploadEnabled],
     () => {
       uploadAttempt++
+      isUploadOpen.value = false
+      exemption.value = null
       void refresh()
     },
   )
@@ -155,5 +159,5 @@ export function useTaxExemption(port: TaxExemptionPort) {
     uploadAttempt++
   })
 
-  return { exemption, openUpload, upload }
+  return { exemption, isUploadOpen, openUpload, upload }
 }
