@@ -90,6 +90,7 @@
               <template v-for="section in mainPanelSections" :key="section">
                 <div
                   v-if="section === 'workspace'"
+                  id="graph-workspace"
                   class="flex min-w-0 flex-1 flex-col overflow-hidden"
                 >
                   <div
