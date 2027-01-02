@@ -256,11 +256,6 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
   delete hostNode.properties.proxyWidgets
 }
 
-/**
- * An unlinked legacy proxy was `serialize: false`, so the host saved a sparse
- * hole for it, and JSON turns that hole into `null`. The source widget holds
- * the value.
- */
 function sourceOwnsLegacyValue(plan: Plan): boolean {
   return plan.kind === 'createSubgraphInput' || plan.kind === 'primitiveBypass'
 }
