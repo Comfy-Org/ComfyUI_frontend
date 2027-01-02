@@ -20,6 +20,7 @@
         <PlanRequiredCallout
           v-if="planCreditNote"
           :note="planCreditNote"
+          :compact="compactPlanCallout"
           callout-class="text-xs"
           data-testid="credits-flyout-plan-note"
           @choose-plan="handleChoosePlan"
@@ -107,9 +108,13 @@ import { useCreditsBreakdownCopy } from '@/platform/billing/composables/useCredi
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import {
+  usePlanCreditLine,
+  usePlanRequiredNote,
+} from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const emit = defineEmits<{
   openBilling: []
@@ -117,6 +122,11 @@ const emit = defineEmits<{
 }>()
 
 const flyoutRowClass = cn(profileMenuRowClass, 'justify-start font-normal')
+
+const FLYOUT_PLAN_CALLOUT_TITLE = {
+  planRequiredFreeRuns: 'credits.topUp.planCalloutFlyout.freeRuns',
+  planRequiredSubscribe: 'credits.topUp.planCalloutFlyout.noFreeRuns',
+} as const
 
 const { t, locale } = useI18n()
 const {
@@ -128,7 +138,30 @@ const {
 } = useBillingContext()
 const { state: planRow } = useBillingPlanRow()
 const breakdownCopy = useCreditsBreakdownCopy()
-const planCreditNote = usePlanRequiredNote()
+const sharedPlanNote = usePlanRequiredNote()
+const planCreditLine = usePlanCreditLine()
+const remoteConfig = useRemoteConfigStore()
+const compactFlyoutLine = computed(() => {
+  const line = planCreditLine.value
+  return line === 'planRequiredFreeRuns' || line === 'planRequiredSubscribe'
+    ? line
+    : null
+})
+const planCreditNote = computed(() => {
+  const note = sharedPlanNote.value
+  if (!note) return null
+  const line = compactFlyoutLine.value
+  if (!line) return note
+  if (remoteConfig.config.free_tier_balance === undefined) return null
+  return {
+    title: t(FLYOUT_PLAN_CALLOUT_TITLE[line]),
+    body: '',
+    ...(note.action
+      ? { action: t('credits.topUp.planCalloutFlyout.choosePlan') }
+      : {}),
+  }
+})
+const compactPlanCallout = computed(() => compactFlyoutLine.value !== null)
 const { showSubscriptionDialog } = useSubscriptionPaywall()
 const breakdown = computed(() =>
   deriveCreditsFlyout({
