@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
 import type {
@@ -9,9 +10,9 @@ import type {
 
 import ActivityTrace from './ActivityTrace.vue'
 
-function renderTrace(parts: ActivityPart[]) {
+function renderTrace(parts: ActivityPart[], live = false) {
   return render(ActivityTrace, {
-    props: { parts },
+    props: { parts, live },
     global: { plugins: [i18n] },
   })
 }
@@ -184,6 +185,86 @@ describe('ActivityTrace', () => {
         },
       ])
       expect(screen.getByText('Downloaded flux1-dev.safetensors')).toBeTruthy()
+    })
+  })
+
+  describe('elapsed time of a running call', () => {
+    const START = 1_000_000
+
+    function bash(overrides: Partial<ToolPart> = {}): ToolPart {
+      return {
+        type: 'tool',
+        callId: 'bash-1',
+        name: 'bash',
+        state: 'streaming',
+        startedAtMs: START,
+        ...overrides,
+      }
+    }
+
+    async function advance(ms: number) {
+      vi.advanceTimersByTime(ms)
+      await nextTick()
+    }
+
+    function useClockAtStart() {
+      vi.useFakeTimers({ now: START })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+    }
+
+    it('appears after ten seconds and keeps counting', async () => {
+      useClockAtStart()
+      renderTrace([bash()], true)
+      const row = screen.getByRole('listitem')
+
+      await advance(9_000)
+      expect(row.textContent).toBe('Bash')
+      await advance(1_000)
+      expect(within(row).getByText('10s')).toBeTruthy()
+      await advance(622_000)
+      expect(within(row).getByText('10m 32s')).toBeTruthy()
+    })
+
+    it('goes away once the call finishes', async () => {
+      useClockAtStart()
+      const { rerender } = renderTrace([bash()], true)
+      await advance(30_000)
+      expect(screen.getByText('30s')).toBeTruthy()
+
+      await rerender({
+        parts: [bash({ state: 'done', ok: true })],
+        live: true,
+      })
+      expect(screen.getByRole('listitem').textContent).toBe('Bash')
+    })
+
+    it('times the running call in a repeated row, not the finished one', async () => {
+      useClockAtStart()
+      renderTrace(
+        [
+          bash({ callId: 'bash-0', state: 'done', ok: true }),
+          bash({ startedAtMs: START + 20_000 }),
+        ],
+        true,
+      )
+      await advance(35_000)
+      expect(screen.getByText('15s')).toBeTruthy()
+    })
+
+    it.for([
+      { why: 'the turn is over', part: bash(), live: false },
+      {
+        why: 'the start was not seen',
+        part: bash({ startedAtMs: undefined }),
+        live: true,
+      },
+    ])('shows nothing when $why', async ({ part, live }) => {
+      useClockAtStart()
+      renderTrace([part], live)
+      await advance(60_000)
+      expect(screen.getByRole('listitem').textContent).toBe('Bash')
     })
   })
 })
