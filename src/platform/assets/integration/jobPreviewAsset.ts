@@ -10,7 +10,7 @@ function outputAssetId(output: AugmentedResultItem): string | undefined {
     : output.id
 }
 
-/** The asset id of the output a job's row previews, which the jobs list leaves out. */
+/** The asset id of the output a job's row previews, as the job detail names it. */
 export function jobPreviewAssetId(
   detail: JobDetail,
   preview: AugmentedResultItem,

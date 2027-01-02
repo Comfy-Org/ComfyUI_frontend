@@ -4,6 +4,13 @@ import { filterPreviewableResults } from '@comfyorg/api-client/results/resultIte
 import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
 
 import type { APITaskType, JobListItem, TaskType } from './jobTypes'
+
+function previewTaskOutput(preview: JobListItem['preview_output']): TaskOutput {
+  if (!preview) return {}
+  const { asset_id: _, ...file } = preview
+  return { [file.nodeId]: { [file.mediaType]: [file] } }
+}
+
 enum TaskItemDisplayStatus {
   Running = 'Running',
   Pending = 'Pending',
@@ -22,16 +29,7 @@ export class TaskItemImpl {
     flatOutputs?: ReadonlyArray<AugmentedResultItem>,
   ) {
     this.job = job
-    const effectiveOutputs =
-      outputs ??
-      (job.preview_output
-        ? {
-            [job.preview_output.nodeId]: {
-              [job.preview_output.mediaType]: [job.preview_output],
-            },
-          }
-        : {})
-    this.outputs = effectiveOutputs
+    this.outputs = outputs ?? previewTaskOutput(job.preview_output)
     this.flatOutputs = flatOutputs ?? this.calculateFlatOutputs()
   }
   calculateFlatOutputs(): ReadonlyArray<AugmentedResultItem> {

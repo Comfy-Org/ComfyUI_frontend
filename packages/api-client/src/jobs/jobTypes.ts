@@ -39,6 +39,7 @@ const zPreviewOutput = z
     mediaType: z.string(),
     content: z.string().optional(),
     display_name: z.string().optional(),
+    asset_id: z.string().optional().catch(undefined),
   })
   .passthrough()
 

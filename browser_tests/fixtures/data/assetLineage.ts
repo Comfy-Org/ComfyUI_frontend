@@ -184,6 +184,7 @@ export const GENERATED_FILE_JOB_ROW: RawJobListItem = {
     ...GENERATED_FILE_OUTPUT,
     nodeId: '9',
     mediaType: 'images',
+    asset_id: GENERATED_FILE.id,
   },
 }
 

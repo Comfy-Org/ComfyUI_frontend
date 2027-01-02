@@ -220,6 +220,7 @@ export function useJobMenu(
 
   const howItWasMadeEntries = (task?: TaskItemImpl): MenuItem[] => {
     if (!flags.lineagePanelEnabled || !task?.previewOutput?.filename) return []
+    if (!task.job.preview_output?.asset_id) return []
     return [
       {
         key: 'how-it-was-made',
