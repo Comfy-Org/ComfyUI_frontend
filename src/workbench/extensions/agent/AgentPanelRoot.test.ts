@@ -15432,6 +15432,58 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
+  it('starts a fresh agent highlight when a later turn arrives as a snapshot', async () => {
+    useRemoteConfigStore().acceptConfig(
+      { agent_highlight_enabled: true },
+      false,
+    )
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    const rootGraph = new LGraph()
+    canvasStore.currentGraph = rootGraph
+    const rootGraphId = toRootGraphId(rootGraph.id)
+    const conversation = useAgentConversationStore()
+    const highlight = useAgentHighlightStore()
+    const edit = {
+      agent: { name: 'Agent', icon: '', color: { cursor: '', label: '' } },
+      chatId: 'th-1',
+      rootGraphId,
+    }
+
+    await sendFromComposer('add a node')
+    const node = new LGraphNode('Added by the agent')
+    rootGraph.add(node)
+    const added = createNodeLocatorId(null, node.id)
+    highlight.recordEdits({ ...edit, nodes: [added], removedNodes: [] })
+    dispatchApiEvent('agent_message_done', {
+      message_id: 'm-1',
+      thread_id: 'th-1',
+    })
+    await screen.findByRole('button', { name: 'Send' })
+
+    conversation.hydrate([
+      {
+        id: 'other-tab-reply',
+        thread_id: 'th-1',
+        turn_id: 'other-tab-turn',
+        seq: 4,
+        role: 'assistant',
+        status: 'streaming',
+        content: { text: '' },
+      },
+    ])
+    expect(conversation.isActiveTurnSnapshot).toBe(true)
+    rootGraph.remove(node)
+    highlight.recordEdits({ ...edit, nodes: [], removedNodes: [added] })
+
+    expect(highlight.runIn(rootGraphId)).toMatchObject({
+      nodes: [],
+      removedNodes: [added],
+      phase: 'working',
+    })
+  })
+
   it('counts the edits of the next turn from zero', async () => {
     useRemoteConfigStore().acceptConfig(
       { agent_highlight_enabled: true },
