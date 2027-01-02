@@ -247,6 +247,7 @@ import {
   openShareDialog,
   prefetchShareDialog,
 } from '@/platform/workflow/sharing/composables/lazyShareDialog'
+import { useOfferMissingModelsDialog } from '@/platform/workflowErrors/missingModel/composables/useOfferMissingModelsDialog'
 import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
 import { openCloudExtensions } from '@/platform/workspace/platformFrame/openCloudExtensions'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -386,6 +387,7 @@ const shouldShowRedDot = computed((): boolean => {
 })
 
 const { viewErrorsInGraph } = useViewErrorsInGraph()
+useOfferMissingModelsDialog()
 
 const isErrorsTabEnabled = computed(() =>
   settingStore.get('Comfy.RightSidePanel.ShowErrorsTab'),

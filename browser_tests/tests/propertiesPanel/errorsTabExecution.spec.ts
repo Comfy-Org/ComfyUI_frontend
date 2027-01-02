@@ -72,6 +72,7 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
     initialSettings: {
       'Comfy.RightSidePanel.ShowErrorsTab': true,
       'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+      'Comfy.Workflow.DefaultGraph': 'Empty',
     },
   })
 

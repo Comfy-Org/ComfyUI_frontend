@@ -5,10 +5,25 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import type { Response } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+export async function waitForErrorOverlay(comfyPage: ComfyPage) {
+  const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+  const missingModelsDialog = comfyPage.page.getByTestId(
+    TestIds.dialogs.missingModelsDialog,
+  )
+  await expect(overlay.or(missingModelsDialog)).toBeVisible()
+  if (await missingModelsDialog.isVisible()) {
+    await missingModelsDialog
+      .getByTestId(TestIds.dialogs.missingModelsDialogNotNow)
+      .click()
+    await expect(missingModelsDialog).toBeHidden()
+  }
+  await expect(overlay).toBeVisible()
+  return overlay
+}
+
 /** Dismiss the error overlay (the floating dialog with the dismiss button). */
 export async function dismissErrorOverlay(comfyPage: ComfyPage): Promise<void> {
-  const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-  await expect(overlay).toBeVisible()
+  const overlay = await waitForErrorOverlay(comfyPage)
   await overlay.getByTestId(TestIds.dialogs.errorOverlayDismiss).click()
   await expect(overlay).toBeHidden()
 }
@@ -20,9 +35,22 @@ export async function loadWorkflowAndOpenErrorsTab(
 ) {
   await comfyPage.workflow.loadWorkflow(workflow, overrides)
 
-  const errorOverlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-  await expect(errorOverlay).toBeVisible()
+  const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+  const keepWorking = comfyPage.page
+    .getByTestId(TestIds.dialogs.missingModelsDialog)
+    .getByTestId(TestIds.dialogs.missingModelsDialogKeepWorking)
+  const notNow = comfyPage.page
+    .getByTestId(TestIds.dialogs.missingModelsDialog)
+    .getByTestId(TestIds.dialogs.missingModelsDialogNotNow)
+  await expect(overlay.or(notNow).or(keepWorking)).toBeVisible()
+  if (await keepWorking.isVisible()) {
+    await keepWorking.click()
+    await expect(keepWorking).toBeHidden()
+    await openErrorsTab(comfyPage)
+    return
+  }
 
+  const errorOverlay = await waitForErrorOverlay(comfyPage)
   await errorOverlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
   await expect(errorOverlay).toBeHidden()
 }

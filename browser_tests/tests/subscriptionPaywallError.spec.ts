@@ -5,7 +5,16 @@ import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 test.describe('Subscription paywall on queue', { tag: '@ui' }, () => {
-  test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
+  test.use({
+    initialSettings: {
+      'Comfy.RightSidePanel.ShowErrorsTab': true,
+      'Comfy.Workflow.DefaultGraph': 'Empty',
+    },
+  })
+
+  test.beforeEach(async ({ comfyPage }) => {
+    await comfyPage.workflow.loadWorkflow('nodes/execution_error')
+  })
 
   async function mockQueueError(
     page: Page,

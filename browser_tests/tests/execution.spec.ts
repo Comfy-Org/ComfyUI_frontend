@@ -9,6 +9,7 @@ import {
   cloudRelayedNodeErrors,
   cloudValidationSummary,
 } from '@e2e/fixtures/data/cloudValidationRejection'
+import { waitForErrorOverlay } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { jobsRouteFixture } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -74,6 +75,7 @@ test.describe('Execution', { tag: ['@smoke', '@workflow'] }, () => {
     'Report error on unconnected slot',
     { tag: '@screenshot' },
     async ({ comfyPage }) => {
+      await waitForErrorOverlay(comfyPage)
       await comfyPage.canvasOps.disconnectEdge()
       await comfyPage.page.keyboard.press('Escape')
 
