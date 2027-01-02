@@ -71,6 +71,9 @@ export function isOutlineVisible(rect: ScreenRect, area: ScreenRect): boolean {
   )
 }
 
+/** DragAndScale never frames bounds smaller than this. */
+const LITEGRAPH_BOUNDS_FLOOR = 300
+
 /** Framing that fits `bounds` in the view without zooming in past 100%. */
 export function framingFor(
   [x, y, width, height]: ReadOnlyRect,
@@ -78,6 +81,14 @@ export function framingFor(
 ): { bounds: ReadOnlyRect; zoom: number; viewport: ReadOnlyRect } {
   const paddedWidth = Math.max(width, viewport[2] * VIEW_ZOOM)
   const paddedHeight = Math.max(height, viewport[3] * VIEW_ZOOM)
+  const wanted = Math.min(
+    (VIEW_ZOOM * viewport[2]) / paddedWidth,
+    (VIEW_ZOOM * viewport[3]) / paddedHeight,
+  )
+  const floored = Math.min(
+    viewport[2] / Math.max(paddedWidth, LITEGRAPH_BOUNDS_FLOOR),
+    viewport[3] / Math.max(paddedHeight, LITEGRAPH_BOUNDS_FLOOR),
+  )
   return {
     bounds: [
       x - (paddedWidth - width) / 2,
@@ -85,7 +96,9 @@ export function framingFor(
       paddedWidth,
       paddedHeight,
     ],
-    zoom: VIEW_ZOOM,
+    // fitToBounds treats bounds under 300 as 300; undo that so a small node
+    // in a small area still lands at the scale it would fill a large one.
+    zoom: wanted / floored,
     viewport,
   }
 }

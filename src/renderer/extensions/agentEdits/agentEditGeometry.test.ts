@@ -48,6 +48,16 @@ describe(framingFor, () => {
     expect(scaleFor([3000, 300, 200, 100])).toBe(1)
   })
 
+  it('keeps a small node at 100% in an area under the 300px bounds floor', () => {
+    const ds = createTestDragAndScale(400, 240)
+    const { bounds, ...framing } = framingFor(
+      [3000, 300, 200, 130],
+      [0, 0, 400, 240],
+    )
+    ds.fitToBounds(bounds, framing)
+    expect(ds.scale).toBeCloseTo(1)
+  })
+
   it('zooms out until a wide group fits', () => {
     expect(scaleFor([0, 0, 3000, 300])).toBe(0.25)
   })

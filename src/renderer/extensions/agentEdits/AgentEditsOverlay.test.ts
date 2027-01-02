@@ -913,6 +913,7 @@ describe('AgentEditsOverlay', () => {
 
       const center = (y + height / 2 + canvas.ds.offset[1]) * canvas.ds.scale
       expect(center).toBeCloseTo(88 + (400 - 88 - 72) / 2)
+      expect(canvas.ds.scale).toBeCloseTo(1)
       await vi.advanceTimersByTimeAsync(1100)
       expect(banner()).toBeNull()
     })
