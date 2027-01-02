@@ -412,6 +412,32 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     expect(attempts).toBe(2)
   })
 
+  test('closes the dialog without retry when a failed upload reveals read-only access', async ({
+    comfyPage,
+  }) => {
+    const { page } = comfyPage
+    const served = { can_upload: true }
+    const { section, uploads } = await openBillingTab({
+      page,
+      statuses: ['none'],
+      served,
+      upload: (route) => {
+        served.can_upload = false
+        return route.fulfill({ status: 503, body: '' })
+      },
+    })
+
+    const dialog = await sendCertificate(page, 'Upload certificate')
+
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      section.getByText('Ask a workspace owner to upload one.'),
+    ).toBeVisible()
+    await expect(section.getByRole('button')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+    expect(uploads).toHaveLength(1)
+  })
+
   const fileRefusals = [
     {
       status: 413,
