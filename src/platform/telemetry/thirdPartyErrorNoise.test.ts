@@ -309,3 +309,168 @@ describe('wallet extension request rejections', () => {
     ).toBe(event)
   })
 })
+
+describe('browser and extension rejections with no app frame', () => {
+  function unhandled(
+    type: string,
+    value: string,
+    frames?: Array<Record<string, unknown>>,
+  ): ErrorEvent {
+    return {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type,
+            value,
+            mechanism: {
+              type: 'auto.browser.global_handlers.onunhandledrejection',
+              handled: false,
+            },
+            ...(frames && { stacktrace: { frames } }),
+          },
+        ],
+      },
+    }
+  }
+
+  const APP_FRAME = { abs_path: 'https://cloud.comfy.org/assets/index-abc.js' }
+  const FAKE_XHR = {
+    DONE: 4,
+    HEADERS_RECEIVED: 2,
+    LOADING: 3,
+    OPENED: 1,
+    RESPONSE_TYPE_STREAM: 'stream',
+    UNSENT: 0,
+    readyState: 4,
+    responseHeaders: '',
+    status: 408,
+    statusText: 'Failed to fetch',
+  }
+  const FAKE_XHR_VALUE =
+    'Object captured as promise rejection with keys: DONE, HEADERS_RECEIVED, LOADING, OPENED, RESPONSE_TYPE_STREAM, UNSENT, readyState, responseHeaders, status, statusText'
+  const DOUBAO_WRITE = 'Failed to insert value "false" for key enableNewChat'
+  const DOUBAO_JSON_WRITE =
+    'Failed to insert value "{\\"actionList\\":[{\\"id\\":\\"grammar\\"}]}" for key editingPopupActions'
+
+  it.for([
+    {
+      case: 'an extension fetch shim that rejects with a fake XHR',
+      event: unhandled('UnhandledRejection', FAKE_XHR_VALUE),
+      reason: FAKE_XHR,
+    },
+    {
+      case: 'a wallet provider that disconnected',
+      event: unhandled(
+        'UnhandledRejection',
+        'Object captured as promise rejection with keys: code, data, message, stack',
+      ),
+      reason: {
+        code: 4900,
+        message: 'The provider is disconnected from all chains.',
+      },
+    },
+    {
+      case: 'an extension storage write',
+      event: unhandled('Error', DOUBAO_WRITE),
+      reason: new Error(DOUBAO_WRITE),
+    },
+    {
+      case: 'an extension storage write of a JSON value',
+      event: unhandled('Error', DOUBAO_JSON_WRITE),
+      reason: new Error(DOUBAO_JSON_WRITE),
+    },
+  ])('drops $case', ({ event, reason }) => {
+    expect(
+      sentryThirdPartyErrorFilter(event, { originalException: reason }),
+    ).toBeNull()
+  })
+
+  it.for([
+    {
+      case: 'a fake XHR rejection raised through an app frame',
+      event: unhandled('UnhandledRejection', FAKE_XHR_VALUE, [APP_FRAME]),
+      reason: FAKE_XHR,
+    },
+    {
+      case: 'a rejection with an ordinary response-like object',
+      event: unhandled('UnhandledRejection', 'keys: readyState, status'),
+      reason: { readyState: 4, status: 500 },
+    },
+    {
+      case: 'a storage write error raised through an app frame',
+      event: unhandled('Error', DOUBAO_WRITE, [APP_FRAME]),
+      reason: new Error(DOUBAO_WRITE),
+    },
+    {
+      case: 'another frameless insert failure',
+      event: unhandled('Error', 'Failed to insert value'),
+      reason: new Error('Failed to insert value'),
+    },
+  ])('keeps $case', ({ event, reason }) => {
+    expect(
+      sentryThirdPartyErrorFilter(event, { originalException: reason }),
+    ).toBe(event)
+  })
+})
+
+describe('native media controls errors', () => {
+  function thrownBy(
+    type: string,
+    value: string,
+    frames: Array<Record<string, unknown>>,
+  ): ErrorEvent {
+    return {
+      type: undefined,
+      exception: { values: [{ type, value, stacktrace: { frames } }] },
+    }
+  }
+
+  it.for([
+    {
+      case: 'the iOS fullscreen button',
+      event: thrownBy(
+        'InvalidStateError',
+        'The object is in an invalid state.',
+        [{ function: 'webkitEnterFullscreen', filename: '[native code]' }],
+      ),
+    },
+    {
+      case: 'the picture-in-picture button',
+      event: thrownBy(
+        'NotAllowedError',
+        'The request is not triggered by a user activation.',
+        [{ function: 'requestPictureInPicture', abs_path: '[native code]' }],
+      ),
+    },
+  ])('drops an error thrown only by $case', ({ event }) => {
+    expect(sentryThirdPartyErrorFilter(event, {})).toBeNull()
+  })
+
+  it.for([
+    {
+      case: 'an app frame calls the native fullscreen',
+      event: thrownBy(
+        'InvalidStateError',
+        'The object is in an invalid state.',
+        [
+          {
+            function: 'openFullscreen',
+            abs_path: 'https://cloud.comfy.org/assets/app.js',
+          },
+          { function: 'webkitEnterFullscreen', filename: '[native code]' },
+        ],
+      ),
+    },
+    {
+      case: 'another native function throws',
+      event: thrownBy(
+        'InvalidStateError',
+        'The object is in an invalid state.',
+        [{ function: 'set', filename: '[native code]' }],
+      ),
+    },
+  ])('keeps the error when $case', ({ event }) => {
+    expect(sentryThirdPartyErrorFilter(event, {})).toBe(event)
+  })
+})

@@ -89,16 +89,16 @@ function isVendorStorageError(exception: unknown): boolean {
   )
 }
 
-const WALLET_USER_REJECTED_CODE = 4001
+const WALLET_PROVIDER_CODES: ReadonlySet<unknown> = new Set([4001, 4900, 4901])
 const WALLET_USER_REJECTED = /^user rejected the request\.?$/i
 
-function isWalletUserRejection(reason: unknown): boolean {
+function isWalletProviderRejection(reason: unknown): boolean {
   if (reason instanceof Error) return false
   if (typeof reason === 'string') return WALLET_USER_REJECTED.test(reason)
   return (
     typeof reason === 'object' &&
     reason !== null &&
-    Reflect.get(reason, 'code') === WALLET_USER_REJECTED_CODE
+    WALLET_PROVIDER_CODES.has(Reflect.get(reason, 'code'))
   )
 }
 
@@ -107,13 +107,65 @@ function isFramelessWalletRejection(
   reason: unknown,
 ): boolean {
   if (typeof exception !== 'object' || exception === null) return false
-  return framePathsFrom(exception).length === 0 && isWalletUserRejection(reason)
+  return (
+    framePathsFrom(exception).length === 0 && isWalletProviderRejection(reason)
+  )
+}
+
+function isFakeXhrRejection(exception: unknown, reason: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  return (
+    framePathsFrom(exception).length === 0 &&
+    typeof reason === 'object' &&
+    reason !== null &&
+    'RESPONSE_TYPE_STREAM' in reason &&
+    'readyState' in reason
+  )
+}
+
+const EXTENSION_STORAGE_WRITE = /^Failed to insert value [\s\S]* for key \S+$/
+
+function isFramelessExtensionStorageWrite(exception: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  const message = stringField(exception, 'value')
+  return (
+    message !== undefined &&
+    framePathsFrom(exception).length === 0 &&
+    EXTENSION_STORAGE_WRITE.test(message)
+  )
+}
+
+const NATIVE_MEDIA_CONTROLS = new Set([
+  'webkitEnterFullscreen',
+  'requestPictureInPicture',
+])
+
+function isNativeMediaControlsError(exception: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  const stacktrace: unknown = Reflect.get(exception, 'stacktrace')
+  if (typeof stacktrace !== 'object' || stacktrace === null) return false
+  const frames: unknown = Reflect.get(stacktrace, 'frames')
+  if (!Array.isArray(frames) || frames.length === 0) return false
+  const nativeFunctions = frames.map((frame: unknown) =>
+    typeof frame === 'object' &&
+    frame !== null &&
+    (stringField(frame, 'abs_path') ?? stringField(frame, 'filename')) ===
+      '[native code]'
+      ? stringField(frame, 'function')
+      : null,
+  )
+  return (
+    nativeFunctions.every((name) => name !== null) &&
+    nativeFunctions.some((name) => name && NATIVE_MEDIA_CONTROLS.has(name))
+  )
 }
 
 /**
  * Drops a browser-extension messaging failure that the app never emits,
  * storage failures thrown by vendor scripts (see `isVendorStorageError`),
- * frameless wallet "user rejected" rejections, and
+ * frameless wallet provider rejections, frameless fake-XHR rejections,
+ * frameless extension storage writes, errors thrown only by the browser's
+ * native media controls, and
  * events whose thrown error is an AbortError. That also drops timeouts
  * implemented as a bare `controller.abort()`; the noise reduction is worth it.
  * Chained causes are ignored so a first-party error wrapping one is kept.
@@ -128,12 +180,13 @@ export function sentryThirdPartyErrorFilter(
       exceptionTypeFrom(event.exception?.values?.at(-1)) === 'AbortError'
     )
       return null
-    if (isVendorStorageError(event.exception?.values?.at(-1))) return null
+    const exception = event.exception?.values?.at(-1)
     if (
-      isFramelessWalletRejection(
-        event.exception?.values?.at(-1),
-        hint.originalException,
-      )
+      isVendorStorageError(exception) ||
+      isFramelessWalletRejection(exception, hint.originalException) ||
+      isFakeXhrRejection(exception, hint.originalException) ||
+      isFramelessExtensionStorageWrite(exception) ||
+      isNativeMediaControlsError(exception)
     )
       return null
     if (
@@ -199,12 +252,27 @@ function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
   )
 }
 
-/** Tags an error whose attributable stack frame is not app code. */
+const FOREIGN_THROWN_VALUES: ReadonlySet<unknown> = new Set(['illegal access'])
+
+function thrownValueOrigin(
+  event: ErrorEvent,
+): TelemetryErrorOrigin | undefined {
+  const values = event.exception?.values ?? []
+  return values.length > 0 &&
+    values.every((value) => FOREIGN_THROWN_VALUES.has(value.value))
+    ? { origin: 'third_party' }
+    : undefined
+}
+
+/**
+ * Tags an error whose attributable stack frame is not app code, or whose
+ * thrown value only a third party raises.
+ */
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
   try {
-    const origin = stackOrigin(
-      event.exception?.values?.at(-1)?.stacktrace?.frames ?? [],
-    )
+    const origin =
+      thrownValueOrigin(event) ??
+      stackOrigin(event.exception?.values?.at(-1)?.stacktrace?.frames ?? [])
     if (!origin || origin.origin === 'first_party') return event
 
     return {

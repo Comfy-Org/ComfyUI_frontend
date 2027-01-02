@@ -651,3 +651,54 @@ describe('sentryBeforeSend', () => {
     },
   )
 })
+
+describe('sentryBeforeSend foreign thrown values', () => {
+  function reported(value: string): ErrorEvent {
+    return {
+      type: undefined,
+      tags: { surface: 'billing' },
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value,
+            stacktrace: {
+              frames: [
+                {
+                  function: 'reportBillingRefreshError',
+                  abs_path: 'https://cloud.comfy.org/assets/index-abc.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }
+  }
+
+  it('tags a fetch wrapper illegal access value as third-party', () => {
+    expect(sentryBeforeSend(reported('illegal access'), {})).toMatchObject({
+      tags: { surface: 'billing', error_origin: 'third_party' },
+    })
+  })
+
+  it('leaves another first-party message untagged', () => {
+    const result = sentryBeforeSend(reported('illegal access to billing'), {})
+
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it('leaves a first-party error with an illegal access cause untagged', () => {
+    const event = reported('illegal access')
+    event.exception?.values?.push({
+      type: 'WorkspaceApiError',
+      value: 'Failed to refresh billing',
+    })
+
+    const result = sentryBeforeSend(event, {})
+
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+})
