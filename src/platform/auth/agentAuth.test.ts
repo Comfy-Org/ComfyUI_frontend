@@ -549,28 +549,31 @@ describe('agentSocketCredentialRail', () => {
     expect(agentSocketCredentialRail()).toBe(rail)
   })
 
+  it('names the cloud socket opened with a token', async () => {
+    distribution.isCloud = true
+    vi.mocked(api.socketAuthParams).mockResolvedValue(
+      new URLSearchParams({ token: 't' }),
+    )
+    await agentSocketAuthParams()
+
+    expect(agentSocketCredentialRail()).toBe('workspace_token')
+  })
+
   it.for([
-    {
-      label: 'a token',
-      params: new URLSearchParams({ token: 't' }),
-      session: false,
-      rail: 'workspace_token',
-    },
     {
       label: 'the cookie session',
       params: new URLSearchParams({ workspace_id: 'ws-1' }),
-      session: true,
       rail: 'web_session',
     },
-    { label: 'no one', params: null, session: true, rail: 'signed_out' },
+    { label: 'no one', params: null, rail: 'signed_out' },
   ])(
-    'names the cloud socket opened with $label',
-    async ({ params, session, rail }) => {
+    'names the cloud web-session socket opened with $label',
+    async ({ params, rail }) => {
       distribution.isCloud = true
       vi.mocked(api.socketAuthParams).mockResolvedValue(params)
-      const restore = session
-        ? provideWebSessionRequests(fromPartial<WebSessionRequests>({}))
-        : () => {}
+      const restore = provideWebSessionRequests(
+        fromPartial<WebSessionRequests>({}),
+      )
       try {
         await agentSocketAuthParams()
         expect(agentSocketCredentialRail()).toBe(rail)
