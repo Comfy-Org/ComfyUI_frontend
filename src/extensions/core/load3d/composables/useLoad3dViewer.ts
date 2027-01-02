@@ -17,6 +17,7 @@ import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { ref, toRaw, watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import {
   copyLoad3dState,
@@ -819,12 +820,13 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     }
   }
 
-  /**
-   * Handles dropping a new model file into the viewer.
-   *
-   * @param file The 3D model file to load
-   */
-  const handleModelDrop = async (file: File) => {
+  let pendingModelDrops: Promise<void> = Promise.resolve()
+  const handleModelDrop = (file: File) => {
+    pendingModelDrops = pendingModelDrops.then(() => dropModel(file))
+    return pendingModelDrops
+  }
+
+  const dropModel = async (file: File) => {
     if (!load3d) {
       useToast().warning(t('toastMessages.no3dScene'))
       return
@@ -855,12 +857,12 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       captureAdapterFlags(load3d)
 
       const modelWidget = node?.widgets?.find((w) => w.name === 'model_file')
-      if (modelWidget) {
+      if (node && modelWidget) {
         const options = modelWidget.options as { values?: string[] } | undefined
         if (options?.values && !options.values.includes(uploadedPath)) {
           options.values.push(uploadedPath)
         }
-        modelWidget.value = uploadedPath
+        chooseMediaFile(node, modelWidget, uploadedPath)
       }
     } catch (error) {
       console.error('Model drop failed:', error)
