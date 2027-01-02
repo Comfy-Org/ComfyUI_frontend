@@ -343,10 +343,14 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     useEventListener(window, 'storage', syncFromStorage)
 
     function recordFor(workflowId: string): PersistedBinding | undefined {
-      const record = Object.hasOwn(tabByWorkflow.value, workflowId)
+      const record = anyRecordFor(workflowId)
+      return record?.closed ? undefined : record
+    }
+
+    function anyRecordFor(workflowId: string): PersistedBinding | undefined {
+      return Object.hasOwn(tabByWorkflow.value, workflowId)
         ? tabByWorkflow.value[workflowId]
         : undefined
-      return record?.closed ? undefined : record
     }
 
     function recordIdFor(tabPath: string): string | undefined {
@@ -398,18 +402,27 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         ([, record]) =>
           record.closed &&
           record.tabPath === tab.path &&
-          isSameFile(record, graphIdOf(tab)),
+          isSameFile(record, documentIdOf(tab)),
       )
       if (closed !== undefined) bind(closed[0], tab.path)
+    }
+
+    /** Whether the loaded tab still holds the document recorded for the workflow. */
+    function holdsRecordedDocument(
+      workflowId: string,
+      tab: ComfyWorkflow,
+    ): boolean {
+      const record = anyRecordFor(workflowId)
+      return (
+        record?.tabPath === tab.path && isSameFile(record, documentIdOf(tab))
+      )
     }
 
     /** The saved file whose closed tab held the workflow, while the file still holds that document. */
     async function closedFileFor(
       workflowId: string,
     ): Promise<ComfyWorkflow | null> {
-      const record = Object.hasOwn(tabByWorkflow.value, workflowId)
-        ? tabByWorkflow.value[workflowId]
-        : undefined
+      const record = anyRecordFor(workflowId)
       if (!record?.closed) return null
       const file = workflows.getWorkflowByPath(record.tabPath)
       if (file === null || file.isTemporary) return null
@@ -1296,6 +1309,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       unbind,
       unbindWorkflow,
       closedFileFor,
+      holdsRecordedDocument,
       matchesWorkflow,
       tabPathFor,
       workflowIdFor,
