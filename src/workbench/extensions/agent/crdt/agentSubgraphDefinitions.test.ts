@@ -21,6 +21,7 @@ import {
   docFeedsInteriorInputFromIo,
   docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
+  docStoresWidgetsOpaquely,
   readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
@@ -1388,5 +1389,43 @@ describe('resolveBoundaryInput', () => {
     expect(
       resolve({ doc, definitionId: inner.id, index: 0, slots: [first] }),
     ).toBeUndefined()
+  })
+})
+
+describe('docStoresWidgetsOpaquely', () => {
+  function docWithNodes(entries: Record<string, unknown>): Y.Doc {
+    const doc = new Y.Doc()
+    const nodes = doc.getMap<unknown>('nodes')
+    for (const [id, value] of Object.entries(entries)) nodes.set(id, value)
+    return doc
+  }
+
+  function opaqueNode(): Y.Map<unknown> {
+    const node = new Y.Map<unknown>()
+    node.set(OPAQUE_WIDGETS_KEY, [1])
+    return node
+  }
+
+  it('reports a node stored with unnamed widget values', () => {
+    const doc = docWithNodes({ '1': opaqueNode() })
+    expect(docStoresWidgetsOpaquely(doc, '1')).toBe(true)
+  })
+
+  it('treats a node that also holds named widgets as addressable', () => {
+    const node = opaqueNode()
+    node.set('widgets', new Y.Map())
+    const doc = docWithNodes({ '1': node })
+    expect(docStoresWidgetsOpaquely(doc, '1')).toBe(false)
+  })
+
+  it('reports false for a missing or malformed node entry', () => {
+    const doc = docWithNodes({ '2': 'not a map' })
+    expect(docStoresWidgetsOpaquely(doc, '1')).toBe(false)
+    expect(docStoresWidgetsOpaquely(doc, '2')).toBe(false)
+  })
+
+  it('reports false for an unknown definition', () => {
+    const doc = docWithNodes({})
+    expect(docStoresWidgetsOpaquely(doc, '1', 'missing')).toBe(false)
   })
 })
