@@ -315,8 +315,8 @@ describe('Run on Cloud dialog', () => {
     }
 
     it('reports the question once when it shows', async () => {
-      renderConsent()
-      useCurrentUser().isLoggedIn = computed(() => true)
+      const { view } = renderConsent()
+      await view.rerender({ requestCheck: vi.fn(() => true) })
       await nextTick()
 
       expect(events()).toEqual([
