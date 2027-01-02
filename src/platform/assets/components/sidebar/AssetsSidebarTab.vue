@@ -34,7 +34,7 @@
         v-model:view-mode="viewMode"
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
-        :show-filters="isCloud && flags.assetsEnabled"
+        :show-filters="(isCloud && flags.assetsEnabled) || isServerSorted"
         :show-sort-options="isCloud || isServerSorted"
         :show-generation-time-sort="activeTab === 'output' && !isServerSorted"
       />
@@ -173,6 +173,7 @@ import {
   useDebounceFn,
   useElementVisibility,
 } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import {
   computed,
   onMounted,
@@ -222,6 +223,7 @@ import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loader
 import { openDedicatedViewer } from '@/platform/assets/integration/openDedicatedViewer'
 import ExportSelectedHistoryDialog from '@/platform/assets/lineage/ExportSelectedHistoryDialog.vue'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
@@ -390,16 +392,26 @@ const sortBy = ref<MediaAssetSortOption>('newest')
 const isServerSorted = computed(
   () => flags.assetsEnabled && flags.assetManagementEnabled,
 )
+const { mediaTypeFilters, dateFilter } = storeToRefs(useMediaAssetFilterStore())
 const serverSearch = ref('')
-const appliedServerSearch = computed(() =>
-  isServerSorted.value ? serverSearch.value : '',
-)
-const sortedAssets = useServerSortedAssets(
-  activeTab,
+const serverQueryKey = computed(() => {
+  const terms = [
+    serverSearch.value,
+    ...mediaTypeFilters.value,
+    dateFilter.value,
+  ]
+  return isServerSorted.value && terms.some(Boolean)
+    ? JSON.stringify(terms)
+    : ''
+})
+const sortedAssets = useServerSortedAssets({
+  tab: activeTab,
   sortBy,
-  serverSearch,
-  isServerSorted,
-)
+  search: serverSearch,
+  mediaTypes: mediaTypeFilters,
+  dateFilter,
+  enabled: isServerSorted,
+})
 const currentAssets = computed(
   () =>
     sortedAssets.value ??
@@ -481,12 +493,11 @@ const baseAssets = computed(() => {
   return mediaAssets.value
 })
 
-// Use media asset filtering composable
-const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
-  useMediaAssetFiltering(baseAssets, {
-    sortBy,
-    isServerQueried: () => isServerSorted.value && !isInFolderView.value,
-  })
+const { searchQuery, filteredAssets } = useMediaAssetFiltering(baseAssets, {
+  sortBy,
+  isServerQueried: () => isServerSorted.value && !isInFolderView.value,
+  isServerFiltered: isServerSorted,
+})
 
 const SERVER_SEARCH_DEBOUNCE_MS = 300
 const setServerSearch = useDebounceFn(
@@ -510,6 +521,15 @@ watch(
   },
   { flush: 'sync' },
 )
+watch(
+  [mediaTypeFilters, dateFilter],
+  () => {
+    if (!isServerSorted.value || !isInFolderView.value) return
+    serverSearch.value = searchQuery.value.trim()
+    closeFolder()
+  },
+  { flush: 'sync' },
+)
 
 const {
   assetItems: listViewAssetItems,
@@ -518,7 +538,7 @@ const {
   toggleStack: toggleListViewStack,
 } = useOutputStacks({
   assets: filteredAssets,
-  search: appliedServerSearch,
+  query: serverQueryKey,
 })
 const shownListViewAssets = computed(() =>
   isInFolderView.value
@@ -648,7 +668,7 @@ watch(
   { immediate: true },
 )
 
-watch(appliedServerSearch, () => {
+watch(serverQueryKey, () => {
   clearSelection()
   hideContextMenu()
 })
@@ -986,7 +1006,7 @@ const enterFolderView = async (asset: AssetItem) => {
 
   await loadFolderAssets(0, metadata, { createdAt: asset.created_at })
 
-  if (folderError.value) {
+  if (folderError.value && folderJobId.value === jobId) {
     toast.error(t('sideToolbar.folderView.errorSummary'), {
       description: t('sideToolbar.folderView.errorDetail'),
     })
@@ -994,7 +1014,7 @@ const enterFolderView = async (asset: AssetItem) => {
   }
 }
 
-const exitFolderView = () => {
+const closeFolder = () => {
   folderJobId.value = null
   folderParentAssetId.value = null
   folderParentCanModify.value = undefined
@@ -1002,6 +1022,10 @@ const exitFolderView = () => {
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   loadedFolderAssets.value = []
+}
+
+const exitFolderView = () => {
+  closeFolder()
   searchQuery.value = ''
 }
 

@@ -89,6 +89,7 @@ import {
   dateFilterOptions,
   mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
+import type { MediaTypeFilter } from '@/platform/assets/mediaAssetFilterOptions'
 
 import MediaAssetFilterMenu from './MediaAssetFilterMenu.vue'
 import MediaAssetSettingsButton from './MediaAssetSettingsButton.vue'
@@ -112,7 +113,7 @@ const viewMode = defineModel<MediaAssetViewMode>('viewMode', { required: true })
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
   required: true,
 })
-const mediaTypeFilters = defineModel<string[]>('mediaTypeFilters', {
+const mediaTypeFilters = defineModel<MediaTypeFilter[]>('mediaTypeFilters', {
   required: true,
 })
 

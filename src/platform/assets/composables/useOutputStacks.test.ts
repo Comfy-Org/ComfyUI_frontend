@@ -208,14 +208,14 @@ describe('useOutputStacks', () => {
     })
   })
 
-  describe('when the search changes', () => {
+  describe('when the query changes', () => {
     const file = (id: string) =>
       createAsset({ id, name: `${id}.png`, user_metadata: undefined })
 
     function setup() {
       const search = ref('')
       const job = createAsset()
-      const stacks = useOutputStacks({ assets: ref([job]), search })
+      const stacks = useOutputStacks({ assets: ref([job]), query: search })
       const listedIds = () =>
         stacks.assetItems.value.map(({ asset }) => asset.id)
       return { ...stacks, search, job, listedIds }

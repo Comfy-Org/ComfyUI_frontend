@@ -1,8 +1,10 @@
 import { getAssetType } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
+import { compact, uniq } from 'es-toolkit'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 
 export function hasGroupedAssetOutputs(assets: AssetItem[]): boolean {
@@ -37,12 +39,20 @@ export async function expandAssetsForDownload(assets: AssetItem[]) {
   })
 }
 
+function getFileNamesToExport(
+  asset: AssetItem,
+  { allOutputs = [], hasMatchesOnly, outputCount }: OutputAssetMetadata,
+): string[] | undefined {
+  if (hasMatchesOnly) return compact(allOutputs.map(({ filename }) => filename))
+  return outputCount == null ? compact([asset.name]) : undefined
+}
+
 export function buildAssetExportRequest(
   assets: AssetItem[],
 ): CreateAssetExportData['body'] {
   const jobIds = new Set<string>()
   const assetIds: string[] = []
-  const namesByJobId = new Map<string, Set<string>>()
+  const namesByJobId = new Map<string, string[]>()
   const wholeJobIds = new Set<string>()
 
   for (const asset of assets) {
@@ -54,20 +64,17 @@ export function buildAssetExportRequest(
       continue
     }
     jobIds.add(jobId)
-    if (metadata.outputCount != null) {
-      wholeJobIds.add(jobId)
-      continue
+    const names = getFileNamesToExport(asset, metadata)
+    if (!names) wholeJobIds.add(jobId)
+    else if (names.length > 0) {
+      namesByJobId.set(jobId, [...(namesByJobId.get(jobId) ?? []), ...names])
     }
-    if (!asset.name) continue
-    const names = namesByJobId.get(jobId) ?? new Set<string>()
-    names.add(asset.name)
-    namesByJobId.set(jobId, names)
   }
 
   const jobAssetNameFilters = Object.fromEntries(
     [...namesByJobId]
       .filter(([jobId]) => !wholeJobIds.has(jobId))
-      .map(([jobId, names]): [string, string[]] => [jobId, [...names]]),
+      .map(([jobId, names]): [string, string[]] => [jobId, uniq(names)]),
   )
 
   return {

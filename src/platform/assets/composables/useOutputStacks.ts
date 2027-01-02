@@ -14,7 +14,7 @@ export type OutputStackListItem = {
 
 type UseOutputStacksOptions = {
   assets: Ref<AssetItem[]>
-  search?: MaybeRefOrGetter<string>
+  query?: MaybeRefOrGetter<string>
 }
 
 type OutputStack = {
@@ -54,14 +54,14 @@ function withParentCanModify(
 
 export function useOutputStacks({
   assets,
-  search = '',
+  query = '',
 }: UseOutputStacksOptions) {
   const expandedStackJobIds = ref<Set<string>>(new Set())
   const stacksByJobId = shallowRef<ReadonlyMap<string, OutputStack>>(new Map())
   const loadsByJobId = new Map<string, StackLoad>()
 
   watch(
-    () => toValue(search),
+    () => toValue(query),
     () => {
       expandedStackJobIds.value = new Set()
       stacksByJobId.value = new Map()

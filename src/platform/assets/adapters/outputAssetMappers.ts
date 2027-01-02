@@ -115,11 +115,13 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  * Group flat per-file output assets into one asset per job, mirroring the
  * grouped shape produced from the history API: the group id is the job id and
  * user_metadata carries outputCount/allOutputs. Assets without output job
- * metadata pass through ungrouped.
+ * metadata pass through ungrouped. `hasMatchesOnly` marks the groups of a
+ * searched or filtered list, which can lack files of their job.
  */
 export function unflattenOutputAssets(
   flatAssets: readonly AssetItem[],
   order: 'asc' | 'desc' = 'desc',
+  { hasMatchesOnly }: { hasMatchesOnly?: boolean } = {},
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
   const ungrouped: AssetItem[] = []
@@ -152,6 +154,7 @@ export function unflattenOutputAssets(
         assetId: representative.id,
         outputCount: ordered.length,
         allOutputs: ordered.map(flatAssetToResultItem),
+        hasMatchesOnly,
       },
     }
   })
