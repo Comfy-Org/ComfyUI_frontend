@@ -406,6 +406,8 @@ describe('WidgetLegacy repaint', () => {
           widgetId: widgetId(app.rootGraph.id, node.id, 'stack_data'),
         },
       })
+      // The pointer binds to the canvas in a post-flush watcher.
+      await nextTick()
       canvas.draw()
       const drawsOnMount = draw.mock.calls.length
 
