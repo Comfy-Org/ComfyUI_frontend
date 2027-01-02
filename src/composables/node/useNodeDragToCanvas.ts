@@ -1,4 +1,5 @@
 import type { Point2D as Position } from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { NodeAddSource } from '@comfyorg/telemetry/types'
 import { ref, shallowRef } from 'vue'
 
@@ -28,6 +29,12 @@ const pendingWidgetValues = shallowRef<readonly WidgetValueBinding[]>()
 const pendingSource = ref<NodeAddSource>('sidebar_drag')
 let listenersSetup = false
 
+const MAX_DIAGNOSTIC_FIELD_LENGTH = 128
+
+function boundDiagnosticField(value: string) {
+  return value.slice(0, MAX_DIAGNOSTIC_FIELD_LENGTH)
+}
+
 // Firefox dragend can report stale clientX/Y and `drag` can fire with
 // (0, 0). dragover on the target reliably reports real client coords.
 // https://bugzilla.mozilla.org/show_bug.cgi?id=1773886
@@ -46,7 +53,29 @@ function applyWidgetValues(
       matchesWidgetName(w.name, selector),
     )
     if (!widget) {
-      console.error(`Widget ${selector} not found on node ${node.type}`)
+      const nodeType = boundDiagnosticField(node.type)
+      const widgetName = boundDiagnosticField(String(selector))
+      reportError(
+        new Error(
+          `Widget "${widgetName}" is missing from added node ${nodeType}`,
+        ),
+        {
+          surface: 'graph',
+          errorType: 'failure_setting_dragged_node_widget',
+          tags: {
+            failure_kind: 'bad_state',
+            feature_area: 'nodes',
+            operation: 'configure',
+            outcome: 'failed',
+          },
+          context: {
+            drag_mode: dragMode.value,
+            node_type: nodeType,
+            widget_name: widgetName,
+          },
+          level: 'error',
+        },
+      )
       useToast().warning(t('g.warning'), {
         description: t('assetBrowser.failedToSetModelValue'),
       })
@@ -83,7 +112,26 @@ function addNodeAtPosition(clientX: number, clientY: number): boolean {
     useLitegraphService().addNodeOnGraph(nodeDef, { pos }),
   )
   if (!node) {
-    console.error(`Failed to add node to graph: ${nodeDef.name}`)
+    const nodeType = boundDiagnosticField(nodeDef.name)
+    reportError(
+      new Error(`Failed to add dragged node ${nodeType} to the graph`),
+      {
+        surface: 'graph',
+        errorType: 'failure_adding_dragged_node',
+        tags: {
+          failure_kind: 'bad_state',
+          feature_area: 'nodes',
+          operation: 'add',
+          outcome: 'failed',
+        },
+        context: {
+          drag_mode: dragMode.value,
+          node_type: nodeType,
+          has_widget_values: pendingWidgetValues.value !== undefined,
+        },
+        level: 'error',
+      },
+    )
     useToast().error(t('g.error'), {
       description: t('assetBrowser.failedToCreateNode'),
     })

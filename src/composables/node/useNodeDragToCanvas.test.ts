@@ -13,6 +13,11 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { startModelLoaderDrag } from './startModelLoaderDrag'
 import { useNodeDragToCanvas } from './useNodeDragToCanvas'
 
+const mockReportError = vi.hoisted(() => vi.fn())
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError,
+}))
+
 const { mockConvertEventToCanvasOffset, mockSelectItems, mockCanvas } =
   vi.hoisted(() => {
     const mockConvertEventToCanvasOffset = vi.fn()
@@ -152,6 +157,9 @@ describe('useNodeDragToCanvas', () => {
 
   describe('endDrag behavior', () => {
     it('should add node when pointer is over canvas', () => {
+      vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
+        new LGraphNode('Placed node'),
+      )
       mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
         left: 0,
         right: 500,
@@ -176,6 +184,7 @@ describe('useNodeDragToCanvas', () => {
           pos: [150, 150],
         },
       )
+      expect(mockReportError).not.toHaveBeenCalled()
     })
 
     it('should not add node when pointer is outside canvas', () => {
@@ -369,11 +378,64 @@ describe('useNodeDragToCanvas', () => {
             description: 'assetBrowser.failedToSetModelValue',
           }),
         )
-        expect(console.error).toHaveBeenCalledWith(
-          `Widget ${selector} not found on node ${placedNode.type}`,
+        expect(mockReportError).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: `Widget "${selector}" is missing from added node ${placedNode.type}`,
+          }),
+          {
+            surface: 'graph',
+            errorType: 'failure_setting_dragged_node_widget',
+            tags: {
+              failure_kind: 'bad_state',
+              feature_area: 'nodes',
+              operation: 'configure',
+              outcome: 'failed',
+            },
+            context: {
+              drag_mode: 'click',
+              node_type: placedNode.type,
+              widget_name: String(selector),
+            },
+            level: 'error',
+          },
         )
+        expect(mockReportError).toHaveBeenCalledTimes(1)
       },
     )
+
+    it('bounds node and widget identifiers independently', () => {
+      mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
+        left: 0,
+        right: 500,
+        top: 0,
+        bottom: 500,
+      })
+      const nodeType = 'n'.repeat(200)
+      const widgetName = 'w'.repeat(220)
+      vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
+        new LGraphNode('Placed node', nodeType),
+      )
+
+      useNodeDragToCanvas().startDrag(mockNodeDef, {
+        widgetValues: [{ selector: widgetName, value: 'value' }],
+      })
+      document.dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 250, clientY: 250 }),
+      )
+
+      expect(mockReportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: `Widget "${'w'.repeat(128)}" is missing from added node ${'n'.repeat(128)}`,
+        }),
+        expect.objectContaining({
+          context: expect.objectContaining({
+            node_type: 'n'.repeat(128),
+            widget_name: 'w'.repeat(128),
+          }),
+        }),
+      )
+      expect(mockReportError).toHaveBeenCalledTimes(1)
+    })
 
     it('should show an error toast when the graph fails to add the node', () => {
       mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
@@ -385,7 +447,12 @@ describe('useNodeDragToCanvas', () => {
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
 
       const { startDrag } = useNodeDragToCanvas()
-      startDrag(mockNodeDef)
+      const longNodeName = 'n'.repeat(200)
+      const longNodeDef = fromPartial<ComfyNodeDefImpl>({
+        name: longNodeName,
+        display_name: 'Long node',
+      })
+      startDrag(longNodeDef)
 
       document.dispatchEvent(
         new PointerEvent('pointerup', {
@@ -401,6 +468,53 @@ describe('useNodeDragToCanvas', () => {
           description: 'assetBrowser.failedToCreateNode',
         }),
       )
+      expect(mockReportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: `Failed to add dragged node ${'n'.repeat(128)} to the graph`,
+        }),
+        {
+          surface: 'graph',
+          errorType: 'failure_adding_dragged_node',
+          tags: {
+            failure_kind: 'bad_state',
+            feature_area: 'nodes',
+            operation: 'add',
+            outcome: 'failed',
+          },
+          context: {
+            drag_mode: 'click',
+            node_type: 'n'.repeat(128),
+            has_widget_values: false,
+          },
+          level: 'error',
+        },
+      )
+      expect(mockReportError).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports one add failure when the drag includes widget values', () => {
+      mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
+        left: 0,
+        right: 500,
+        top: 0,
+        bottom: 500,
+      })
+      mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
+
+      const { startDrag } = useNodeDragToCanvas()
+      startDrag(mockNodeDef, {
+        widgetValues: [{ selector: 'ckpt_name', value: 'model' }],
+      })
+      document.dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 250, clientY: 250 }),
+      )
+      expect(mockReportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          context: expect.objectContaining({ has_widget_values: true }),
+        }),
+      )
+      expect(mockReportError).toHaveBeenCalledTimes(1)
     })
 
     it('should not call selectItems when graph returns no node', () => {
@@ -601,6 +715,7 @@ describe('useNodeDragToCanvas', () => {
       startDrag(mockNodeDef, { mode: 'native' })
 
       fireDrag(250, 250)
+      expect(mockReportError).not.toHaveBeenCalled()
       // dragend supplies a bad position (the Firefox bug); the tracked one
       // from the last drag event should win.
       handleNativeDrop(1505, 102)
