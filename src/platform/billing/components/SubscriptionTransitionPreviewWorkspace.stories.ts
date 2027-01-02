@@ -13,7 +13,15 @@ const meta: Meta<typeof SubscriptionTransitionPreviewWorkspace> = {
   title: 'Components/SubscriptionTransitionPreviewWorkspace',
   component: SubscriptionTransitionPreviewWorkspace,
   tags: ['autodocs'],
-  parameters: { layout: 'centered' },
+  parameters: {
+    layout: 'centered',
+    docs: {
+      description: {
+        component:
+          "The reactivation-disclosure banner on the single-plan change preview. A canceled subscription that has not lapsed resumes silently on any plan change, so the banner discloses that and the exact charge; above the current plan's monthly total a consent checkbox gates the confirm button. The banner reads the subscription from useBillingContext, not previewData, so each story sets it through setBillingContextMock.",
+      },
+    },
+  },
   decorators: [
     (story) => ({
       components: { story },
@@ -87,9 +95,11 @@ const notCanceledSubscription: SubscriptionInfo = {
 function story(
   previewData: PreviewSubscribeResponse,
   subscription: SubscriptionInfo,
+  description: string,
 ): Story {
   return {
     args: { previewData },
+    parameters: { docs: { description: { story: description } } },
     beforeEach() {
       i18n.global.locale.value = 'en'
       setBillingContextMock({ subscription })
@@ -111,6 +121,7 @@ export const NotCanceled: Story = story(
     new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
   notCanceledSubscription,
+  'An ordinary upgrade on a subscription that is not canceled: the reactivation banner must not leak into a normal plan change.',
 )
 
 export const ReactivatingUpgrade: Story = story(
@@ -127,6 +138,7 @@ export const ReactivatingUpgrade: Story = story(
     new_plan: plan('PRO', 'MONTHLY', 10_000, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
   canceledSubscription('CREATOR'),
+  'Canceled, immediate upgrade: the exact-cents charge ($54.54), guarding the regression where this path rounded the charge shown to the user.',
 )
 
 export const ReactivatingDowngrade: Story = story(
@@ -143,6 +155,7 @@ export const ReactivatingDowngrade: Story = story(
     new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_AFTER_CANCEL),
   } satisfies PreviewSubscribeResponse,
   canceledSubscription('PRO'),
+  'Canceled, scheduled downgrade: $0 today. No money moves, so the copy alone must make the reactivation unmissable.',
 )
 
 export const ReactivatingMonthlyToAnnual: Story = story(
@@ -159,6 +172,7 @@ export const ReactivatingMonthlyToAnnual: Story = story(
     new_plan: plan('CREATOR', 'ANNUAL', 33_600, NEXT_ANNUAL_RENEWAL),
   } satisfies PreviewSubscribeResponse,
   canceledSubscription('CREATOR'),
+  'Canceled, monthly to annual: the full year is billed today.',
 )
 
 export const ReactivatingAnnualToMonthly: Story = story(
@@ -175,6 +189,7 @@ export const ReactivatingAnnualToMonthly: Story = story(
     new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
   canceledSubscription('CREATOR', 'ANNUAL'),
+  'Canceled, annual to monthly: the other cadence direction, which once showed the annual copy and now has its own wording.',
 )
 
 export const ReactivatingAboveThreshold: Story = story(
@@ -191,4 +206,5 @@ export const ReactivatingAboveThreshold: Story = story(
     new_plan: plan('PRO', 'MONTHLY', 10_000, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
   canceledSubscription('STANDARD'),
+  "Canceled, with a charge above the current plan's monthly total: the consent checkbox renders and the confirm button stays disabled until it is ticked.",
 )

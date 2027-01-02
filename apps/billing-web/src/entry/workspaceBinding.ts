@@ -10,7 +10,7 @@ function readStorage(): string | undefined {
   }
 }
 
-function writeStorage(id: string): void {
+function persistBindingWhereStorageAllows(id: string): void {
   try {
     globalThis.sessionStorage.setItem(STORAGE_KEY, id)
   } catch {}
@@ -22,7 +22,7 @@ function fromLocation(): string | undefined {
 }
 
 let bound: string | undefined = fromLocation() ?? readStorage()
-if (bound !== undefined) writeStorage(bound)
+if (bound !== undefined) persistBindingWhereStorageAllows(bound)
 
 export function boundWorkspaceId(): string | undefined {
   return bound
@@ -31,6 +31,6 @@ export function boundWorkspaceId(): string | undefined {
 export function bindEntryWorkspace(id: string): boolean {
   if (id === bound) return false
   bound = id
-  writeStorage(id)
+  persistBindingWhereStorageAllows(id)
   return true
 }

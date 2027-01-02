@@ -9,6 +9,9 @@ import {
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import { formatUsdCents } from '@/utils/numberUtil'
 
+const UNSUBSCRIBED_WORKSPACE_TIER: TierKey = 'free'
+const UNMAPPED_TIER_PRICED_PER_MEMBER_AS: TierKey = 'standard'
+
 export function useWorkspacePlanPricing() {
   const { t, locale } = useI18n()
   const { subscription, teamCreditStops, currentTeamCreditStop, isTeamPlan } =
@@ -18,8 +21,8 @@ export function useWorkspacePlanPricing() {
 
   const tierKey = computed<TierKey>(() => {
     const tier = subscription.value?.tier
-    if (!tier) return 'free'
-    return toTierKey(tier) ?? 'standard'
+    if (!tier) return UNSUBSCRIBED_WORKSPACE_TIER
+    return toTierKey(tier) ?? UNMAPPED_TIER_PRICED_PER_MEMBER_AS
   })
 
   const isPriceCycleUnknown = computed(

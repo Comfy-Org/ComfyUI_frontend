@@ -167,7 +167,7 @@ function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
     planLabel,
     money,
     date: (iso: string) => longDate(iso, locale),
-    monthDay: (iso: string) => monthDay(iso, locale),
+    dateInCurrentPeriod: (iso: string) => monthDay(iso, locale),
     headlineMoney: (cents: number) =>
       formatHeadlineMoney(cents, currency, locale),
     creditsToday: formatCount(quote.credits_today),
@@ -281,7 +281,7 @@ function grantedToday(r: QuoteReading): SummaryLedger['credits'] {
       expiresAt === undefined
         ? r.t(`${S}.credits.addedToday`, {})
         : r.t(`${S}.credits.addedTodayExpire`, {
-            date: r.monthDay(expiresAt),
+            date: r.dateInCurrentPeriod(expiresAt),
           }),
   }
 }

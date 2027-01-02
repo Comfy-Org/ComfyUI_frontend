@@ -58,7 +58,7 @@ describe('autoAppliesCode', () => {
 })
 
 describe('createAutoApplyClaim', () => {
-  it('grants one claim per checkout in a tab', () => {
+  it('grants one claim per checkout in a tab, so a reload never re-applies a code the customer removed', () => {
     const storage = memoryStorage()
     const claim = createAutoApplyClaim(
       () => 'checkout-a',

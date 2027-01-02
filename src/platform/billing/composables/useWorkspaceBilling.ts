@@ -70,6 +70,10 @@ function assertCancellationScopeCurrent(isScopeCurrent: () => boolean): void {
   )
 }
 
+function describeWithoutCallingToString(value: unknown): string {
+  return JSON.stringify(value)
+}
+
 function resumeModeFor(
   type: BillingStatusResponse['pending_billing_op_type'],
 ): 'subscription' | 'topup' {
@@ -84,7 +88,7 @@ function resumeModeFor(
       const unexpected: never = type
       reportError(
         new Error(
-          `Unknown pending billing op type: ${JSON.stringify(unexpected)}`,
+          `Unknown pending billing op type: ${describeWithoutCallingToString(unexpected)}`,
         ),
         {
           surface: 'workspace',
@@ -305,9 +309,9 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     error.value = null
     try {
       await Promise.all([fetchStatus(), fetchBalance(), fetchPlans()])
-      if (isFreeTier.value && balance.value?.amountMicros === 0) {
-        await fetchBalance()
-      }
+      const freeTierCreditsMayBeGrantingLazily =
+        isFreeTier.value && balance.value?.amountMicros === 0
+      if (freeTierCreditsMayBeGrantingLazily) await fetchBalance()
       isInitialized.value = true
     } catch (err) {
       error.value =

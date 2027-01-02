@@ -116,6 +116,9 @@ const { lifecycle, status, commands } = useBillingClient<
 
 const handedToHostedStep = ref(false)
 const payingOnOwnSite = ref(false)
+const handedOffForPayment = computed(
+  () => handedToHostedStep.value || payingOnOwnSite.value,
+)
 
 useEventListener(window, 'pageshow', (event) => {
   if (!event.persisted) return
@@ -390,7 +393,7 @@ const operationToast = computed(() => {
 })
 
 const actionUrl = computed(() =>
-  handedToHostedStep.value || payingOnOwnSite.value
+  handedOffForPayment.value
     ? null
     : (validateActionUrl(pendingOperation.value?.actionUrl) ?? null),
 )
@@ -1023,8 +1026,7 @@ function leaveForHost(control: WebReturnControl) {
 }
 
 useEventListener(window, 'pagehide', () => {
-  if (!handedToHostedStep.value && !payingOnOwnSite.value)
-    journey.abandoned('page_exit')
+  if (!handedOffForPayment.value) journey.abandoned('page_exit')
 })
 </script>
 

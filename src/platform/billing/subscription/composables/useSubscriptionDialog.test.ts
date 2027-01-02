@@ -1264,7 +1264,10 @@ describe('useSubscriptionDialog', () => {
         if (railEnabled) {
           expect(recoverPendingOperationSpy).toHaveBeenCalledWith('op-parked')
         }
-        expect(mockShowLayoutDialog).toHaveBeenCalledWith(
+        expect(
+          mockShowLayoutDialog,
+          'whichever rail adopted it, the host pointer restores the tier and cycle',
+        ).toHaveBeenCalledWith(
           expect.objectContaining({
             props: expect.objectContaining({
               initialCheckout: {
@@ -1352,7 +1355,10 @@ describe('useSubscriptionDialog', () => {
       await resumePendingPricingFlow()
 
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
-      expect(getPendingSubscriptionCheckout()?.operationId).toBe('op-timeout')
+      expect(
+        getPendingSubscriptionCheckout()?.operationId,
+        'a poll giving up says nothing about the server-side operation, which can wait hours on bank authentication',
+      ).toBe('op-timeout')
     })
 
     it('keeps the pointer for an unfinished operation across repeated resumes', async () => {

@@ -427,7 +427,10 @@ describe('useSubscription', () => {
         await fetchStatus()
 
         expect(subscriptionStatus.value).toEqual(status)
-        expect(path.idleReader()).not.toHaveBeenCalled()
+        expect(
+          path.idleReader(),
+          'one transport per read, or the panels read one thing and the rail settled another',
+        ).not.toHaveBeenCalled()
       },
     )
 
@@ -1357,8 +1360,9 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockRejectedValue(new Error('offline'))
       mockIsLoggedIn.value = true
 
+      const failEveryRetryRungBeforeTheLastMs = 13_000
       useSubscriptionWithScope()
-      await vi.advanceTimersByTimeAsync(13_000)
+      await vi.advanceTimersByTimeAsync(failEveryRetryRungBeforeTheLastMs)
 
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
@@ -1413,7 +1417,10 @@ describe('useSubscription', () => {
       await fetchStatus()
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
 
-      expect(mockReportTelemetryError).toHaveBeenCalledOnce()
+      expect(
+        mockReportTelemetryError,
+        'with the deadline wake-up armed, only a plain status read from the billing UI observes billing is reachable',
+      ).toHaveBeenCalledOnce()
       expect(mockReportTelemetryError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
@@ -1454,9 +1461,12 @@ describe('useSubscription', () => {
         terminal: 'completion_missing',
       })
 
-      scope?.stop()
-      scope = effectScope()
-      useSubscriptionWithScope()
+      function reloadDroppingComposableStateButNotTheStoredAttempt() {
+        scope?.stop()
+        scope = effectScope()
+        useSubscriptionWithScope()
+      }
+      reloadDroppingComposableStateButNotTheStoredAttempt()
       await vi.advanceTimersByTimeAsync(43_000)
 
       expect(mockReportTelemetryError).toHaveBeenCalledOnce()
