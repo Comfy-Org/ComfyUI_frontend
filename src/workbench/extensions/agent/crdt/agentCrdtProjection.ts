@@ -1,4 +1,10 @@
-import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
+import {
+  SCHEMA_VERSION,
+  hasAppliedOp,
+  linksMap,
+  nodesMap,
+  readSchemaVersion,
+} from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -38,7 +44,6 @@ import {
   withoutOwnedInputs,
 } from './rejectedOpChanges'
 import type { DocInteriorId, OwnsLinkInput } from './rejectedOpChanges'
-import { hasReadableSchema } from './schemaGuard'
 
 /** The live input a held document link targets. */
 export interface HeldLinkTarget {
@@ -349,7 +354,6 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /** Releases the hold on these ops; `readBack` replays turned-away values. */
   settleLocalWrites({
     operations,
     workflowId,
@@ -363,7 +367,7 @@ export class AgentCrdtProjection {
     if (!readBack || !turnedAway?.length || !target || !this.getGraph())
       return null
     const doc = target.follower.doc
-    if (!hasReadableSchema(doc)) return null
+    if (readSchemaVersion(doc) !== SCHEMA_VERSION) return null
     const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
     if (missed.length === 0) return null
     return this.apply(
@@ -418,7 +422,7 @@ export class AgentCrdtProjection {
     const taken = [...held].filter(([key, link]) => matches(key, link))
     for (const [key] of taken) held.delete(key)
     if (held.size === 0) this.heldLinks.delete(workflowId)
-    if (!hasReadableSchema(doc)) return new Set()
+    if (readSchemaVersion(doc) !== SCHEMA_VERSION) return new Set()
     const docLinks = linksMap(doc)
     return new Set(taken.flatMap(([key]) => (docLinks.has(key) ? [key] : [])))
   }

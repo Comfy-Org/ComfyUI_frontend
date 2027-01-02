@@ -38,7 +38,7 @@ const STALE_REFERENCE_FIXTURE_FILES = new Set([
   'tools/ci/src/cicd/check-adr-links.test.ts',
 ])
 const LEGACY_REFERENCE_PATTERN =
-  /ADR(?:[- ]?\d{4}(?!-\d{2})|(?:-[A-Z][A-Z0-9]*)?\s*(?:\/\s*|\(\s*)\d{4}(?!-\d{2}))|(?:docs\/)?adr\/\d{4}-/
+  /ADR(?:[- ]?\d{4}(?!-\d{2})|(?:-[A-Z][A-Z0-9]*)?\s*(?:\/\s*|\(\s*)\d{4}(?!-\d{2}))|(?<![A-Za-z0-9])(?:docs\/)?adr\/\d{4}-/
 
 type Adr = {
   contents: string
@@ -70,7 +70,11 @@ export const findLegacyAdrReferences = (contents: string): LegacyReference[] =>
   contents
     .split('\n')
     .map((line, index) => ({ line, lineNumber: index + 1 }))
-    .filter(({ line }) => LEGACY_REFERENCE_PATTERN.test(line))
+    .filter(({ line }) =>
+      LEGACY_REFERENCE_PATTERN.test(
+        line.replace(/\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s<>()]+/g, ''),
+      ),
+    )
 
 export const findStaleAdrReferences = (
   contents: string,

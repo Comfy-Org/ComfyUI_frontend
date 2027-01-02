@@ -140,9 +140,12 @@ export type WireMeasurement =
   | { readonly admitted: true; readonly sized: SizedOp }
   | { readonly admitted: false; readonly op: Op; readonly cause: unknown }
 
-function stringifyOp(op: Op): { json: string } | { cause: unknown } {
+function stringifyOp(
+  op: Op,
+  serialize: (op: Op) => string | undefined,
+): { json: string } | { cause: unknown } {
   try {
-    const json: unknown = JSON.stringify(op)
+    const json = serialize(op)
     return typeof json === 'string'
       ? { json }
       : { cause: new TypeError('Operation did not serialize to JSON') }
@@ -155,22 +158,12 @@ function rejected(op: Op, message: string): WireMeasurement {
   return { admitted: false, op, cause: new TypeError(message) }
 }
 
-/**
- * Serialize an op once to prove it can ride a `doc_ops` frame and learn its
- * wire form and size. Never throws: anything `JSON.stringify` cannot turn
- * into a wire object (a cycle in a custom-node value, a `toJSON` that throws
- * or yields a non-object) comes back as a rejection carrying the cause, and
- * so does any serializer that leaves the wire's {@link Envelope} different
- * from the one minted before serialization, or rewrites the semantic op's
- * own envelope while running. The envelope is captured before `toJSON` runs
- * and compared against both results afterwards, so a stateful serializer
- * cannot settle one sequence position while transmitting another. Callers
- * settle a rejected op at admission; the original op is never serialized
- * again.
- */
-export function measureWireOp(op: Op): WireMeasurement {
+export function measureWireOp(
+  op: Op,
+  serialize: (op: Op) => string | undefined = JSON.stringify,
+): WireMeasurement {
   const minted = envelopeOf(op)
-  const serialized = stringifyOp(op)
+  const serialized = stringifyOp(op, serialize)
   if ('cause' in serialized)
     return { admitted: false, op, cause: serialized.cause }
   const wire: unknown = JSON.parse(serialized.json)
@@ -198,9 +191,11 @@ export function measureWireOp(op: Op): WireMeasurement {
  * owns rejecting it. Pure arithmetic over sizes measured at admission: it
  * cannot throw.
  */
-export function chunkWireOps(ops: readonly SizedOp[]): SizedOp[][] {
-  const batches: SizedOp[][] = []
-  let current: SizedOp[] = []
+export function chunkWireOps<T extends { op: Op; bytes: number }>(
+  ops: readonly T[],
+): T[][] {
+  const batches: T[][] = []
+  let current: T[] = []
   let currentBytes = 0
 
   const flush = (): void => {
