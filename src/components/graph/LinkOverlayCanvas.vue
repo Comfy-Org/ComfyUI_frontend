@@ -29,6 +29,7 @@ function matchMainCanvasSize(mainCanvas: HTMLCanvasElement) {
   if (el.width !== mainCanvas.width || el.height !== mainCanvas.height) {
     el.width = mainCanvas.width
     el.height = mainCanvas.height
+    canvas.setDirty(true)
   }
 }
 

@@ -96,6 +96,8 @@ import {
   readBrowserDpr,
 } from '@/renderer/core/canvas/canvasViewport'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
+import { clipToNodeShape } from '@/renderer/core/canvas/litegraph/clipToNodeShape'
+import { drawNodeForegrounds } from '@/renderer/core/canvas/litegraph/drawNodeForegrounds'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import {
@@ -4771,7 +4773,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (!LiteGraph.vueNodesMode || !this.overlayCtx) {
         this._drawConnectingLinks(ctx)
       } else {
-        this._drawOverlayLinks()
+        this._drawOverlay()
       }
 
       this._drawLinkTooltip(ctx)
@@ -4865,14 +4867,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
   }
 
-  private _drawOverlayLinks(): void {
+  private _drawOverlay(): void {
     const octx = this.overlayCtx
     const overlayCanvas = this.overlayCanvas
     if (!octx || !overlayCanvas) return
 
     octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height)
-
-    if (!this.linkConnector.isConnecting) return
 
     octx.save()
 
@@ -4881,7 +4881,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this.ds.toCanvasContext(octx)
 
-    this._drawConnectingLinks(octx)
+    drawNodeForegrounds(octx, this, {
+      nodeOpacity: LiteGraph.nodeOpacity,
+      outlineColor: LiteGraph.NODE_BOX_OUTLINE_COLOR,
+      roundRadius: LiteGraph.ROUND_RADIUS,
+      titleHeight: LiteGraph.NODE_TITLE_HEIGHT,
+    })
+    if (this.linkConnector.isConnecting) this._drawConnectingLinks(octx)
 
     octx.restore()
   }
@@ -5140,25 +5146,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     if (node.clip_area) {
-      // Start clipping
       ctx.save()
-      ctx.beginPath()
-      if (shape == RenderShape.BOX) {
-        ctx.rect(0, 0, size[0], size[1])
-      } else if (shape == RenderShape.ROUND || shape == RenderShape.CARD) {
-        ctx.roundRect(
-          0,
-          0,
-          size[0],
-          size[1],
-          shape == RenderShape.CARD
-            ? [LiteGraph.ROUND_RADIUS, LiteGraph.ROUND_RADIUS, 0, 0]
-            : [LiteGraph.ROUND_RADIUS],
-        )
-      } else if (shape == RenderShape.CIRCLE) {
-        ctx.arc(size[0] * 0.5, size[1] * 0.5, size[0] * 0.5, 0, Math.PI * 2)
-      }
-      ctx.clip()
+      clipToNodeShape(ctx, shape, size, LiteGraph.ROUND_RADIUS)
     }
 
     // draw shape
