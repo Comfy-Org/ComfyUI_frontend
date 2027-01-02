@@ -87,6 +87,16 @@ describe('PackVersionBadge', () => {
     expect(screen.getByRole('button', { name: /1\.5\.0/ })).toBeInTheDocument()
   })
 
+  it('shows the installed version when the folder name differs from the registry ID', async () => {
+    useComfyManagerStore().installedPacks = {
+      'Test-Pack': { ver: '0.9.0', cnr_id: 'test-pack', enabled: true },
+    }
+    await nextTick()
+    renderComponent()
+
+    expect(screen.getByRole('button', { name: /0\.9\.0/ })).toBeInTheDocument()
+  })
+
   it('falls back to latest_version when not installed', () => {
     const uninstalledPack = {
       id: 'uninstalled-pack',

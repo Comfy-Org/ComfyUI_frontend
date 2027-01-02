@@ -50,7 +50,7 @@ const { nodePack } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { isPackEnabled, enablePack, disablePack, installedPacks } =
+const { isPackEnabled, enablePack, disablePack, getInstalledPackVersion } =
   useComfyManagerStore()
 const { getConflictsForPackageByID } = useConflictDetectionStore()
 const { show: showNodeConflictDialog } = useNodeConflictDialog()
@@ -64,7 +64,7 @@ const version = computed(() => {
   const id = nodePack.id
   if (!id) return 'nightly' as ManagerComponents['schemas']['SelectedVersion']
   return (
-    installedPacks[id]?.ver ??
+    getInstalledPackVersion(id) ??
     nodePack.latest_version?.version ??
     ('nightly' as ManagerComponents['schemas']['SelectedVersion'])
   )
