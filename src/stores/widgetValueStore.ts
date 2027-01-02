@@ -129,7 +129,9 @@ export function stripGraphPrefix(scopedId: SerializedNodeId): NodeId | null {
 
 export const useWidgetValueStore = defineStore('widgetValue', () => {
   const components = useWidgetComponents()
-  const graphWidgets = ref(new Map<UUID, Map<WidgetId, WidgetEntity>>())
+  const graphWidgets = ref(
+    new Map<UUID, Map<NodeId, Map<WidgetId, WidgetEntity>>>(),
+  )
   const graphNodeWidgetOrders = ref(new Map<UUID, Map<NodeId, WidgetId[]>>())
   const convertedRestoredValues = new Map<string, ConvertedRestoredValue>()
   const graphWidgetRestorations = new Map<
@@ -233,19 +235,42 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     clearNodeScoped(graphWidgetRestorations, graphId, nodeId)
   }
 
-  function getGraphWidgets(graphId: UUID): Map<WidgetId, WidgetEntity> {
+  function getGraphWidgets(
+    graphId: UUID,
+  ): Map<NodeId, Map<WidgetId, WidgetEntity>> {
     const widgets = graphWidgets.value.get(graphId)
     if (widgets) return widgets
 
-    const nextWidgets = reactive(new Map<WidgetId, WidgetEntity>())
+    const nextWidgets = reactive(new Map<NodeId, Map<WidgetId, WidgetEntity>>())
     graphWidgets.value.set(graphId, nextWidgets)
     return nextWidgets
   }
 
-  function findGraphWidgets(
+  function getNodeEntities(
     graphId: UUID,
+    nodeId: NodeId,
+  ): Map<WidgetId, WidgetEntity> {
+    const widgets = getGraphWidgets(graphId)
+    const entities = widgets.get(nodeId)
+    if (entities) return entities
+
+    const nextEntities = reactive(new Map<WidgetId, WidgetEntity>())
+    widgets.set(nodeId, nextEntities)
+    return nextEntities
+  }
+
+  function findNodeEntities(
+    graphId: UUID,
+    nodeId: NodeId,
   ): Map<WidgetId, WidgetEntity> | undefined {
-    return graphWidgets.value.get(graphId)
+    return graphWidgets.value.get(graphId)?.get(nodeId)
+  }
+
+  function findEntity(widgetId: WidgetId): WidgetEntity | undefined {
+    if (!isWidgetId(widgetId)) return undefined
+
+    const { graphId, nodeId } = parseWidgetId(widgetId)
+    return findNodeEntities(graphId, nodeId)?.get(widgetId)
   }
 
   function getGraphNodeWidgetOrders(graphId: UUID): Map<NodeId, WidgetId[]> {
@@ -318,7 +343,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     }
 
     const { graphId, nodeId, name: storageName } = parseWidgetId(widgetId)
-    const widgets = getGraphWidgets(graphId)
+    const widgets = getNodeEntities(graphId, nodeId)
     const existing = widgets.get(widgetId)
     if (existing && existing.state.type === init.type) {
       Object.assign(existing.state, {
@@ -360,19 +385,13 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   }
 
   function getWidget(widgetId: WidgetId): WidgetState | undefined {
-    if (!isWidgetId(widgetId)) return undefined
-
-    const { graphId } = parseWidgetId(widgetId)
-    return graphWidgets.value.get(graphId)?.get(widgetId)?.state
+    return findEntity(widgetId)?.state
   }
 
   function getWidgetRenderState(
     widgetId: WidgetId,
   ): WidgetRenderState | undefined {
-    if (!isWidgetId(widgetId)) return undefined
-
-    const { graphId } = parseWidgetId(widgetId)
-    return graphWidgets.value.get(graphId)?.get(widgetId)?.render
+    return findEntity(widgetId)?.render
   }
   /** Writes the given render facts for a widget, skipping the write when none changed. */
   function setWidgetRenderFacts(
@@ -390,10 +409,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function getWidgetVisibility(
     widgetId: WidgetId,
   ): WidgetVisibilityComponent | undefined {
-    if (!isWidgetId(widgetId)) return undefined
-
-    const { graphId } = parseWidgetId(widgetId)
-    return graphWidgets.value.get(graphId)?.get(widgetId)?.visibility
+    return findEntity(widgetId)?.visibility
   }
 
   function setValue(widgetId: WidgetId, value: WidgetState['value']): boolean {
@@ -486,9 +502,9 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function releaseWidget(widgetId: WidgetId): boolean {
     if (!isWidgetId(widgetId)) return false
 
-    const { graphId } = parseWidgetId(widgetId)
+    const { graphId, nodeId } = parseWidgetId(widgetId)
     removeNodeWidgetOrder(widgetId)
-    return graphWidgets.value.get(graphId)?.delete(widgetId) ?? false
+    return findNodeEntities(graphId, nodeId)?.delete(widgetId) ?? false
   }
 
   function deleteWidget(widgetId: WidgetId): boolean {
@@ -512,7 +528,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     }
 
     const { graphId, nodeId, name } = next
-    const widgets = findGraphWidgets(graphId)
+    const widgets = findNodeEntities(graphId, nodeId)
     if (!widgets) return undefined
     const entity = widgets.get(oldId)
     if (!entity || widgets.has(newId)) return undefined
@@ -581,10 +597,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     localNodeId: NodeId,
     orderedWidgetIds: readonly WidgetId[],
   ): void {
-    const widgets = findGraphWidgets(graphId)
-    const nextOrder = orderedWidgetIds.filter(
-      (id) => widgets?.get(id)?.state.nodeId === localNodeId,
-    )
+    const widgets = findNodeEntities(graphId, localNodeId)
+    const nextOrder = orderedWidgetIds.filter((id) => widgets?.has(id))
     const graphOrders = getGraphNodeWidgetOrders(graphId)
     const order = graphOrders.get(localNodeId)
 
@@ -611,7 +625,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
     if (discardValues) {
       for (const widgetId of order) {
-        graphWidgets.value.get(graphId)?.delete(widgetId)
+        findNodeEntities(graphId, localNodeId)?.delete(widgetId)
       }
     }
     graphOrders.delete(localNodeId)
@@ -621,18 +635,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     components.clearNode(graphId, nodeId)
     useWidgetPreviewStore().clearNode(graphId, nodeId)
     graphWidgetRestorations.get(graphId)?.delete(nodeId)
-    const widgets = graphWidgets.value.get(graphId)
-    if (widgets) {
-      for (const [id, entity] of widgets) {
-        if (entity.state.nodeId !== nodeId) continue
-        widgets.delete(id)
-      }
-      if (widgets.size === 0) graphWidgets.value.delete(graphId)
-    }
-
-    const widgetOrders = graphNodeWidgetOrders.value.get(graphId)
-    widgetOrders?.delete(nodeId)
-    if (widgetOrders?.size === 0) graphNodeWidgetOrders.value.delete(graphId)
+    clearNodeScoped(graphWidgets.value, graphId, nodeId)
+    clearNodeScoped(graphNodeWidgetOrders.value, graphId, nodeId)
   }
 
   function clearGraph(graphId: UUID): void {

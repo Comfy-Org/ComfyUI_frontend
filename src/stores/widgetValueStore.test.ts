@@ -866,6 +866,30 @@ describe('useWidgetValueStore', () => {
       expect(store.getNodeWidgetIds(graphA, toNodeId('node-1'))).toEqual([])
       expect(store.getWidget(sibling)?.value).toBe(2)
     })
+
+    it('clearNode removes a retained widget that left the node order', () => {
+      const store = useWidgetValueStore()
+      store.registerWidget(seedA, state('number', 1))
+      store.removeNodeWidgetOrder(seedA)
+
+      store.clearNode(graphA, toNodeId('node-1'))
+
+      expect(store.getWidget(seedA)).toBeUndefined()
+    })
+
+    it('clearNode does not visit the widgets of other nodes', () => {
+      const store = useWidgetValueStore()
+      const sibling = widgetId(graphA, toNodeId('node-2'), 'seed')
+      const siblingState = store.registerWidget(sibling, state('number', 2))!
+      const readNodeId = vi.fn(() => toNodeId('node-2'))
+      Object.defineProperty(siblingState, 'nodeId', { get: readNodeId })
+      store.registerWidget(seedA, state('number', 1))
+
+      store.clearNode(graphA, toNodeId('node-1'))
+
+      expect(store.getWidget(seedA)).toBeUndefined()
+      expect(readNodeId).not.toHaveBeenCalled()
+    })
   })
 
   describe('un-keyable widget ids', () => {
