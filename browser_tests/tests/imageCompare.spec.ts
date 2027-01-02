@@ -330,6 +330,72 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       .toBeCloseTo(positionWhileInside, 0)
   })
 
+  test('Dragging across the comparison moves the slider without moving the node', async ({
+    comfyPage
+  }) => {
+    await setSavedImages(comfyPage, {
+      beforeImages: [testImage('Before', '#c00')],
+      afterImages: [testImage('After', '#00c')]
+    })
+    const node = comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+    const handle = node.getByRole('presentation')
+    const viewport = node.getByTestId(TestIds.imageCompare.viewport)
+    await waitForImagesLoaded(viewport)
+    const nodeBoxBefore = await node.boundingBox()
+    const box = await viewport.boundingBox()
+    if (!nodeBoxBefore || !box) throw new Error('Node layout not ready')
+
+    await moveToPercentage(comfyPage.page, viewport, 25)
+    await comfyPage.page.mouse.down()
+    await comfyPage.page.mouse.move(
+      box.x + box.width * 0.75,
+      box.y + box.height / 2,
+      { steps: 10 }
+    )
+    await comfyPage.page.mouse.up()
+    await comfyPage.nextFrame()
+
+    await expect
+      .poll(() =>
+        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+      )
+      .toBeCloseTo(75, 0)
+    await expect
+      .poll(() => node.boundingBox().then((b) => [b?.x, b?.y]))
+      .toEqual([nodeBoxBefore.x, nodeBoxBefore.y])
+  })
+
+  test('Touch-dragging across the comparison moves the slider without moving the node', async ({
+    comfyPage
+  }) => {
+    await setSavedImages(comfyPage, {
+      beforeImages: [testImage('Before', '#c00')],
+      afterImages: [testImage('After', '#00c')]
+    })
+    const node = comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+    const handle = node.getByRole('presentation')
+    const viewport = node.getByTestId(TestIds.imageCompare.viewport)
+    await waitForImagesLoaded(viewport)
+    const nodeBoxBefore = await node.boundingBox()
+    const box = await viewport.boundingBox()
+    if (!nodeBoxBefore || !box) throw new Error('Node layout not ready')
+
+    await comfyPage.canvasOps.panWithTouch(
+      { x: box.width / 2, y: 0 },
+      { x: box.x + box.width / 4, y: box.y + box.height / 2 },
+      10
+    )
+
+    await expect
+      .poll(() =>
+        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+      )
+      .toBeCloseTo(75, 0)
+    await expect
+      .poll(() => node.boundingBox().then((b) => [b?.x, b?.y]))
+      .toEqual([nodeBoxBefore.x, nodeBoxBefore.y])
+  })
+
   test('Slider position clamps to 0-100% range at container edges', async ({
     comfyPage,
   }) => {
