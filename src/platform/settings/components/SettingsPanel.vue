@@ -9,6 +9,7 @@
   </div>
   <NoResultsPlaceholder
     v-else
+    data-part="settings-panel"
     icon="icon-[lucide--search]"
     :title="$t('g.noResultsFound')"
     :message="$t('g.searchFailedMessage')"
