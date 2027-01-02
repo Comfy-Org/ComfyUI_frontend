@@ -127,8 +127,8 @@ import {
 
 import { canvasClass } from './canvas/canvasClassAccess'
 import { getNodeInputOnPos, getNodeOutputOnPos } from './canvas/measureSlots'
+import { connect } from './connectCompat'
 import {
-  connect,
   connectFloatingReroute,
   connectSlots,
   disconnectInput,
