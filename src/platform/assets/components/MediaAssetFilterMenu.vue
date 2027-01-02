@@ -135,6 +135,12 @@
 </template>
 
 <script setup lang="ts">
+import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
+import { menuItemClass } from '@comfyorg/design-system/lib/menu/menuStyles'
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
+import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
+import MenuSub from '@comfyorg/design-system/menu/MenuSub'
+import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItemIndicator,
@@ -142,19 +148,13 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSubTrigger,
 } from 'reka-ui'
-import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
-import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
-import MenuSub from '@comfyorg/design-system/menu/MenuSub'
-import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { menuItemClass } from '@comfyorg/design-system/lib/menu/menuStyles'
 import {
   dateFilterOptions,
   mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
-import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
   required: true,

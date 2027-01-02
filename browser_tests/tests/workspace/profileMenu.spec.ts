@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { PERSONAL_WORKSPACE_NAME } from '@e2e/fixtures/data/workspaceSwitcher'
 import { hostSessionPartnerNodeTest as test } from '@e2e/fixtures/hostSessionPartnerNodeFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Profile menu', { tag: '@auth' }, () => {
   const longName = 'AlexandriaMontgomeryWellingtonFitzgeraldHarringtonThompson'

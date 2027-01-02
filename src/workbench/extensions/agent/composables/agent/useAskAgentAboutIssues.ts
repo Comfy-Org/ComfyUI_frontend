@@ -1,13 +1,12 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 export function useAskAgentAboutIssues() {

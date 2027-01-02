@@ -1,17 +1,16 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
-
-import {
-  deleteSkillPack as deleteSkillPackApi,
-  SkillPacksApiError,
-} from '@/platform/skills/api/skillsApi'
 import {
   skillFetchReporting,
   skillPacksReporting,
 } from '@/platform/skills/api/skillPacksReporting'
+import {
+  deleteSkillPack as deleteSkillPackApi,
+  SkillPacksApiError,
+} from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
 

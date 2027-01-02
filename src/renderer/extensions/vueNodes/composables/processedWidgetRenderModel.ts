@@ -1,11 +1,19 @@
+import type { NodeError } from '@comfyorg/api-client/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
-import type { NodeError } from '@comfyorg/api-client/types'
 
-import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type {
   WidgetGridItem,
   WidgetSlotMetadata,
@@ -13,30 +21,22 @@ import type {
 import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
+import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
 import {
   setWidgetValue,
   widgetErrorTarget,
   widgetSpec,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetErrorTarget } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
+import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   stripGraphPrefix,
   useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   executionIdFromState,
   getNodeByState,

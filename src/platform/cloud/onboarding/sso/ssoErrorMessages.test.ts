@@ -1,6 +1,5 @@
-import { assert, describe, expect, it } from 'vitest'
-
 import { readSsoError } from '@comfyorg/account-core/sso'
+import { assert, describe, expect, it } from 'vitest'
 
 import { SSO_ERROR_MESSAGE_KEY } from '@/platform/cloud/onboarding/sso/ssoErrorMessages'
 import { testI18n } from '@/utils/__tests__/testI18n'

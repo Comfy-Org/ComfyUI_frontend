@@ -1,17 +1,16 @@
-import { render, screen } from '@testing-library/vue'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { TooltipProvider } from 'reka-ui'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import { i18n } from '@/i18n'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 import JobDetailsPopover from './JobDetailsPopover.vue'
 

@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   TEMPLATE_NODE_IDS,
   TEMPLATE_NODE_POSITIONS,
@@ -9,6 +7,7 @@ import {
   nodeVisibility,
 } from '@e2e/fixtures/helpers/AgentEmptyCanvasFramingHarness'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent batch on an empty canvas',

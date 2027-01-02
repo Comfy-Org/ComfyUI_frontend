@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
+import type { AssetMetadata } from '@comfyorg/assets-core/schema'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   Asset,
   AssetCreated,
@@ -10,10 +9,12 @@ import {
   countAssetRequestsByTag,
   createCloudAssetsFixture,
 } from '@e2e/fixtures/assetApiFixture'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   cleanupFakeModel,
   loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
 import {
   NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
   expectNoMissingModelUi,
@@ -22,11 +23,8 @@ import {
   selectSectionAssetPromotedModel,
   selectVueAssetPromotedModel,
 } from '@e2e/fixtures/utils/promotedMissingModel'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
-
-import type { AssetMetadata } from '@comfyorg/assets-core/schema'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const WORKFLOW = 'missing/nested_subgraph_installed_model'
 const IMPORT_SECTIONS_WORKFLOW = 'missing/cloud_missing_model_import_sections'

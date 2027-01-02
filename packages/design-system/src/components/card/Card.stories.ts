@@ -1,6 +1,6 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import Button from '@comfyorg/design-system/button/Button'
 import Card from './Card.vue'
 import CardFooter from './CardFooter.vue'
 import CardHeader from './CardHeader.vue'

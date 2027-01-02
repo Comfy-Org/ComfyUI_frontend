@@ -106,14 +106,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type {
   AddCreditsRefusal,
   AddCreditsTranslate,
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import AddCreditsNotice from './AddCreditsNotice.vue'
 import type { AddCreditsFormat, AddCreditsUi } from './addCreditsPresentation'

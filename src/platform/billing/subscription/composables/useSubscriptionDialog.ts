@@ -1,41 +1,42 @@
-import { useDialogService } from '@/services/dialogService'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getStopDiscountedMonthlyUsd,
   mapApiTeamCreditStops,
 } from '@comfyorg/account-ui/billing/catalog'
-import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type {
   SubscriptionCheckoutSelection,
   SubscriptionDialogOptions,
 } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import {
   navigateToPlatformPlans,
   openPlatformPlans,
 } from '@/platform/billing/openPlatformPlans'
-import { t } from '@/i18n'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
-import { provideSubscriptionDialog } from '@/platform/billing/subscription/composables/subscriptionDialogAccess'
-import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { provideSubscriptionDialog } from '@/platform/billing/subscription/composables/subscriptionDialogAccess'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
+import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   clearPendingSubscriptionCheckout,
   clearPendingSubscriptionCheckoutIfTerminal,
   getPendingSubscriptionCheckout,
 } from '@/platform/billing/utils/pendingSubscriptionCheckout'
 import type { PendingSubscriptionCheckout } from '@/platform/billing/utils/pendingSubscriptionCheckout'
+import { isCloud } from '@/platform/distribution/types'
+import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { useDialogService } from '@/services/dialogService'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'subscription-required'
 

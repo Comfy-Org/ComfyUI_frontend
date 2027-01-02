@@ -26,6 +26,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import CustomDeploymentCard from '@/platform/workspace/components/CustomDeploymentCard.vue'
 import SwitchDeploymentCard from '@/platform/workspace/components/SwitchDeploymentCard.vue'
@@ -47,11 +48,10 @@ import {
   trackDeploymentLinkClicked,
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
-import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
+import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
-import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import {
   answersForWorkflow,
   canSwitchTo,

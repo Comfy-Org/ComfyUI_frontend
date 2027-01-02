@@ -1,23 +1,22 @@
+import type { RenewalInvoice } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import type {
-  BillingPortalOutcome,
-  SubscriptionInfo,
-} from '@/platform/billing/composables/types'
-import type { RenewalInvoice } from '@comfyorg/billing-core'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   canManageBillingFact,
   paymentRecoveryAvailableFact,
   runWorkflowsDenialFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type {
+  BillingPortalOutcome,
+  SubscriptionInfo,
+} from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogService } from '@/services/dialogService'

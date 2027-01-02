@@ -152,12 +152,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import ModelAvailabilityHint from '@/platform/assets/components/ModelAvailabilityHint.vue'
 import UploadModelDestination from '@/platform/assets/components/UploadModelDestination.vue'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
@@ -165,7 +166,6 @@ import type {
   ModelFileUpload,
   UploadDestination,
 } from '@/platform/assets/composables/useUploadModelFile'
-import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 const {
   state,

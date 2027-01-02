@@ -1,20 +1,20 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import log from 'loglevel'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import {
   getSelectedLinkIds,
   selectLinksInMarquee,
   selectSlotLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
+import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import enMain from '@/locales/en/main.json' with { type: 'json' }
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

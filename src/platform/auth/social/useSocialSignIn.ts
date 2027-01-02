@@ -1,8 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { UserCredential } from 'firebase/auth'
 import { onScopeDispose } from 'vue'
 
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { SocialSignInOptions } from '@/platform/auth/stores/authStore'
 
 type SocialSignIn = (

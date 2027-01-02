@@ -45,10 +45,9 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { useDropZone } from '@vueuse/core'
 import { ref } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { error, fileOnly = false } = defineProps<{
   error?: string

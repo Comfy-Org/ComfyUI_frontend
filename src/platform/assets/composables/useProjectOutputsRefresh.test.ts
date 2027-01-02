@@ -1,13 +1,13 @@
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
-import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import {
   PROJECT_OUTPUTS_REFRESH_MS,
   useProjectOutputsRefresh,
 } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { api } from '@/scripts/api'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PagedList } from '@/utils/pagedList'
 
 vi.mock(import('@/scripts/api'))

@@ -1,11 +1,10 @@
-import { render, screen, within } from '@testing-library/vue'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { createSharedComposable } from '@vueuse/core'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, onScopeDispose, ref } from 'vue'
-
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import { i18n } from '@/i18n'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'

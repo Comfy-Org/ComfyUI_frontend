@@ -1,10 +1,12 @@
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { Settings } from '@comfyorg/settings-core/types'
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { cloneDeep } from 'es-toolkit'
-import userEvent from '@testing-library/user-event'
-import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import {
   LGraphNode,
@@ -13,8 +15,6 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import NodeTooltip from './NodeTooltip.vue'

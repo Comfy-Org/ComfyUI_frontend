@@ -1,8 +1,7 @@
-import { computed } from 'vue'
-import type { Ref } from 'vue'
-
 import type { BillingEntry, ReturnTarget } from '@comfyorg/billing-contract'
 import { buildReturnUrl } from '@comfyorg/billing-contract'
+import { computed } from 'vue'
+import type { Ref } from 'vue'
 
 import type { CheckoutPage } from '@/checkout/checkoutPage'
 import { platformBillingUrl, platformPlansUrl } from '@/checkout/platformLinks'

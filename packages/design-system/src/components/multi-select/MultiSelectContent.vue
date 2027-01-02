@@ -101,6 +101,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
+import {
+  selectContentClass,
+  selectEmptyMessageClass,
+  selectItemVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { FocusOutsideEvent } from 'reka-ui'
 import {
   ComboboxContent,
@@ -115,18 +125,6 @@ import {
 } from 'reka-ui'
 import { computed } from 'vue'
 import type { StyleValue } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
-
-import {
-  selectContentClass,
-  selectEmptyMessageClass,
-  selectItemVariants,
-  stopEscapeToDocument,
-} from '@comfyorg/design-system/select.variants'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   options,

@@ -1,13 +1,13 @@
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   inputSpecTree,
   ownSlotTypes,
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { InputSpec } from '@comfyorg/object-info-parser'
 
 interface BadSpecScenario {
   name: string

@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
-import { sessionBillingScopeSource } from './billingScope'
+
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
   BillingTransport,
 } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
 import type {
   BillingOperationLifecycleOptions,
   BillingOperationTelemetryEvent,

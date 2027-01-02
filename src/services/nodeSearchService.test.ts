@@ -1,9 +1,9 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { NodeSearchService } from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { NodeSearchService } from '@/services/nodeSearchService'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (

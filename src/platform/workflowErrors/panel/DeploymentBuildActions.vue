@@ -56,14 +56,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
-import Button from '@comfyorg/design-system/button/Button'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import { DEPLOYMENT_LISTING_FOCUS_RETRY_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'

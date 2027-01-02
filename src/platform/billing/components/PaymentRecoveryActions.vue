@@ -13,11 +13,11 @@
 </template>
 
 <script setup lang="ts">
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import Button from '@comfyorg/design-system/button/Button'
+import type { PaymentRecoverySurface } from '@comfyorg/telemetry/types'
 import { computed, shallowRef } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
-import type { PaymentRecoverySurface } from '@comfyorg/telemetry/types'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { paymentRecoveryChoices } from '@/platform/billing/utils/paymentRecoveryChoices'
 import type { PaymentRecoveryAction } from '@/platform/billing/utils/paymentRecoveryChoices'

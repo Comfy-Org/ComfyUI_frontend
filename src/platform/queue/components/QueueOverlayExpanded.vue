@@ -64,31 +64,31 @@
 </template>
 
 <script setup lang="ts">
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  heldJobsReason,
+  trackHeldJobsEvent,
+} from '@/platform/queue/components/heldJobsTelemetry'
+import type { JobTab } from '@/platform/queue/composables/jobTabs'
+import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
+import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import type {
   JobGroup,
   JobListItem,
   JobSortMode,
 } from '@/platform/queue/presentation/queueDisplay'
-import type { JobTab } from '@/platform/queue/composables/jobTabs'
-import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
-import {
-  heldJobsReason,
-  trackHeldJobsEvent,
-} from '@/platform/queue/components/heldJobsTelemetry'
-import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
-import QueueOverlayHeader from './QueueOverlayHeader.vue'
-import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import HeldJobsCard from './job/HeldJobsCard.vue'
+import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
+import QueueOverlayHeader from './QueueOverlayHeader.vue'
 
 const { displayedJobGroups } = defineProps<{
   headerTitle: string

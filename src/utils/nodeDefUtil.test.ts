@@ -1,6 +1,3 @@
-import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
-
 import type {
   ComboInputSpec,
   ComboInputSpecV2,
@@ -8,6 +5,9 @@ import type {
   InputSpec,
   IntInputSpec,
 } from '@comfyorg/object-info-parser'
+import { fromAny } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
+
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 
 describe('nodeDefUtil', () => {

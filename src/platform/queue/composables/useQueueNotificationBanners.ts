@@ -1,15 +1,15 @@
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-
-import { api } from '@/scripts/api'
 import type {
   PromptQueuedEventPayload,
   PromptQueueingEventPayload,
 } from '@comfyorg/api-client/ComfyApi'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { resultItemUrlWithTimestamp } from '@/utils/resultItemUrl'
 import { isImageResult } from '@comfyorg/api-client/results/resultItem'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+
 import { jobStateFromTask } from '@/platform/queue/presentation/queueDisplay'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
+import { resultItemUrlWithTimestamp } from '@/utils/resultItemUrl'
 
 const BANNER_DISMISS_DELAY_MS = 4000
 const MAX_COMPLETION_THUMBNAILS = 2

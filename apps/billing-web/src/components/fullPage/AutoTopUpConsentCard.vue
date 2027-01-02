@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 
 import type { AutoTopUpConsent } from '@/checkout/topupRequest'
 

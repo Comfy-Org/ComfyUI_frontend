@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
-
 import type {
   TurnstileApi,
   TurnstileRenderOptions,
 } from '@comfyorg/account-core/turnstileScript'
+import { render, screen } from '@testing-library/vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+
 import TurnstileWidget from './TurnstileWidget.vue'
 
 function fakeTurnstile() {

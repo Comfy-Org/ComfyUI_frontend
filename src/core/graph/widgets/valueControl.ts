@@ -1,9 +1,10 @@
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
-import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
-import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
-import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+
 import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { isComboWidget } from '@/lib/litegraph/src/litegraph'
+import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
+import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'

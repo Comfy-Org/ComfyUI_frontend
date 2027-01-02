@@ -1,7 +1,6 @@
+import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
-
-import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
 
 import { CLOUD_BASE_URL, STRIPE_PUBLISHABLE_KEY } from '@/config/env'
 

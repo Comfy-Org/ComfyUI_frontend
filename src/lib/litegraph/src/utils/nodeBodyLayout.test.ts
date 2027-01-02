@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
+import { describe, expect, it } from 'vitest'
 
 import { layoutNodeBody } from './nodeBodyLayout'
 

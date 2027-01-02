@@ -6,13 +6,13 @@ import type { DetachedWindowAPI } from 'happy-dom'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
+import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import {
   markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph,
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
-import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
-import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import { useApp } from '@/scripts/appInstance'
 
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))

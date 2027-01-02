@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { FakeWebSessionEndpoint, FakeWebSessionState } from '#/testing'
 import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
+
 import { deferred } from './__fixtures__/sessionFakes'
 import type {
   CrossTabRefreshPort,

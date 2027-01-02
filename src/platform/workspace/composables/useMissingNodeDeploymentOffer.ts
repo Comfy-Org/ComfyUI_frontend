@@ -4,11 +4,11 @@ import { useI18n } from 'vue-i18n'
 
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
+import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import {
   switchToDeployment,
   useDeploymentSwitchGuard,
 } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
-import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 

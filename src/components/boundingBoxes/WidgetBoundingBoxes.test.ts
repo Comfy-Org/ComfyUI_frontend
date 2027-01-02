@@ -1,16 +1,17 @@
-/* oxlint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-user-event */
-import { fireEvent, render, screen, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import BoundingBoxesEditor from './BoundingBoxesEditor.vue'
-import WidgetBoundingBoxes from './WidgetBoundingBoxes.vue'
-import boundingBoxes from '@/locales/en/main.json'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IWidgetBoundingBoxesOptions } from '@comfyorg/graph-model/widgets'
+import userEvent from '@testing-library/user-event'
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-user-event */
+import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import boundingBoxes from '@/locales/en/main.json'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+
+import BoundingBoxesEditor from './BoundingBoxesEditor.vue'
+import WidgetBoundingBoxes from './WidgetBoundingBoxes.vue'
 
 const { appState } = vi.hoisted(() => {
   const appState: { node: unknown } = { node: null }

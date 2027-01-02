@@ -1,8 +1,5 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { WebSocketRoute } from '@playwright/test'
-
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   agentTest,
   BLANK_WORKFLOW,
@@ -11,7 +8,6 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
@@ -31,6 +27,8 @@ import {
 } from '@e2e/fixtures/data/agent/agentStageFrames'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { WebSocketRoute } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 const canvasTextProbeKey = '__comfyE2eCanvasTextProbe'

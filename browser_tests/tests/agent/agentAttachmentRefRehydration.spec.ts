@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import type {
   AgentMessage,
   AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentTurnAccepted } from '@comfyorg/ingest-types/zod'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-
 import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 import {
   BARE_DIGEST,
@@ -21,9 +16,13 @@ import {
   sendTurn,
   serveHistory,
 } from '@e2e/fixtures/helpers/agentAttachmentRehydration'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 

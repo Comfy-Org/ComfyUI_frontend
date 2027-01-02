@@ -1,3 +1,4 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
@@ -7,7 +8,6 @@ import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
 } from '@/types/widgetVisibility'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 export type NodeWidgetsList = Array<{ node: LGraphNode; widget: IBaseWidget }>
 export type NodeWidgetsListList = Array<{

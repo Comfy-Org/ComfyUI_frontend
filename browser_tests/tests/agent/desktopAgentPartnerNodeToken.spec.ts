@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
-
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConsentFixture'
 import { AGENT_COACH_SEEN_KEY } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 const PARTNER_NODE_TOKEN_HEADER = 'x-comfy-partner-node-token'
 

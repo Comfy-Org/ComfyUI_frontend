@@ -1,11 +1,10 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'

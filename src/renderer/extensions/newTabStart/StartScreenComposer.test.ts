@@ -1,10 +1,10 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import type { Component } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { i18n } from '@/i18n'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'

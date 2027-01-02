@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -14,6 +11,8 @@ import {
   recordMeasurement,
 } from '@e2e/fixtures/utils/perfReporter'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 const PAN_STEPS = 60
 const ZOOM_STEPS = 40

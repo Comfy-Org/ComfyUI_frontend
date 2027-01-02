@@ -1,11 +1,11 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { startModelNodeDragFromAsset } from '@/platform/assets/integration/startModelNodeDragFromAsset'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 

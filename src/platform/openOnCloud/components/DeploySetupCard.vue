@@ -106,25 +106,25 @@
 </template>
 
 <script setup lang="ts">
-import { injectDialogRootContext } from 'reka-ui'
-import { computed, onScopeDispose, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import type { ComponentProps } from 'vue-component-type-helpers'
-
-import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Video from '@comfyorg/design-system/media/Video'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { injectDialogRootContext } from 'reka-ui'
+import { computed, onScopeDispose, ref } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch'
-import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
+import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
+import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import {
   platformSurfaceLink,

@@ -1,5 +1,4 @@
 import type { SubscribeInput } from '@comfyorg/account-core/billing'
-
 import type { SubscribeOptions } from '@comfyorg/billing-core'
 
 export function subscribeInputFrom(

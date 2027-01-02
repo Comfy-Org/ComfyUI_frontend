@@ -1,6 +1,3 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import type {
   AddCreditsAmount,
   AddCreditsEvent,
@@ -18,6 +15,8 @@ import {
   startAddCredits,
   viewAddCreditsAmount,
 } from '@comfyorg/account-core/billing'
+import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 import type { AddCreditsAutoTopUpRequest } from './useAddCreditsAutoTopUp'
 

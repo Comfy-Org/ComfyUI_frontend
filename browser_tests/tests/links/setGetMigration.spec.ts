@@ -1,11 +1,9 @@
-import { mergeTests } from '@playwright/test'
-import { mapKeys } from 'es-toolkit'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test as linkVisibilityTest } from '@e2e/fixtures/linkVisibilityFixture'
 import { test as migrationTest } from '@e2e/fixtures/setGetMigrationFixture'
+import { mergeTests } from '@playwright/test'
+import { mapKeys } from 'es-toolkit'
 
 const test = mergeTests(migrationTest, linkVisibilityTest)
 

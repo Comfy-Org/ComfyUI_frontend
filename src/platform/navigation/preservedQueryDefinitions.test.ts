@@ -1,13 +1,13 @@
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   clearPreservedQuery,
   getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
-import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
-import { beforeEach, describe, expect, it } from 'vitest'
-
-import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 
 const registered = new Map(
   PRESERVED_QUERY_DEFINITIONS.map((definition) => [

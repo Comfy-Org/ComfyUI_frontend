@@ -1,11 +1,10 @@
-import { v4 as uuidv4 } from 'uuid'
-
 import type {
   AgentComposerDropReason,
   AgentInputMethod,
 } from '@comfyorg/telemetry/types'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { v4 as uuidv4 } from 'uuid'
 
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { GateHoldSnapshot } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -13,13 +12,14 @@ import type {
   PendingSentAttachment,
   UserAttachment,
 } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { promptSkillCount } from '@/workbench/extensions/agent/utils/composerPrompt'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
+
+import { draftKeyForOrigin } from './useAgentChatDrafts'
 import type { SelectedNode, useCanvasSelection } from './useCanvasSelection'
 import { selectedNodeKey } from './useCanvasSelection'
-import { draftKeyForOrigin } from './useAgentChatDrafts'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 
 export type DraftSendOutcome = 'sent' | 'withdrawn' | 'failed'
 

@@ -1,9 +1,9 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { applyTextReplacements } from '@/utils/searchAndReplace'
 
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
+import { applyTextReplacements } from '@/utils/searchAndReplace'
 
 const saveNodeTypes = new Set([
   'SaveImage',

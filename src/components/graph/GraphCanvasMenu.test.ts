@@ -1,9 +1,9 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

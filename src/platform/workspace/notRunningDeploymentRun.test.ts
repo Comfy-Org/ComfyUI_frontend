@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type {
   WorkspaceDeployment,
   WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'

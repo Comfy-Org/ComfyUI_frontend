@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { MessageEnvelope } from './messageArbiter'
@@ -6,7 +7,6 @@ import { createAttemptTracker } from './messageLifecycle'
 import type { LifecycleEvent } from './messageLifecycle'
 import { createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const NOW = Date.UTC(2026, 11, 2, 12)
 const DAY = '2026-12-02'

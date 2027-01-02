@@ -1,8 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentTest as test,
   bootAgentApp,
@@ -10,6 +5,10 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { OnboardingCoachmarks } from '@e2e/fixtures/components/Tour'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
 
 const GETTING_STARTED_TITLE = enMessages.gettingStarted.title

@@ -2,6 +2,7 @@ import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT,
 } from '#/telemetry'
+
 import type {
   BillingFailure,
   BillingResult,
@@ -47,15 +48,15 @@ import {
   validateActionUrl,
 } from './operationState'
 import type { PaymentFrictionSignal } from './paymentFriction'
-import type {
-  CheckoutHostedStep,
-  CheckoutRedirectNavigation,
-} from './telemetry/checkoutRedirectEvent'
-import type { CheckoutMethodKind } from './telemetry/checkoutJourney'
 import { paymentFrictionBetween } from './paymentFriction'
 import { selectBillingPresentation } from './presentation'
 import { readValidatedBillingResponse } from './sharedRead'
 import type { BillingStatusData, BillingStatusReader } from './status'
+import type { CheckoutMethodKind } from './telemetry/checkoutJourney'
+import type {
+  CheckoutHostedStep,
+  CheckoutRedirectNavigation,
+} from './telemetry/checkoutRedirectEvent'
 
 function isStillSettling(state: BillingOperationState): boolean {
   return (

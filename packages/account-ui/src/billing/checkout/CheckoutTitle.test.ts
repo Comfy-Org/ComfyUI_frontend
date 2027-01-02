@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest'
 import type { Component } from 'vue'
 import { defineComponent, h } from 'vue'
 
+import { checkoutCopy, creatorPlan, successCopy } from './__fixtures__/copy'
+import { exactPreview, plan } from './__fixtures__/preview'
 import CheckoutSubscribeConfirm from './CheckoutSubscribeConfirm.vue'
 import CheckoutSuccess from './CheckoutSuccess.vue'
 import CheckoutTransitionConfirm from './CheckoutTransitionConfirm.vue'
-import { checkoutCopy, creatorPlan, successCopy } from './__fixtures__/copy'
-import { exactPreview, plan } from './__fixtures__/preview'
 
 describe('CheckoutTitle', () => {
   it.for<{ step: string; component: Component; props: object; name: string }>([

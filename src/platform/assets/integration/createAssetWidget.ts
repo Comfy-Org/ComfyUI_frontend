@@ -1,19 +1,19 @@
-import { fromZodError } from 'zod-validation-error'
-
-import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IWidgetAssetOptions,
-} from '@comfyorg/graph-model/widgets'
-import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
+import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import {
   assetFilenameSchema,
   assetItemSchema,
 } from '@comfyorg/assets-core/schema'
+import type {
+  IBaseWidget,
+  IWidgetAssetOptions,
+} from '@comfyorg/graph-model/widgets'
+import { fromZodError } from 'zod-validation-error'
+
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 
 type WidgetWithNode = IBaseWidget & { node: LGraphNode }
 

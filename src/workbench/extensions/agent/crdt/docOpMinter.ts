@@ -1,27 +1,35 @@
-import { toRaw } from 'vue'
 import type {
   NodeId as WireNodeId,
   PromotedHostWrite,
   SubgraphDefinition,
   WorkflowNode,
 } from '@comfyorg/comfy-multi-player'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
+import { toRaw } from 'vue'
 
+import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
   documentInputIndex,
   documentInputSlot,
 } from '@/core/graph/widgets/documentSlots'
-import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
+import {
+  getNodeWidgetValue,
+  setNodeWidgetValue,
+} from '@/core/graph/widgets/nodeWidgetValues'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
-import {
-  getNodeWidgetValue,
-  setNodeWidgetValue,
-} from '@/core/graph/widgets/nodeWidgetValues'
 import {
   onGraphIntent,
   withGraphIntentSource,
@@ -30,25 +38,17 @@ import type {
   GraphIntentEvent,
   NodeFieldWrite,
 } from '@/lib/litegraph/src/graphIntents'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { onGraphRestored } from '@/scripts/graphRestore'
 import type { GraphRestore } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { DynamicComboSelection } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import {
   findNodeInHierarchy,
   findSubgraphByUuid,
@@ -56,21 +56,21 @@ import {
   traverseSubgraphPath,
 } from '@/utils/graphTraversalUtil'
 
-import type { GraphOperation } from './graphOperations'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
-import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
+import type { GraphOperation } from './graphOperations'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
   SUBSCRIBE_ACK_TIMEOUT_MS,
 } from './lifecycleTiming'
+import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
+import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
   isValueWidget,
   provenWidgetValuesForm,
   replicatedWidgetValues,
 } from './widgetValuesForm'
-import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export interface DocOpMinterDeps {
   isEnabled(): boolean

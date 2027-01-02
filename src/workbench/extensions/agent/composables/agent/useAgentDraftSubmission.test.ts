@@ -1,15 +1,16 @@
+import type { AgentComposerDropReason } from '@comfyorg/telemetry/types'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
 import type { EffectScope } from 'vue'
 
-import type { AgentComposerDropReason } from '@comfyorg/telemetry/types'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-
-import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
-import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { GateHoldSnapshot } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
+
 import type {
   DraftSendOutcome,
   SubmissionMeta,
@@ -20,7 +21,6 @@ import {
 } from './useAgentDraftSubmission'
 import type { SelectedNode } from './useCanvasSelection'
 import { useCanvasSelection } from './useCanvasSelection'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 
 type ComposerStore = ReturnType<typeof useAgentComposerStore>
 type Send = (

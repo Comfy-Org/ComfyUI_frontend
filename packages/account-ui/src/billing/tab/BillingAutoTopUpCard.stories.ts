@@ -1,17 +1,16 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
-import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
-import BillingAutoTopUpMemberBlock from './BillingAutoTopUpMemberBlock.vue'
-import type { AutoTopUpMemberView } from './autoTopUpMemberView'
 import {
   autoTopUpCardCopy,
   autoTopUpMemberBlockCopy,
   memberView,
 } from './__fixtures__/autoTopUpCopy'
 import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
+import type { AutoTopUpMemberView } from './autoTopUpMemberView'
+import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
+import BillingAutoTopUpMemberBlock from './BillingAutoTopUpMemberBlock.vue'
 
 const meta: Meta<typeof BillingAutoTopUpCard> = {
   title: 'Account UI/Billing/BillingAutoTopUpCard',

@@ -108,6 +108,9 @@
 </template>
 
 <script setup lang="ts">
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { NewTabAction } from '@comfyorg/telemetry/types'
 import {
   onClickOutside,
   until,
@@ -124,9 +127,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { NewTabAction } from '@comfyorg/telemetry/types'
 import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -141,16 +141,16 @@ import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/ag
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import { isFileDrag } from '@/workbench/extensions/agent/utils/attachableFiles'
 
-import StartScreenChips from './StartScreenChips.vue'
-import StartScreenRecentList from './StartScreenRecentList.vue'
-import StartScreenResultRow from './StartScreenResultRow.vue'
-import StartScreenResults from './StartScreenResults.vue'
-import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import type { RecentRow } from './search/recentWorkflows'
 import { useRecentWorkflows } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { resultsAnnouncement, sameTarget } from './search/startScreenResults'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
+import StartScreenChips from './StartScreenChips.vue'
+import StartScreenRecentList from './StartScreenRecentList.vue'
+import StartScreenResultRow from './StartScreenResultRow.vue'
+import StartScreenResults from './StartScreenResults.vue'
+import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import {
   SECTION_LABEL,
   START_SCREEN_COLUMN,

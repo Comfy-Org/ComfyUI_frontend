@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   agentErrorReportTest as test,
   INLINE_DETAILS,
@@ -13,6 +11,7 @@ import {
   readPendingErrorReport,
 } from '@e2e/fixtures/agentErrorReportFixture'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 import { REDACTED } from '@/platform/telemetry/redact'
 

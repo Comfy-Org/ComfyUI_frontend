@@ -1,13 +1,13 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { useComfyRegistryService } from '@/services/comfyRegistryService'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { useErrorGroups } from './useErrorGroups'
 vi.mock(import('@/services/comfyRegistryService'), () => ({

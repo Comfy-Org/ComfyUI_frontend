@@ -28,15 +28,22 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-import { onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-
+import Button from '@comfyorg/design-system/button/Button'
 import LayerEditorCanvas from '@comfyorg/layer-editor-ui/LayerEditorCanvas'
 import LayerEditorToolbar from '@comfyorg/layer-editor-ui/LayerEditorToolbar'
 import LayerPanel from '@comfyorg/layer-editor-ui/LayerPanel'
 import LayerPropertiesPanel from '@comfyorg/layer-editor-ui/LayerPropertiesPanel'
-import Button from '@comfyorg/design-system/button/Button'
+import {
+  isTextEditingTarget,
+  useLayerEditorSession,
+} from '@comfyorg/layer-editor/vue'
+import { useEventListener } from '@vueuse/core'
+import { onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useLayerEditorExport } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
 import {
   saveCompositorLayerState,
@@ -44,13 +51,6 @@ import {
 } from '@/renderer/extensions/layerEditor/compositor/compositorSave'
 import { loadCompositorSession } from '@/renderer/extensions/layerEditor/compositor/compositorSession'
 import { useCompositorAutoSave } from '@/renderer/extensions/layerEditor/compositor/useCompositorAutoSave'
-import {
-  isTextEditingTarget,
-  useLayerEditorSession,
-} from '@comfyorg/layer-editor/vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 const { node, mode = 'images' } = defineProps<{

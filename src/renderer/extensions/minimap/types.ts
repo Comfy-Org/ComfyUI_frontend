@@ -1,11 +1,11 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   Size2D,
   MinBounds,
   Bounds,
   PanZoom,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 import type { ResolvedMinimapNodeDecoration } from '@/platform/canvas/minimapDecorationRegistry'
 

@@ -1,7 +1,3 @@
-import type { Locator, Page, Request } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { cloudAppExpect, cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import {
   CONSENT_LOGIN_REQUIRED,
@@ -9,6 +5,9 @@ import {
 } from '@e2e/fixtures/data/oauthConsent'
 import { APP_URL } from '@e2e/fixtures/utils/cloudAppSetup'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
+import type { Locator, Page, Request } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const CONSENT_COPY = enMessages.oauth.consent
 const SPA_DOCUMENT_ROUTES = ['**/cloud/oauth/consent?**', '**/cloud/login?**']

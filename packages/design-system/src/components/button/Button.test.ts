@@ -1,10 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
 import Button from '@comfyorg/design-system/button/Button'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('Button', () => {
   it('renders slot content inside a button by default', () => {

@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, shallowRef } from 'vue'
 
@@ -13,7 +14,6 @@ import { useGapDragSession } from '@/components/graph/selectionGrid/useGapDragSe
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 vi.mock(import('@/components/graph/selectionGrid/useSelectionGrid'), {
   spy: true,

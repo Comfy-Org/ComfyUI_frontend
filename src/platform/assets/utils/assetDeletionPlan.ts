@@ -1,14 +1,14 @@
-import { compact, uniqBy } from 'es-toolkit'
-
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
-import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
   getAssetDisplayName,
   getOutputSubfolder,
   getAssetType,
 } from '@comfyorg/assets-core/metadata'
+import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
+import { compact, uniqBy } from 'es-toolkit'
+
+import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 

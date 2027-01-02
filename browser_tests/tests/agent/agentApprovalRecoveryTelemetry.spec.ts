@@ -1,5 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import {
   APPROVAL_RUN_OPTION_ID,
   RUN_APPROVAL_EVENT,
@@ -10,6 +8,7 @@ import {
   hostTelemetryFixture,
 } from '@e2e/fixtures/hostTelemetryFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTurnLockTest, hostTelemetryFixture)
 

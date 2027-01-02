@@ -1,3 +1,4 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import {
   useDocumentVisibility,
   useEventListener,
@@ -8,16 +9,13 @@ import {
 import { computed, watch } from 'vue'
 import type { CSSProperties, ShallowRef } from 'vue'
 
-import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   getMinimapDecorations,
   minimapDecorationRevision,
 } from '@/platform/canvas/minimapDecorationRegistry'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { useExecutionStore } from '@/stores/executionStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import {
   MINIMAP_DECORATION_POP_MS,
@@ -28,6 +26,8 @@ import type {
   MinimapChange,
   MinimapSettingsKey,
 } from '@/renderer/extensions/minimap/types'
+import { useExecutionStore } from '@/stores/executionStore'
+
 import { useMinimapGraph } from './useMinimapGraph'
 import { useMinimapInteraction } from './useMinimapInteraction'
 import { useMinimapSettings } from './useMinimapSettings'

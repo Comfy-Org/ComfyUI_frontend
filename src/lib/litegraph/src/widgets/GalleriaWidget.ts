@@ -1,4 +1,5 @@
 import type { IGalleriaWidget } from '@comfyorg/graph-model/widgets'
+
 import { VueOnlyWidget } from './VueOnlyWidget'
 
 /** This is a widget that only has a Vue widgets implementation */

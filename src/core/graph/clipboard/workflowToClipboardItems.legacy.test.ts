@@ -1,3 +1,7 @@
+import type {
+  ExportedSubgraph,
+  ISerialisedGraph,
+} from '@comfyorg/graph-model/serialisation'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
@@ -5,10 +9,6 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type {
-  ExportedSubgraph,
-  ISerialisedGraph,
-} from '@comfyorg/graph-model/serialisation'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'

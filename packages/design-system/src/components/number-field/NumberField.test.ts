@@ -1,12 +1,11 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-import { defineComponent, ref } from 'vue'
-
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldDecrement from '@comfyorg/design-system/number-field/NumberFieldDecrement'
 import NumberFieldIncrement from '@comfyorg/design-system/number-field/NumberFieldIncrement'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 function renderNumberField(rootAttrs: string, initialValue: number | null) {
   const value = ref(initialValue)

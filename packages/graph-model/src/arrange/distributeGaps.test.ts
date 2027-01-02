@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { evenGap } from './arrange'
-
 import { gapAfterTravel, gapMidpoints, setGap } from './distributeGaps'
 
 const row = [

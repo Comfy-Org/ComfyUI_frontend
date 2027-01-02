@@ -1,11 +1,4 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import type { AgentMessage } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-
 import {
   agentTest as test,
   bootAgentApp,
@@ -23,10 +16,15 @@ import {
   SINGLE_NEWLINE_ASSETS_MESSAGES,
   SINGLE_NEWLINE_INTRO,
 } from '@e2e/fixtures/data/agent/agentLabeledAssetPreviews'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 async function bootLabeledAssetsThread(
   page: Page,

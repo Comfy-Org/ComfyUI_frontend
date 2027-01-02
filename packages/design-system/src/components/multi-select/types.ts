@@ -1,6 +1,5 @@
-import type { StyleValue } from 'vue'
-
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import type { StyleValue } from 'vue'
 
 export type MultiSelectProps = MultiSelectBaseProps &
   (

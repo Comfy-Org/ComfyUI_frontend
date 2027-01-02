@@ -1,5 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { expect, it, vi } from 'vitest'
+
 import { forwardDesktopRunImageOutput } from './desktopRunImageOutput'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))

@@ -1,8 +1,7 @@
+import { agentAttachedWorkflowImportTest as test } from '@e2e/tests/agent/agentAttachedWorkflowImportFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentAttachedWorkflowImportTest as test } from '@e2e/tests/agent/agentAttachedWorkflowImportFixture'
 
 test(
   'imports an attached workflow into the Agent result without replacing the active canvas',

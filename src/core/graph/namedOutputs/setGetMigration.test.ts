@@ -1,18 +1,17 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useOutputNameStore } from '@/stores/outputNameStore'
 

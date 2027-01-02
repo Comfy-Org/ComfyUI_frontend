@@ -1,3 +1,9 @@
+import type {
+  FilterOption,
+  OwnershipFilterOption,
+  OwnershipOption,
+} from '@comfyorg/assets-core/filtering'
+import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
   render,
@@ -5,17 +11,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type {
-  FilterOption,
-  OwnershipFilterOption,
-  OwnershipOption,
-} from '@comfyorg/assets-core/filtering'
 
 import FormDropdownMenuActions from './FormDropdownMenuActions.vue'
 import type { LayoutMode, SortOption } from './types'

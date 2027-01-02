@@ -103,20 +103,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
-
-import { downloadFile } from '@/base/common/downloadUtil'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
 import Slider from '@comfyorg/design-system/slider/Slider'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+import { downloadFile } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { createToastId } from '@/types/toastId'
 import { formatTime } from '@/utils/formatUtil'
 import { reloadFailedMedia } from '@/utils/mediaReloadUtil'
 

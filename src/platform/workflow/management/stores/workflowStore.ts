@@ -1,6 +1,22 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  NodeExecutionId,
+  NodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import {
+  createLeafNodeExecutionId,
+  createNodeLocatorId,
+  parseNodeExecutionId,
+  parseNodeLocatorId,
+  tryNormalizeNodeExecutionId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
-import { union } from 'es-toolkit/compat'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createEventHook, until } from '@vueuse/core'
+import { union } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
 import type { Raw } from 'vue'
@@ -8,8 +24,23 @@ import type { Raw } from 'vue'
 import { assert } from '@/base/assert'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
+import type {
+  LGraph,
+  LGraphNode,
+  Subgraph,
+} from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import {
+  areWorkflowIdsEquivalent,
+  ensureWorkflowId,
+  getLegacyWorkflowId,
+} from '@/platform/workflow/core/utils/workflowId'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   clearUnrecoveredDraftPath,
   isProjectSwitching,
@@ -30,46 +61,16 @@ import {
   formatProjectWorkflowError,
   projectWorkflowsApi,
 } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
-import type {
-  LGraph,
-  LGraphNode,
-  Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  areWorkflowIdsEquivalent,
-  ensureWorkflowId,
-  getLegacyWorkflowId,
-} from '@/platform/workflow/core/utils/workflowId'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useDialogService } from '@/services/dialogService'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type {
-  NodeExecutionId,
-  NodeLocatorId,
-} from '@comfyorg/graph-model/nodeIdentification'
-import {
-  createLeafNodeExecutionId,
-  createNodeLocatorId,
-  parseNodeExecutionId,
-  parseNodeLocatorId,
-  tryNormalizeNodeExecutionId,
-} from '@comfyorg/graph-model/nodeIdentification'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
 import { syncEntities } from '@/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
+
 import {
   ComfyWorkflow,
   registerWorkflowRuntime,

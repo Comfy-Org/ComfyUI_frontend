@@ -1,8 +1,7 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { getAssetCategories } from '@comfyorg/assets-core/metadata'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -16,15 +15,16 @@ import {
 } from 'vitest'
 import { nextTick, ref, toValue, watch } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { getAssetCategories } from '@comfyorg/assets-core/metadata'
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
-import { assetService } from '@/platform/assets/services/assetService'
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))

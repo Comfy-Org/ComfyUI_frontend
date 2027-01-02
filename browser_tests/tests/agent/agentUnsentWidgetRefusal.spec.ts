@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import {
   NESTED_INNER_ID,
   agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import { expect } from '@playwright/test'
 
 test.use({
   conversationCase: 'agent-rec-text-only-answer',

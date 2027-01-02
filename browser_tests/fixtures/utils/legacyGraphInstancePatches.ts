@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { LegacyGraphInstancePatches } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
 
 export function readLegacyGraphInstancePatches(
   comfyPage: ComfyPage,

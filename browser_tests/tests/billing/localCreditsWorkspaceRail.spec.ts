@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspaceRailAuthFixture as test } from '@e2e/fixtures/workspaceRailAuthFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Local credits surfaces on the workspace billing rail', () => {
   test('lets an unsubscribed workspace owner reach the top-up dialog', async ({

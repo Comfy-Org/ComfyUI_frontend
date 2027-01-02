@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 import AgentCostNotice from './AgentCostNotice.vue'
 

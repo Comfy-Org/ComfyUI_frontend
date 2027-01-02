@@ -1,4 +1,5 @@
 import type { AgentStarterPromptId } from '@comfyorg/telemetry/types'
+
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
 export const STARTER_PROMPT_IDS = [

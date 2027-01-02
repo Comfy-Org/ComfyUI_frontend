@@ -1,8 +1,7 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator, Page } from '@playwright/test'
 
 export class NodeAppearanceEditor {
   private readonly contextMenu: ContextMenu

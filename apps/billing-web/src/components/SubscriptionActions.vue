@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   BillingCapabilities,
   SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'

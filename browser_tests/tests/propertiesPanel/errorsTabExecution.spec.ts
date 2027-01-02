@@ -1,17 +1,16 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   openErrorsTab,
   queueWorkflowAndOpenExecutionErrors,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const webSocketTest = mergeTests(test, webSocketFixture)
 

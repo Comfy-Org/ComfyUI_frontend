@@ -1,6 +1,5 @@
-import { computed, useAttrs } from 'vue'
-
 import type { ClassValue } from 'clsx'
+import { computed, useAttrs } from 'vue'
 
 export function useAttrsClass() {
   const attrs = useAttrs()

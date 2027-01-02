@@ -39,6 +39,7 @@ import TableCell from '@comfyorg/design-system/table/TableCell'
 import TableHead from '@comfyorg/design-system/table/TableHead'
 import TableHeader from '@comfyorg/design-system/table/TableHeader'
 import TableRow from '@comfyorg/design-system/table/TableRow'
+
 import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 
 const {

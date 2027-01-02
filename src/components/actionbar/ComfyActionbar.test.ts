@@ -8,10 +8,10 @@ import { i18n } from '@/i18n'
 import { coachmarkElements } from '@/platform/onboarding/coachmarkRegistry'
 import { vCoachmark } from '@/platform/onboarding/vCoachmark'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))

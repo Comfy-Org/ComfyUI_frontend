@@ -1,10 +1,10 @@
-import { cloneDeep } from 'es-toolkit/compat'
 import type {
   ClipboardItems,
   ExportedSubgraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { cloneDeep } from 'es-toolkit/compat'
 
 function definitionsById(
   definitions: readonly ExportedSubgraph[],

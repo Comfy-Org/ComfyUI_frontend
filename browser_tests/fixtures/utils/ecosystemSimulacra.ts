@@ -1,6 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { EcosystemSimulacra, WorkspaceStore } from '@e2e/types/globals'
 

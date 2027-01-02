@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { liveOpenOnCloudLoginFixture as test } from '@e2e/fixtures/liveOpenOnCloudFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Open on Cloud live sign-in handoff',

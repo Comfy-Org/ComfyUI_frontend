@@ -1,7 +1,7 @@
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import {
   clearOnboardingReplay,

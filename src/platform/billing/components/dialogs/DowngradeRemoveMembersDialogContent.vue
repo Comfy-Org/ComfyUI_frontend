@@ -42,20 +42,19 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
 import type { PlanProjectChange } from '@comfyorg/ingest-types'
-
-import ProjectChangeNotice from '@/platform/billing/components/ProjectChangeNotice.vue'
-import { hasProjectChange } from '@/platform/billing/utils/projectChange'
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { formatUsdFromCents } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import ProjectChangeNotice from '@/platform/billing/components/ProjectChangeNotice.vue'
+import { hasProjectChange } from '@/platform/billing/utils/projectChange'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const {
   planName,

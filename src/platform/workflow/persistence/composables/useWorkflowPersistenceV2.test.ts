@@ -1,6 +1,3 @@
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   assert,
   afterEach,
@@ -14,31 +11,35 @@ import {
 import { computed, createApp, defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useNewUserService } from '@/services/useNewUserService'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { api } from '@/scripts/api'
-import { blankGraph } from '@/scripts/defaultGraph'
-import { isValidUuid } from '@/utils/formatUtil'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { DRAFT_PAYLOAD_BUDGET_BYTES } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
+import * as storageIO from '@/platform/workflow/persistence/base/storageIO'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { createIndexedDbDraftHarness } from '@/platform/workflow/persistence/stores/__tests__/workflowDraftIndexedDb'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import {
   clearUnrecoveredDraftPaths,
   isUnrecoveredDraftPath,
   markUnrecoveredDraftPaths,
 } from '@/platform/workspace/projects/projectSwitchState'
-import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import * as storageIO from '@/platform/workflow/persistence/base/storageIO'
-import { DRAFT_PAYLOAD_BUDGET_BYTES } from '@/platform/workflow/persistence/base/draftPayloadStore'
-import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
-import { createIndexedDbDraftHarness } from '@/platform/workflow/persistence/stores/__tests__/workflowDraftIndexedDb'
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { blankGraph } from '@/scripts/defaultGraph'
+import { useNewUserService } from '@/services/useNewUserService'
+import { isValidUuid } from '@/utils/formatUtil'
+
 import { useWorkflowPersistenceV2 } from './useWorkflowPersistenceV2'
-import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 
 const apiEvents: EventTarget = api
 

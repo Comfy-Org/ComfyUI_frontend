@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
@@ -8,6 +7,7 @@ import {
   mockViewFiles,
   transparentPng,
 } from '@e2e/fixtures/utils/viewFileMocks'
+import { expect } from '@playwright/test'
 
 declare global {
   interface Window {

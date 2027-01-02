@@ -1,4 +1,5 @@
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+
 import { useApp } from '@/scripts/appInstance'
 
 export function getResourceURL(

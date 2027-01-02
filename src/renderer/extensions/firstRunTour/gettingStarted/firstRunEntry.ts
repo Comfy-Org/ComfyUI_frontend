@@ -1,3 +1,6 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { FirstRunScreenDismissMethod } from '@comfyorg/telemetry/types'
 import {
   breakpointsTailwind,
   createSharedComposable,
@@ -6,6 +9,7 @@ import {
 } from '@vueuse/core'
 import { computed, readonly, ref, watch } from 'vue'
 
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import { isCloud } from '@/platform/distribution/types'
 import {
@@ -14,19 +18,14 @@ import {
 } from '@/platform/onboarding/onboardingReplay'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { FirstRunScreenDismissMethod } from '@comfyorg/telemetry/types'
-import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
-import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
-import { useNewUserService } from '@/services/useNewUserService'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
+import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
+import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'
+import { useNewUserService } from '@/services/useNewUserService'
 
 const STARTUP_DECISION_TIMEOUT_MS = 60_000
 

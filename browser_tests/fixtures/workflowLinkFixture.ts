@@ -1,15 +1,8 @@
-import type { Page, Route } from '@playwright/test'
-
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   ErrorResponse,
   WorkflowSidebarFileResponse,
 } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { operations } from '@/types/comfyRegistryTypes'
-
 import linkedWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
 import {
   cloudAppExpect,
@@ -27,6 +20,11 @@ import {
 } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page, Route } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { operations } from '@/types/comfyRegistryTypes'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BOOT_FEATURES = {} satisfies RemoteConfig

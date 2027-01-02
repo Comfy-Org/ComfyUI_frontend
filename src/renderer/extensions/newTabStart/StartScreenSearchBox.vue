@@ -75,15 +75,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { COMPOSER_FRAME_CLASS } from '@/workbench/extensions/agent/components/agent/composer/composerFrame'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'

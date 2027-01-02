@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type {
-  AccountCredential,
-  AccountIdentity,
-  CrossTabRefreshPort,
-  ScheduledRefreshReport,
-  SessionClientOptions,
-  SessionSnapshot,
-} from './session'
 import {
   EXCHANGE_URL,
   NINETY_MINUTES_MS,
@@ -16,8 +8,16 @@ import {
   mintResponse,
   testUser,
 } from './__fixtures__/sessionFakes'
-import { createSessionClient } from './session'
 import { DEFAULT_BUFFER_MS } from './refreshScheduler'
+import type {
+  AccountCredential,
+  AccountIdentity,
+  CrossTabRefreshPort,
+  ScheduledRefreshReport,
+  SessionClientOptions,
+  SessionSnapshot,
+} from './session'
+import { createSessionClient } from './session'
 
 const ONE_RETRY_INTERVAL_MS = 5_000
 const THREE_RETRY_BACKOFFS_MS = ONE_RETRY_INTERVAL_MS * (1 + 2 + 4)

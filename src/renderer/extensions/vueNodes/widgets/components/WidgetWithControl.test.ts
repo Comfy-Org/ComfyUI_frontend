@@ -1,20 +1,20 @@
-import { render, screen } from '@testing-library/vue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, markRaw, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import en from '@/locales/en/main.json'
 import { app } from '@/scripts/app'
-import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
+import { addControlledWidget } from './controlledWidgetFixture'
 import WidgetInputNumberGradientSlider from './WidgetInputNumberGradientSlider.vue'
 import WidgetInputNumberSlider from './WidgetInputNumberSlider.vue'
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
 import WidgetWithControl from './WidgetWithControl.vue'
-import { addControlledWidget } from './controlledWidgetFixture'
 
 vi.mock(import('@/scripts/app'))
 

@@ -1,7 +1,7 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
-import Button from '@comfyorg/design-system/button/Button'
 import DialogPanel from './DialogPanel.vue'
 
 const meta: Meta<typeof DialogPanel> = {

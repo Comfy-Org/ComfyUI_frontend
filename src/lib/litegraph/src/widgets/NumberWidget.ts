@@ -1,9 +1,10 @@
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
+
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import {
   formatNumericWidgetValue,
   snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { evaluateInput, getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseSteppedWidget } from './BaseSteppedWidget'

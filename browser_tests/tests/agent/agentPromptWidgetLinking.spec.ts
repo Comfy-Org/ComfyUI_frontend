@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 

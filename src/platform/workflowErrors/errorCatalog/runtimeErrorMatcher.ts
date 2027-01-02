@@ -1,3 +1,6 @@
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+
+import type { CatalogParams } from './catalogI18n'
 import {
   ACCESS_REQUIRED_CATALOG_ID,
   BUDGET_EXCEEDED_CATALOG_ID,
@@ -32,11 +35,7 @@ import {
   UNEXPECTED_SERVICE_ERROR_CATALOG_ID,
   WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID,
 } from './catalogIds'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-
 import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
-
-import type { CatalogParams } from './catalogI18n'
 
 const INSUFFICIENT_CREDITS_MESSAGES = new Set([
   'Payment Required: Please add credits to your account to use this node.',

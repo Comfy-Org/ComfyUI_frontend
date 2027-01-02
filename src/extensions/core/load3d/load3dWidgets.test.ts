@@ -1,3 +1,5 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -6,10 +8,8 @@ import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyApp } from '@/scripts/app'
 import { createMockFileList } from '@/utils/__tests__/litegraphTestUtils'
-import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
 
 import { load3dWidgets } from './load3dWidgets'
 

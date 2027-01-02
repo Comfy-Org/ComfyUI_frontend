@@ -10,9 +10,9 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import { z } from 'zod'
 
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 import type { ChangedRange, Finding } from '../server-fact-gate-core'
 import { changedRanges, isGatedPath } from '../server-fact-gate-core'
 import { SERVER_FACT_CONFIG, lintSnapshot } from '../server-fact-oxlint'

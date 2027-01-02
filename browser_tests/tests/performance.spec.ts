@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises'
 
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   logMeasurement,
@@ -9,6 +7,7 @@ import {
 } from '@e2e/fixtures/utils/perfReporter'
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
+import { expect } from '@playwright/test'
 
 test.describe('Performance', { tag: ['@perf'] }, () => {
   test('canvas idle style recalculations', async ({ comfyPage }) => {

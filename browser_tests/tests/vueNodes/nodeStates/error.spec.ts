@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mergeTests } from '@playwright/test'
 
+import type { NodeError } from '@comfyorg/api-client/types'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
   comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   cleanupFakeModel,
   dismissErrorOverlay,
@@ -15,11 +15,11 @@ import {
   ExecutionHelper,
   buildKSamplerError,
 } from '@e2e/fixtures/helpers/ExecutionHelper'
-import type { NodeError } from '@comfyorg/api-client/types'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { assetPath } from '@e2e/fixtures/utils/paths'
-import { webSocketFixture } from '@e2e/fixtures/ws'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 

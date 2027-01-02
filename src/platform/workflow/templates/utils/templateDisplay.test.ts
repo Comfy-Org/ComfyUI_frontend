@@ -1,6 +1,6 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { describe, expect, it } from 'vitest'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   filterTemplatesByType,
   getProviderBadges,

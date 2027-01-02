@@ -27,15 +27,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { unrefElement } from '@vueuse/core'
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { IssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 import { trackBuildOfferClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
-import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 
 const { offer } = defineProps<{ offer: IssuesToastBuildOffer }>()

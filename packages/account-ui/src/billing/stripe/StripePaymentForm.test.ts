@@ -1,3 +1,4 @@
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
 import {
@@ -11,13 +12,11 @@ import {
 } from 'vitest'
 import { h } from 'vue'
 
-import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-
+import StripePaymentForm from './StripePaymentForm.vue'
 import type {
   StripePaymentCopy,
   StripePaymentPhase,
 } from './stripePaymentPhase'
-import StripePaymentForm from './StripePaymentForm.vue'
 
 const stripeMocks = vi.hoisted(() => {
   const mount = vi.fn()

@@ -1,3 +1,5 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { AsyncUploadResponse } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, ref } from 'vue'
@@ -5,12 +7,10 @@ import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AsyncUploadResponse } from '@comfyorg/assets-core/schema'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
-import { taskService } from '@/platform/tasks/services/taskService'
-import { api } from '@/scripts/api'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { taskService } from '@/platform/tasks/services/taskService'
+import { api } from '@/scripts/api'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 import { useUploadModelWizard } from './useUploadModelWizard'

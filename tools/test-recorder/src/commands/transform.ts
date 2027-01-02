@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
+
 import pc from 'picocolors'
-import { isAlreadyExistsError } from '../cli/fsErrors'
+
 import { writeFileExclusive } from '../cli/exclusiveWrite'
+import { isAlreadyExistsError } from '../cli/fsErrors'
 import { transform, formatTransformSummary } from '../transform/engine'
 import { formatFile } from '../transform/format'
 import { header } from '../ui/logger'

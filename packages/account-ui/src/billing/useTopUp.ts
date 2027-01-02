@@ -1,12 +1,11 @@
-import { computed, ref, shallowReadonly } from 'vue'
-import type { Ref } from 'vue'
-
 import type {
   CapabilitiesSnapshot,
   CapabilityDenialReason,
   TopupInvalidAmount,
   TopupResult,
 } from '@comfyorg/account-core/billing'
+import { computed, ref, shallowReadonly } from 'vue'
+import type { Ref } from 'vue'
 
 import type { BillingClient } from './billingClient'
 import { useBillingClient } from './billingClient'

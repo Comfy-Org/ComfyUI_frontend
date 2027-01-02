@@ -1,15 +1,13 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-
-import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
+import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 const mocks = vi.hoisted(() => ({
   getJobDetail: vi.fn(),

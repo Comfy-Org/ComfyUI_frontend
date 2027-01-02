@@ -1,8 +1,6 @@
-import type { Page } from '@playwright/test'
-
 import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page } from '@playwright/test'
 
 interface SavedWorkflowPathSource {
   savedName: () => string | undefined

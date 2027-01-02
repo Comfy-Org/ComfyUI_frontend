@@ -1,8 +1,9 @@
+import type { BillingOperationTelemetryEvent } from '#/core/billing/operationLifecycle'
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT,
 } from '#/telemetry'
-import type { BillingOperationTelemetryEvent } from '#/core/billing/operationLifecycle'
+
 import type { BillingTelemetryEvent } from './billingTelemetryEvent'
 import type { PaymentIntentSource } from './vocabulary'
 

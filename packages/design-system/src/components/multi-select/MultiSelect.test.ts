@@ -1,12 +1,11 @@
-import { render, screen } from '@testing-library/vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
+import type { MultiSelectProps } from '@comfyorg/design-system/lib/multi-select/types'
+import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { FocusScope } from 'reka-ui'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { nextTick, ref } from 'vue'
-
-import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
-import type { MultiSelectProps } from '@comfyorg/design-system/lib/multi-select/types'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 const options = [
   { name: 'Option A', value: 'a' },

@@ -1,6 +1,6 @@
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
-import { clamp } from 'es-toolkit'
 import type { Serializer } from '@vueuse/core'
+import { clamp } from 'es-toolkit'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 
 export const THUMBNAIL_SIZE = { min: 64, default: 96, max: 400 } as const

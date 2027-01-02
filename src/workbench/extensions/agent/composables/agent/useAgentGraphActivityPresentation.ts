@@ -1,16 +1,15 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import type { MinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  toOwningGraphId,
-  toRootGraphId,
-} from '@comfyorg/graph-model/graphScopeId'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 
 interface AgentGraphActivityPresentationOptions {

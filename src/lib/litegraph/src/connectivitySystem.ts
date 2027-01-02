@@ -12,19 +12,19 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { idMintModeFor } from './docBoundGraphs'
 import { linkIdReservations, mintLinkId } from './idAllocation'
 import { NullGraphError } from './infrastructure/NullGraphError'
-import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
 import { LiteGraph } from './litegraphInstance'
+import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
 import { NodeOutputSlot } from './node/NodeOutputSlot'
 import {
   finalizeInputLinkRemoval,

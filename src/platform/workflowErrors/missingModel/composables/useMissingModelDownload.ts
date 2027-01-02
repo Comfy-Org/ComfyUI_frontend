@@ -3,8 +3,8 @@ import {
   openGatedRepoPage,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import { fetchAndStoreModelMetadata } from '@/platform/workflowErrors/missingModel/missingModelMetadata'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
+import { fetchAndStoreModelMetadata } from '@/platform/workflowErrors/missingModel/missingModelMetadata'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 
 export function useMissingModelDownload() {

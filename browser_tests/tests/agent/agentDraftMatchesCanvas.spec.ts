@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-import type { Route } from '@playwright/test'
 import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { z } from 'zod'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
+import type { Route } from '@playwright/test'
+import { z } from 'zod'
 
 const CASE = 'agent-rec-text-only-answer'
 const ADD_POSITION: [number, number] = [900, 200]

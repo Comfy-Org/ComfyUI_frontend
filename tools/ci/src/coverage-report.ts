@@ -1,12 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { renderPrReportSection } from './cicd/pr-report-section'
 import {
   COVERAGE_METADATA_FILE,
   readCoverageMetadata,
 } from './coverage-metadata'
-
-import { renderPrReportSection } from './cicd/pr-report-section'
 
 interface FileStats {
   lines: number

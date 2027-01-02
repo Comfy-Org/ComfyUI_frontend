@@ -1,11 +1,10 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 
 import MediaLightbox from './MediaLightbox.vue'
 

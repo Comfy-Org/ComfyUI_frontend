@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { reactiveOmit } from '@vueuse/core'
 import type { LabelProps } from 'reka-ui'
 import { Label, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const props = defineProps<LabelProps & { class?: HTMLAttributes['class'] }>()
 const forwarded = useForwardProps(reactiveOmit(props, 'class'))

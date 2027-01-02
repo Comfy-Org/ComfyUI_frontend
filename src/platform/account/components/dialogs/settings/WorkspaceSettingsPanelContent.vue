@@ -10,14 +10,15 @@
 </template>
 
 <script setup lang="ts">
-import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
-import BillingStatusBannerLegacy from '@/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.vue'
+import { computed } from 'vue'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import PartnerNodeAccessPanel from '@/platform/workspace/components/dialogs/settings/PartnerNodeAccessPanel.vue'
 import PlanCreditsPanelContent from '@/platform/account/components/dialogs/settings/PlanCreditsPanelContent.vue'
 import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
 import WorkspaceMembersPanelContent from '@/platform/account/components/dialogs/settings/WorkspaceMembersPanelContent.vue'
-import { computed } from 'vue'
+import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
+import BillingStatusBannerLegacy from '@/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.vue'
+import PartnerNodeAccessPanel from '@/platform/workspace/components/dialogs/settings/PartnerNodeAccessPanel.vue'
 
 const { section } = defineProps<{
   section: 'planCredits' | 'members' | 'allowlist'

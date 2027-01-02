@@ -1,20 +1,18 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
 import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
   AutoTopUpOffView,
   AutoTopUpOffViewFacts,
 } from '@comfyorg/account-core/billing'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 
-import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
 import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
+import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 
 const RULE = 'Tops up to 6,275 credits when below 1,000 credits.'
 const OPEN = 'icon-[lucide--arrow-up-right]'

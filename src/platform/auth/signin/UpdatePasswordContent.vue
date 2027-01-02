@@ -13,12 +13,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useForm } from 'vee-validate'
 import { ref } from 'vue'
 
-import PasswordFields from '@/platform/auth/signin/forms/PasswordFields.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import { useUpdatePassword } from '@/platform/auth/composables/useUpdatePassword'
+import PasswordFields from '@/platform/auth/signin/forms/PasswordFields.vue'
 import { updatePasswordSchema } from '@/platform/auth/signin/signInSchema'
 
 const { requestSignIn, onSuccess } = defineProps<{

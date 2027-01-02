@@ -1,4 +1,3 @@
-import { uniqBy } from 'es-toolkit'
 import type {
   LGraph,
   LGraphNode,
@@ -8,6 +7,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import { uniqueName } from '@comfyorg/graph-model/widgetId'
+import { uniqBy } from 'es-toolkit'
 
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import { startLinkHideTransitions } from '@/lib/litegraph/src/canvas/linkHideTransition'

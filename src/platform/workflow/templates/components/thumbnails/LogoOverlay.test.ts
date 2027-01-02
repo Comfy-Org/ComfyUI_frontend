@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import type { LogoInfo } from '@comfyorg/api-client/templateTypes'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
 import LogoOverlay from '@/platform/workflow/templates/components/thumbnails/LogoOverlay.vue'
-import type { LogoInfo } from '@comfyorg/api-client/templateTypes'
 
 type LogoOverlayProps = ComponentProps<typeof LogoOverlay>
 

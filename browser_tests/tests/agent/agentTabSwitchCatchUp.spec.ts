@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { expect } from '@playwright/test'
 
 const EDITED_CASE = 'agent-rec-set-widget-existing'
 const PAN = { x: 137, y: -61 }

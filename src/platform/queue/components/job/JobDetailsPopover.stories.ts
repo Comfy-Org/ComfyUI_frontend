@@ -1,9 +1,9 @@
+import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
-import { useExecutionStore } from '@/stores/executionStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useExecutionStore } from '@/stores/executionStore'
 
 import JobDetailsPopover from './JobDetailsPopover.vue'
 

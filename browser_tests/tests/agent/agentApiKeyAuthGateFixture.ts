@@ -2,13 +2,12 @@ import type {
   CurrentWorkspaceResponse,
   ListMembersResponse,
 } from '@comfyorg/ingest-types'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 import type { Page, Route } from '@playwright/test'
 
 import type { operations } from '@/types/comfyRegistryTypes'
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']

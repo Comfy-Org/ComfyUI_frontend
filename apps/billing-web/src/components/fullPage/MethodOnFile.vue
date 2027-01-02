@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 
 import SavedMethodSelect from '@/components/fullPage/SavedMethodSelect.vue'
 

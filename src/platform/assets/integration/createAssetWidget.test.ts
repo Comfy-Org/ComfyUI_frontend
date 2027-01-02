@@ -1,16 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type {
   IBaseWidget,
   IWidgetAssetOptions,
 } from '@comfyorg/graph-model/widgets'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-
-import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 
 vi.mock(import('@/platform/assets/composables/useAssetBrowserDialog'), () => {
   const show = vi.fn()

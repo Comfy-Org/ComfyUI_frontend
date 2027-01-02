@@ -1,5 +1,6 @@
-import { api } from '@/scripts/api'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+
+import { api } from '@/scripts/api'
 
 export async function syncEntities<T>(
   dir: string,

@@ -12,14 +12,14 @@ import {
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getBuildTimeComfyCloudBaseUrl } from '@/config/comfyApi'
-import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import {
   ModelUploadRolloutDisabled,
   UPLOADS_ENDPOINT,
 } from '@/platform/assets/services/modelFileUploadApi'
 import type { UploadRouteRequest } from '@/platform/assets/services/modelFileUploadApi'
-import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { api } from '@/scripts/api'
 
 const TASK_POLL_MS = 2_000
 const READ_TIMEOUT_MS = 10_000

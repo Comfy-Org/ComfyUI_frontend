@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -5,11 +6,10 @@ import {
   useNodeVideo,
   videoFailureMessageKey,
 } from '@/composables/node/useNodeImage'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
 

@@ -1,6 +1,8 @@
-import { getActivePinia } from 'pinia'
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import {
   afterEach,
   beforeEach,
@@ -12,16 +14,14 @@ import {
 } from 'vitest'
 import { defineComponent } from 'vue'
 
+import { i18n } from '@/i18n'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
 import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
-import { i18n } from '@/i18n'
-import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
-import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'

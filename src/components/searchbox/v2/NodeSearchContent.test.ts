@@ -1,25 +1,22 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-
-import NodeSearchContent from '@/components/searchbox/v2/NodeSearchContent.vue'
+import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
 import {
   createMockNodeDef,
   setViewport,
 } from '@/components/searchbox/v2/__test__/testUtils'
-import { testI18n } from '@/utils/__tests__/testI18n'
-
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
+import NodeSearchContent from '@/components/searchbox/v2/NodeSearchContent.vue'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
-import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
-
-import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
   spy: true,

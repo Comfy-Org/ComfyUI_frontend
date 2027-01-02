@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isPlainObject } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
@@ -5,7 +6,6 @@ import { ref } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { api } from '@/scripts/api'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const BOOKMARK_INDEX_FILE = 'workflows/.index.json'
 

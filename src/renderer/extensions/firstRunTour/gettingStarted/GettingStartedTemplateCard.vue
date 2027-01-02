@@ -11,10 +11,10 @@
 </template>
 
 <script setup lang="ts">
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { computed } from 'vue'
 
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import GettingStartedCard from './GettingStartedCard.vue'
 

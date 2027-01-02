@@ -1,13 +1,20 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watchEffect } from 'vue'
 
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { BaseWidget, LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   setupComplexPromotionFixture,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import {
   setWidgetValue,
   widgetControl,
@@ -20,13 +27,6 @@ import {
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId,
-} from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 vi.mock(import('@/scripts/app'))
 

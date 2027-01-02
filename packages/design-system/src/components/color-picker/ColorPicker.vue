@@ -1,20 +1,19 @@
 <script setup lang="ts">
-import { PopoverRoot, PopoverTrigger, useForwardProps } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
-
+import Button from '@comfyorg/design-system/button/Button'
 import type {
   ColorPickerProps,
   HSVA,
 } from '@comfyorg/design-system/lib/color-picker/types'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   hexToHsva,
   hsvToRgb,
   hsvaToHex,
   rgbToHex,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
-import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
+import { PopoverRoot, PopoverTrigger, useForwardProps } from 'reka-ui'
+import { computed, ref, watch } from 'vue'
 
 import ColorPickerPanel from './ColorPickerPanel.vue'
 

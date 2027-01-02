@@ -5,21 +5,21 @@ import type { User } from 'firebase/auth'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isCloud } from '@/platform/distribution/types'
 import {
   ingestApiClient,
   requestAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {
   getHostProactiveGreetingAdmission,
   requiresHostProactiveGreetingAdmission,
   subscribeToHostProactiveGreetingAdmission,
 } from '@/platform/telemetry/hostProactiveGreeting'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import { isCloud } from '@/platform/distribution/types'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 const assignmentConfig = zGetFeaturesResponse.pick({

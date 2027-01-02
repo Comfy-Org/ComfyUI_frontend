@@ -1,3 +1,6 @@
+import type { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { PostHog } from 'posthog-js'
 import {
   afterEach,
   beforeAll,
@@ -7,10 +10,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
-import type { PostHog } from 'posthog-js'
-
-import type { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 

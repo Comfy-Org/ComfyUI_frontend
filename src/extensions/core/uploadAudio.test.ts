@@ -1,3 +1,5 @@
+import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -9,19 +11,17 @@ import {
   vi,
 } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import '@/scripts/domWidget'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyExtension } from '@/types/comfy'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const {
   mockMediaRecorderConstruct,

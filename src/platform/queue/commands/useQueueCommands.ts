@@ -10,6 +10,7 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
 import { subscribeToRunDialogOptions } from '@/platform/billing/subscription/utils/subscribeToRunDialogOptions'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { isCloud } from '@/platform/distribution/types'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
@@ -25,7 +26,6 @@ import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
 import { getExecutionIdsForSelectedNodes } from '@/utils/graphTraversalUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
-import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export function useQueueCommands(
   isPickingNodes: () => boolean,

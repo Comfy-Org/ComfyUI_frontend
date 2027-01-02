@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import {
   consoleErrorExclusionsForPacks,
   customNodeStartupErrors,
@@ -11,6 +10,7 @@ import {
   unallowlistedErrorsForPacks,
 } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import { loadAllManifestPackNames } from '@e2e/fixtures/customNode/manifest'
+import { describe, expect, it } from 'vitest'
 
 describe('consoleErrorLedger', () => {
   it('startup attribution excludes core boot noise and keeps extension failures', () => {

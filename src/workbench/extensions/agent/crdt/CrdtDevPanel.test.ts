@@ -5,7 +5,6 @@ import { nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
-
 import {
   toTurnId,
   zAgentWsEvent,
@@ -22,11 +21,12 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError,
 }))
 
-import CrdtDevPanel from './CrdtDevPanel.vue'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import * as crdtDebugReport from './crdtDebugReport'
-import { clearDevEvents, recordDevEvent } from './crdtLog'
+
 import type { AgentCrdtStatus } from './agentCrdtStatus'
+import * as crdtDebugReport from './crdtDebugReport'
+import CrdtDevPanel from './CrdtDevPanel.vue'
+import { clearDevEvents, recordDevEvent } from './crdtLog'
 
 const STATUS: AgentCrdtStatus = {
   enabled: true,

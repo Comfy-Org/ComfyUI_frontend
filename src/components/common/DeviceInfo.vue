@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
 import type { DeviceStats } from '@comfyorg/api-client/types'
+
 import { formatSize } from '@/utils/formatUtil'
 
 const props = defineProps<{

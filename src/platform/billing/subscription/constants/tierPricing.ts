@@ -1,8 +1,8 @@
-import { productLink } from '@/platform/links/productLink'
 import type { BillingTierKey } from '@comfyorg/account-core/billing'
 import { TIER_CATALOG } from '@comfyorg/account-ui/billing/catalog'
 import type { SubscriptionTier as IngestSubscriptionTier } from '@comfyorg/ingest-types'
 
+import { productLink } from '@/platform/links/productLink'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { components } from '@/types/comfyRegistryTypes'
 

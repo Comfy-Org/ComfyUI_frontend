@@ -1,11 +1,10 @@
-import type { ResolvedCatalogErrorMessage } from './types'
-
 import {
   normalizeNodeName,
   translateCatalogMessage,
   translateOptionalCatalogMessage,
 } from './catalogI18n'
 import type { CatalogParams, ErrorResolveContext } from './catalogI18n'
+import type { ResolvedCatalogErrorMessage } from './types'
 
 export function resolveRuntimeCatalogCopy(
   catalogId: string,

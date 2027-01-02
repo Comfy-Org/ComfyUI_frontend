@@ -1,6 +1,5 @@
-import type { Locator } from '@playwright/test'
-
 import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
+import type { Locator } from '@playwright/test'
 
 export class UsageLogsTable {
   public readonly root: Locator

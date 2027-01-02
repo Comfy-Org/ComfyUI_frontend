@@ -107,6 +107,9 @@
 </template>
 
 <script setup lang="ts">
+import MenuItem from '@comfyorg/design-system/menu/MenuItem'
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
+import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTimestamp } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -114,9 +117,7 @@ import { DropdownMenuRadioGroup } from 'reka-ui'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
-import MenuItem from '@comfyorg/design-system/menu/MenuItem'
-import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import DeploymentSwitcherBuildAction from '@/platform/workspace/components/DeploymentSwitcherBuildAction.vue'
 import DeploymentSwitcherDefaultMenu from '@/platform/workspace/components/DeploymentSwitcherDefaultMenu.vue'
 import DeploymentSwitcherRow from '@/platform/workspace/components/DeploymentSwitcherRow.vue'
@@ -127,11 +128,10 @@ import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymen
 import { useKeepRowFocus } from '@/platform/workspace/composables/useKeepRowFocus'
 import { switchReloadNote } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import type { DeploymentRowAction } from '@/platform/workspace/deploymentStartState'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import {
   platformSurfaceLink,

@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
@@ -13,6 +10,9 @@ import {
   openedUrls,
   recordOpenedUrl,
 } from '@e2e/fixtures/utils/recordOpenedUrl'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 type AddressStatus =
@@ -151,6 +151,23 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
     await expect.poll(() => statusReads.length).toBeGreaterThan(0)
     await expect(banner).toHaveCount(0)
   })
+
+  for (const status of ['verified', 'unconfirmed'] as const) {
+    test(`shows no banner to an owner when the server answers ${status}`, async ({
+      comfyPage,
+    }) => {
+      const { content, banner, statusReads } = await openBillingTab({
+        page: comfyPage.page,
+        statuses: [status],
+      })
+
+      await expect(
+        content.getByText('Plan', { exact: false }).first(),
+      ).toBeVisible()
+      await expect.poll(() => statusReads.length).toBeGreaterThan(0)
+      await expect(banner).toHaveCount(0)
+    })
+  }
 
   test('opens a fresh Stripe session and confirms the update once the return read is verified', async ({
     comfyPage,

@@ -1,7 +1,7 @@
-import { computed, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
-
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { describe, expect, it } from 'vitest'
+import { computed, ref } from 'vue'
+
 import type { JobState } from '@/platform/queue/presentation/queueDisplay'
 
 import { formatElapsedTime, useQueueEstimates } from './useQueueEstimates'

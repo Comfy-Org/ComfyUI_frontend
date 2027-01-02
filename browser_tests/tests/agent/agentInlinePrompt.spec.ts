@@ -1,9 +1,9 @@
+import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 
 test.use({ connectWebSocketToServer: false })
 

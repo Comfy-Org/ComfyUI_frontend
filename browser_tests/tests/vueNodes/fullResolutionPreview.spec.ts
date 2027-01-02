@@ -1,5 +1,3 @@
-import type { Locator } from '@playwright/test'
-
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
@@ -7,6 +5,7 @@ import {
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { uploadInputImage } from '@e2e/fixtures/utils/uploadInputImage'
+import type { Locator } from '@playwright/test'
 
 const FILENAME = 'full_resolution_toggle.png'
 

@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { load3dAgentTest as test } from '@e2e/fixtures/load3dAgentFixture'
 import { Load3DViewerHelper } from '@e2e/tests/load3d/Load3DViewerHelper'
+import { expect } from '@playwright/test'
 
 const PIXEL_SLACK = 1
 

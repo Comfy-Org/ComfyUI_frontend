@@ -1,8 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { breakpointsTailwind } from '@vueuse/core'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 function readDefault(id: string): unknown {
   const defaultValue = CORE_SETTINGS.find(

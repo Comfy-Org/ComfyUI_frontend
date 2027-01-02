@@ -2,10 +2,9 @@ import type {
   CheckCloudCompatibilityResponse,
   GetFeaturesResponse,
 } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
 import { mockDeployMedia } from '@e2e/fixtures/deployToComfyApiFixture'
 import { localSignedOutFixture } from '@e2e/fixtures/localSignedOutFixture'
+import { expect } from '@playwright/test'
 
 const CORS = { 'access-control-allow-origin': '*' }
 

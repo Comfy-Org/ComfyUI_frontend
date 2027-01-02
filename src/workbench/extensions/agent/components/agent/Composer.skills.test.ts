@@ -1,10 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
@@ -15,11 +15,11 @@ import type { BuiltinSkillsListResult } from '@/platform/skills/api/skillsApi'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
-import { api } from '@/scripts/api'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-
+import { api } from '@/scripts/api'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 import UserMessage from './message/UserMessage.vue'

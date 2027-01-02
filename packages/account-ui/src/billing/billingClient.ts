@@ -1,6 +1,3 @@
-import { inject, provide } from 'vue'
-import type { InjectionKey } from 'vue'
-
 import type {
   BillingCommands,
   BillingEventsReader,
@@ -12,6 +9,8 @@ import type {
   PlansReader,
   TopupCommand,
 } from '@comfyorg/account-core/billing'
+import { inject, provide } from 'vue'
+import type { InjectionKey } from 'vue'
 
 export interface BillingClient {
   readonly lifecycle: BillingOperationLifecycle

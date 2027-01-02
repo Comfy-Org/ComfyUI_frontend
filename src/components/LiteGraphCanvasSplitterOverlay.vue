@@ -209,6 +209,9 @@
 </template>
 
 <script setup lang="ts">
+import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
+import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
+import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useElementSize } from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
@@ -223,9 +226,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
-import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
-import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useAppMode } from '@/composables/useAppMode'
 import { usePanelSizing } from '@/composables/usePanelSizing'
 import {
@@ -240,13 +241,12 @@ import {
   PROMPT_PANEL_WIDTH,
 } from '@/constants/splitterConstants'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useStartScreenSidePanel } from '@/renderer/extensions/newTabStart/useStartScreenSidePanel'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
   loadSplitterSizes,

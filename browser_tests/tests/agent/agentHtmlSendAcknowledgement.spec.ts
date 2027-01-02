@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   EARLIER_PROMPT,
   EARLIER_REPLY,
@@ -7,6 +5,7 @@ import {
   acknowledgementIssue,
   htmlSendAcknowledgementTest as test,
 } from '@e2e/fixtures/agentHtmlSendAcknowledgementFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Cloud Agent send with an unreadable HTML acknowledgement',

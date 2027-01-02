@@ -1,7 +1,6 @@
+import type { OnboardingTourNotStartedReason } from '@comfyorg/telemetry/types'
 import { shallowReactive } from 'vue'
 import type { Ref } from 'vue'
-
-import type { OnboardingTourNotStartedReason } from '@comfyorg/telemetry/types'
 
 export const ENTRY_PATHS = ['appMode', 'firstRun'] as const
 

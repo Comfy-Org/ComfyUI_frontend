@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
+
+import { canonicalLinkIdPattern, parseLinkId, toLinkId } from './linkId'
+import type { LinkPresentation } from './linkPresentation'
+import type { NodeProperty } from './nodeProperty'
+import { toRerouteId } from './rerouteId'
 import type {
   ClipboardItems,
   ExportedSubgraph,
@@ -7,10 +12,6 @@ import type {
 } from './serialisation'
 import { isWidgetValue } from './widgets'
 import type { TWidgetValue } from './widgets'
-import { canonicalLinkIdPattern, parseLinkId, toLinkId } from './linkId'
-import type { LinkPresentation } from './linkPresentation'
-import type { NodeProperty } from './nodeProperty'
-import { toRerouteId } from './rerouteId'
 
 const zRendererType = z.enum([
   'LG',

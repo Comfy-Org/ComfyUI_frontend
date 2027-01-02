@@ -1,17 +1,16 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 import type {
   BillingCapabilitiesResponse,
   DeploymentCompatibility,
   WorkspaceDeploymentList,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const PLATFORM_ORIGIN = 'https://platform.e2e.test'
 

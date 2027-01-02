@@ -1,12 +1,14 @@
-import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { omit } from 'es-toolkit'
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { duplicateSubgraphNodeIds } from '@/lib/litegraph/src/__fixtures__/duplicateSubgraphNodeIds'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphNode,
@@ -14,10 +16,8 @@ import {
   LiteGraph,
   Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
+
 import {
   createTestSubgraph,
   createTestSubgraphData,

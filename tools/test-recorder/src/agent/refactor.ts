@@ -1,4 +1,5 @@
 import { spawn as nodeSpawn } from 'node:child_process'
+
 import type { AgentCliAdapter } from '../checks/agentCli'
 
 const TIMEOUT_MS = 600_000

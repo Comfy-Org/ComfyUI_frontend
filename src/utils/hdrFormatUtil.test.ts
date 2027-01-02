@@ -1,7 +1,7 @@
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import {
   getHdrPreviewUrl,
   getImageFileUrl,

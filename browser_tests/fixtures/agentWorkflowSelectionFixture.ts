@@ -1,15 +1,14 @@
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
-
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 type WorkflowSelection = {
   savedPaths: string[]

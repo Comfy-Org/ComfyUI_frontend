@@ -1,7 +1,7 @@
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import { vi } from 'vitest'
 import { computed } from 'vue'
 
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import type { useBillingAutoTopUpCard as realUseBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 
 type AutoTopUpCard = ReturnType<typeof realUseBillingAutoTopUpCard>

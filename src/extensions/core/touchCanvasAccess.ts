@@ -1,5 +1,6 @@
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useApp } from '@/scripts/appInstance'
 
 const reportedEntryPoints = new Set<string>()

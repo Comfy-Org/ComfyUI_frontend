@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { titleBarOverlapTest as test } from '@e2e/fixtures/agentTitleBarOverlapFixture'
 import { BODY_GAP_PX } from '@e2e/fixtures/data/agentTitleBarOverlap'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent node placement clears the rendered box, not just the body (PM-961)',
