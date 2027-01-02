@@ -1,9 +1,12 @@
 import { getFromAvifFile } from '@/scripts/metadata/avif'
 import { getFromWebmFile } from '@/scripts/metadata/ebml'
+import type { IncompleteMetadataScan } from '@/scripts/metadata/exif'
 import { getFromFlacFile } from '@/scripts/metadata/flac'
 import { getGltfBinaryMetadata } from '@/scripts/metadata/gltf'
 import { getFromIsobmffFile } from '@/scripts/metadata/isobmff'
 import { getDataFromJSON } from '@/scripts/metadata/json'
+import type { JxlReadError } from '@/scripts/metadata/jxl'
+import { getFromJxlFile } from '@/scripts/metadata/jxl'
 import { getFromLatentFile } from '@/scripts/metadata/latent'
 import { getMp3Metadata } from '@/scripts/metadata/mp3'
 import { getOggMetadata } from '@/scripts/metadata/ogg'
@@ -11,20 +14,30 @@ import { getFromPngFile } from '@/scripts/metadata/png'
 import { getSvgMetadata } from '@/scripts/metadata/svg'
 import { getFromWebpFile } from '@/scripts/metadata/webp'
 import type { ComfyMetadata } from '@/types/metadataTypes'
+import { isJxlFile } from '@/utils/mediaUploadUtil'
 
 export async function getWorkflowDataFromFile(
   file: File,
-): Promise<ComfyMetadata | Record<string, string | object> | undefined> {
+): Promise<
+  | ComfyMetadata
+  | Record<string, string | object>
+  | JxlReadError
+  | IncompleteMetadataScan
+  | undefined
+> {
   if (file.type === 'image/png') {
     return await getFromPngFile(file)
   }
   if (file.type === 'image/avif') {
     return await getFromAvifFile(file)
   }
+  if (isJxlFile(file)) {
+    return await getFromJxlFile(file)
+  }
   if (file.type === 'image/webp') {
-    const pngInfo = await getFromWebpFile(file)
-    const workflow = pngInfo.workflow || pngInfo.Workflow
-    const prompt = pngInfo.prompt || pngInfo.Prompt
+    const fields = await getFromWebpFile(file)
+    const workflow = fields.workflow || fields.Workflow
+    const prompt = fields.prompt || fields.Prompt
     return { workflow, prompt }
   }
   if (file.type === 'audio/mpeg') {

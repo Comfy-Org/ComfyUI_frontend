@@ -18,12 +18,13 @@ import { addToComboValues } from '@/utils/litegraphUtil'
 import {
   ACCEPTED_IMAGE_TYPES,
   ACCEPTED_VIDEO_TYPES,
+  isJxlFile,
   isUntypedOrVideoWithoutExtension,
   isUploadableVideo,
 } from '@/utils/mediaUploadUtil'
 
 function isImageFile(file: File) {
-  return file.type.startsWith('image/')
+  return file.type.startsWith('image/') || isJxlFile(file)
 }
 
 type ImageUploadComboWidget = Omit<IBaseWidget, 'value' | 'callback'> & {

@@ -1,5 +1,7 @@
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
+import { isJxlFile } from '@/utils/mediaUploadUtil'
+
 export interface DroppedFile {
   name: string
   uri?: string
@@ -102,7 +104,7 @@ export async function fetchDroppedFile(
         type = 'application/json'
       }
     }
-    return new File([blob], fileName, { type })
+    return withJxlImageType(new File([blob], fileName, { type }))
   } catch {
     return undefined
   }
@@ -111,7 +113,15 @@ export async function fetchDroppedFile(
 export function getDroppedFiles(dataTransfer: DataTransfer): File[] {
   return Array.from(dataTransfer.files)
     .filter((file) => file.type !== 'image/bmp')
-    .map(withHdrImageType)
+    .map((file) => withJxlImageType(withHdrImageType(file)))
+}
+
+function withJxlImageType(file: File) {
+  if (file.type === 'image/jxl' || !isJxlFile(file)) return file
+  return new File([file], file.name, {
+    type: 'image/jxl',
+    lastModified: file.lastModified,
+  })
 }
 
 export function withHdrImageType(file: File): File {

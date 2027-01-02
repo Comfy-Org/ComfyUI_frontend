@@ -186,6 +186,23 @@ def generate_webp():
     report('with_metadata_exif_prefix.webp')
 
 
+def generate_jxl():
+    try:
+        import pillow_jxl
+    except ImportError:
+        print('  Skipping with_metadata.jxl (install pillow-jxl-plugin to regenerate it)')
+        return
+
+    workflow = {**WORKFLOW, 'extra': {'fixture': 'x' * 65536}}
+    exif = build_exif_bytes(json.dumps(workflow, separators=(',', ':')))
+    make_1x1_image().save(
+        out('with_metadata.jxl'), 'JXL', lossless=True, lossless_jpeg=False,
+        effort=7, use_container=True, exif=bytes(4) + exif[6:],
+        compress_metadata=False,
+    )
+    report('with_metadata.jxl')
+
+
 def generate_avif():
     img = make_1x1_image()
     exif = build_exif_bytes()
@@ -315,6 +332,7 @@ if __name__ == '__main__':
     generate_png()
     generate_corrupt_itxt_png()
     generate_webp()
+    generate_jxl()
     generate_avif()
     generate_flac()
     generate_opus()

@@ -5,6 +5,7 @@
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -15,6 +16,8 @@ import {
   getJobWorkflow,
 } from '@/platform/queue/services/jobOutputCache'
 import { api } from '@/scripts/api'
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
@@ -59,6 +62,15 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
     const file = new File([blob], asset.name, { type: blob.type })
 
     const workflowData = await getWorkflowDataFromFile(file)
+    if (workflowData instanceof IncompleteMetadataScan)
+      return { workflow: null, filename: baseFilename }
+    if (workflowData instanceof JxlReadError) {
+      reportError(workflowData, {
+        errorType: 'error_reading_jxl_metadata',
+        surface: 'assets',
+      })
+      return { workflow: null, filename: baseFilename }
+    }
     if (workflowData?.workflow) {
       const workflow =
         typeof workflowData.workflow === 'string'
@@ -115,6 +127,7 @@ export function supportsWorkflowMetadata(filename: string): boolean {
   return (
     lower.endsWith('.png') ||
     lower.endsWith('.webp') ||
+    lower.endsWith('.jxl') ||
     lower.endsWith('.flac') ||
     lower.endsWith('.json')
   )

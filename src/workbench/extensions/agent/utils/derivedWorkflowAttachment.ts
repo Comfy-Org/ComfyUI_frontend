@@ -1,3 +1,5 @@
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
@@ -201,6 +203,11 @@ export async function deriveWorkflowFile(
     return fail('parser_error')
   }
 
+  if (
+    metadata instanceof JxlReadError ||
+    metadata instanceof IncompleteMetadataScan
+  )
+    return undefined
   const raw = metadata?.workflow
   if (!raw)
     return fail(
