@@ -1,5 +1,7 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { reportedError } from '@/testing/reportedError'
 
 import {
   automaticActivationVisitsComplete,
@@ -7,7 +9,9 @@ import {
   endAutomaticActivationVisits,
 } from './automaticPanelOpens'
 
-vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
+const { configureErrorReporter } =
+  await import('@comfyorg/telemetry/reportError')
 
 describe('endAutomaticActivationVisits', () => {
   afterEach(() => {
@@ -39,6 +43,15 @@ describe('endAutomaticActivationVisits', () => {
   })
 
   it('reports the storage error once when the answer cannot be saved', () => {
+    const captureException =
+      vi.fn<ErrorReporterDependencies['captureException']>()
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
     const denied = new DOMException('denied', 'SecurityError')
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw denied
@@ -47,9 +60,11 @@ describe('endAutomaticActivationVisits', () => {
     endAutomaticActivationVisits()
     endAutomaticActivationVisits()
 
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(denied, {
-      surface: 'agent',
-      errorType: 'agent_panel_auto_open_end_not_saved',
-    })
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      ...reportedError(denied, {
+        surface: 'agent',
+        errorType: 'agent_panel_auto_open_end_not_saved',
+      }),
+    )
   })
 })

@@ -24,6 +24,7 @@ export interface ReportErrorOptions {
   fingerprint?: string[]
   logToConsole?: boolean
   sentryMode?: SentryReportingMode
+  oncePerPage?: string
 }
 export interface ErrorReporterDependencies {
   captureException: typeof Sentry.captureException
@@ -64,8 +65,9 @@ const NO_DELIVERY: DeliveryState = {
 }
 const pendingReports: PendingReport[] = []
 const MAX_PENDING_REPORTS = 25
-const reportedErrors = new WeakSet<Error>()
+const reportedErrors = new WeakSet<object>()
 const sentryErrorTypesDeliveredOnce = new Set<string>()
+const admittedOncePerPage = new Set<string>()
 export function markErrorReported(error: Error): void {
   reportedErrors.add(error)
 }
@@ -394,7 +396,16 @@ export function reportError(
     withBrowserLevel(cause, reportOptions),
   )
   try {
-    if (cause instanceof Error && reportedErrors.has(cause)) return
+    if (
+      cause !== null &&
+      (typeof cause === 'object' || typeof cause === 'function') &&
+      reportedErrors.has(cause)
+    )
+      return
+    if (options.oncePerPage !== undefined) {
+      if (admittedOncePerPage.has(options.oncePerPage)) return
+      admittedOncePerPage.add(options.oncePerPage)
+    }
     if (dispatching) {
       logReport(cause, options, ' (suppressed: raised while reporting)')
       return

@@ -1,11 +1,30 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { describe, expect, it, vi } from 'vitest'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useManagerStatePersistence } from './useManagerStatePersistence'
+import { reportedError } from '@/testing/reportedError'
 
-vi.mock(import('@comfyorg/telemetry/reportError'))
+import type * as ManagerStatePersistence from './useManagerStatePersistence'
+
+vi.unmock(import('@comfyorg/telemetry/reportError'))
+const captureException = vi.fn<ErrorReporterDependencies['captureException']>()
+let useManagerStatePersistence: typeof ManagerStatePersistence.useManagerStatePersistence
 
 describe('useManagerStatePersistence', () => {
+  beforeEach(async () => {
+    vi.resetModules()
+    const { configureErrorReporter } =
+      await import('@comfyorg/telemetry/reportError')
+    const persistence = await import('./useManagerStatePersistence')
+    useManagerStatePersistence = persistence.useManagerStatePersistence
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
+  })
+
   it('reports an unexpected write failure once', () => {
     const failure = new Error('Storage driver failed')
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
@@ -16,11 +35,11 @@ describe('useManagerStatePersistence', () => {
     reset()
     reset()
 
-    expect(reportError).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledWith(
-      failure,
-      expect.objectContaining({
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      ...reportedError(failure, {
         errorType: 'error_persisting_manager_ui_state',
+        surface: 'platform',
+        level: 'warning',
       }),
     )
   })
@@ -36,6 +55,6 @@ describe('useManagerStatePersistence', () => {
 
     reset()
 
-    expect(reportError).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
   })
 })

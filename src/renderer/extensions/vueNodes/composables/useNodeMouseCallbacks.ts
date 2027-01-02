@@ -49,8 +49,6 @@ function isOwnDoubleClickTarget(target: EventTarget) {
   return target instanceof Element && target.matches(OWN_DOUBLE_CLICK_TARGETS)
 }
 
-const reportedFailures = new Set<string>()
-
 function toCanvasEvent<E extends MouseEvent>(
   canvas: LGraphCanvas,
   event: E,
@@ -80,13 +78,12 @@ function reportMouseCallbackFailure(
   node: LGraphNode,
   callback: MouseCallback,
 ) {
-  const key = `${node.type}:${callback}`
-  if (reportedFailures.has(key)) return
-  reportedFailures.add(key)
+  const nodeType = node.type
   reportError(error, {
     surface: 'graph',
     errorType: 'failure_invoking_node_mouse_callback',
-    tags: { node_type: node.type, callback },
+    oncePerPage: `failure_invoking_node_mouse_callback:${nodeType}:${callback}`,
+    tags: { node_type: nodeType, callback },
   })
 }
 

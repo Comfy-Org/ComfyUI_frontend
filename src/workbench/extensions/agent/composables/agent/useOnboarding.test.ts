@@ -1,4 +1,4 @@
-import type { reportError } from '@comfyorg/telemetry/reportError'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { nextTick, ref } from 'vue'
@@ -14,6 +14,7 @@ import {
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
+import { reportedError } from '@/testing/reportedError'
 import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
@@ -27,6 +28,7 @@ import {
   useOnboarding,
 } from './useOnboarding'
 
+vi.unmock(import('@comfyorg/telemetry/reportError'))
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock(import('firebase/auth'))
@@ -372,7 +374,7 @@ describe('useOnboarding settings write failures', () => {
   const offline = new Error('offline')
   let onboarding: typeof OnboardingModule
   let storeSetting: MockInstance<typeof api.storeSetting>
-  let reportFailure: typeof reportError
+  const reportFailure = vi.fn<ErrorReporterDependencies['captureException']>()
   let settingValues: () => Record<string, unknown>
 
   beforeEach(async () => {
@@ -382,8 +384,15 @@ describe('useOnboarding settings write failures', () => {
       .spyOn(freshApi, 'storeSetting')
       .mockResolvedValue(new Response())
     onboarding = await import('./useOnboarding')
-    reportFailure = (await import('@comfyorg/telemetry/reportError'))
-      .reportError
+    const { configureErrorReporter } =
+      await import('@comfyorg/telemetry/reportError')
+    configureErrorReporter({
+      captureException: reportFailure,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
     const settings = await import('@/platform/settings/settingStore')
     settingValues = () => settings.useSettingStore().settingValues
   })
@@ -412,12 +421,11 @@ describe('useOnboarding settings write failures', () => {
     )
     expect(reportFailure).toHaveBeenCalledTimes(1)
     expect(reportFailure).toHaveBeenCalledWith(
-      'Failed to store onboarded scopes (400)',
-      {
+      ...reportedError(new Error('Failed to store onboarded scopes (400)'), {
         surface: 'agent',
         errorType: 'failure_persisting_agent_onboarding_completion',
         level: 'warning',
-      },
+      }),
     )
   })
 
@@ -431,7 +439,7 @@ describe('useOnboarding settings write failures', () => {
       failure: 'the server answered 5xx',
       fail: () =>
         storeSetting.mockResolvedValueOnce(new Response(null, { status: 503 })),
-      report: 'Failed to store onboarded scopes (503)',
+      report: new Error('Failed to store onboarded scopes (503)'),
     },
   ])(
     'sends a completion again on the next mount when $failure',

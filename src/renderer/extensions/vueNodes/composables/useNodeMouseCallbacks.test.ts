@@ -1,5 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -7,12 +7,15 @@ import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { reportedError } from '@/testing/reportedError'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 import { useNodeMouseCallbacks } from './useNodeMouseCallbacks'
 
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
+const { configureErrorReporter } =
+  await import('@comfyorg/telemetry/reportError')
 
 function createCanvas(graph: LGraph) {
   const canvasElement = document.createElement('canvas')
@@ -339,6 +342,15 @@ describe('useNodeMouseCallbacks', () => {
   })
 
   it('reports a throwing hover callback once and keeps delivering the others', async () => {
+    const captureException =
+      vi.fn<ErrorReporterDependencies['captureException']>()
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
     const graph = new LGraph()
     const node = new LGraphNode('ThrowingHover')
     node.type = `ThrowingHover-${++throwingNodeTypes}`
@@ -358,11 +370,41 @@ describe('useNodeMouseCallbacks', () => {
     pointer.leave()
 
     expect(calls).toEqual([['enter'], ['leave']])
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      expect.any(Error),
-      expect.objectContaining({
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      ...reportedError(expect.any(Error), {
         errorType: 'failure_invoking_node_mouse_callback',
       }),
     )
+  })
+
+  it('does not reread callback diagnostic tags on duplicate failures', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('DiagnosticGetter')
+    graph.add(node)
+    const nodeType = `DiagnosticGetter-${++throwingNodeTypes}`
+    const type = vi.fn(() => nodeType)
+    Object.defineProperty(node, 'type', { get: type, configurable: true })
+    const calls: [string, number[]?][] = []
+    recordHover(node, calls)
+    node.onMouseMove = () => {
+      throw new Error('move failed')
+    }
+    createCanvas(graph)
+    await nextTick()
+    const pointer = await renderHoverHost(node.id)
+    pointer.enter()
+    type.mockClear()
+    type.mockImplementationOnce(() => nodeType)
+    type.mockImplementationOnce(() => nodeType)
+    type.mockImplementation(() => {
+      throw new Error('repeated diagnostic read')
+    })
+
+    pointer.move()
+    pointer.move()
+    pointer.leave()
+
+    expect(calls).toEqual([['enter'], ['leave']])
+    expect(type).toHaveBeenCalledTimes(2)
   })
 })

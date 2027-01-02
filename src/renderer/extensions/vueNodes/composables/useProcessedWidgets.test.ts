@@ -11,7 +11,7 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, watchSyncEffect } from 'vue'
@@ -39,8 +39,12 @@ import { useLinkStore } from '@/stores/linkStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { reportedError } from '@/testing/reportedError'
 
 vi.mock(import('@/scripts/app'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
+const { configureErrorReporter } =
+  await import('@comfyorg/telemetry/reportError')
 
 const GRAPH_ID = 'graph-test'
 
@@ -735,6 +739,15 @@ describe('promoted subgraph widgets', () => {
   it.for(['computeSize', 'computeLayoutSize'] as const)(
     'drops the sizing when %s throws, reports it once, and recovers without re-registration',
     (callback) => {
+      const captureException =
+        vi.fn<ErrorReporterDependencies['captureException']>()
+      configureErrorReporter({
+        captureException,
+        isSentryEnabled: () => true,
+        isCloud: () => false,
+        isHostTelemetryEnabled: () => false,
+        getDesktopTelemetry: () => undefined,
+      })
       const { graph, subgraph, hostNode } = setupComplexPromotionFixture()
       const sourceWidget = subgraph
         .getNodeById(INTERIOR_ID)
@@ -751,9 +764,8 @@ describe('promoted subgraph widgets', () => {
       hostNode.arrange()
 
       expect(processHostWidget(graph, hostNode).sizing).toBeUndefined()
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(
-        cause,
-        expect.objectContaining({
+      expect(captureException).toHaveBeenCalledExactlyOnceWith(
+        ...reportedError(cause, {
           errorType: 'error_measuring_widget',
           surface: 'graph',
           tags: { outcome: 'degraded' },

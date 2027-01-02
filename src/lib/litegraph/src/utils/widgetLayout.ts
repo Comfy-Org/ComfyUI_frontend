@@ -7,13 +7,7 @@ import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromot
 import { widgetRenderer } from '@/lib/litegraph/src/utils/widget'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
-const reportedSizingFailures = new Set<string>()
-
-function isFirstSizingFailure(widget: IBaseWidget) {
-  if (reportedSizingFailures.has(widget.type)) return false
-  reportedSizingFailures.add(widget.type)
-  return true
-}
+const reportedWidgetTypes = new Set<string>()
 
 function measureWidget(
   widget: IBaseWidget,
@@ -39,7 +33,8 @@ export function getWidgetSizing(
   try {
     return measureWidget(concrete, owner, width)
   } catch (cause) {
-    if (isFirstSizingFailure(concrete)) {
+    if (!reportedWidgetTypes.has(concrete.type)) {
+      reportedWidgetTypes.add(concrete.type)
       reportError(cause, {
         errorType: 'error_measuring_widget',
         surface: 'graph',

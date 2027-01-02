@@ -12,7 +12,7 @@ export const MAX_DYNAMIC_GROUP_ROW_RESOURCES = 4096
 export const MAX_DYNAMIC_GROUP_ROWS = 256
 
 const rowFieldCounts = new WeakMap<IBaseWidget, number>()
-const reported = new Set<string>()
+const reportedRowCounts = new Set<string>()
 let remoteRowCountNode: LGraphNode | undefined
 
 export function markDynamicGroupController(
@@ -77,16 +77,19 @@ function reportRowCount(
     tags?: Record<string, string>
   },
 ): void {
-  const key = `${report.errorType}:${node.type}:${operation}`
-  if (!(isCloud || isHostTelemetryEnabled()) || reported.has(key)) return
-  reported.add(key)
+  if (!(isCloud || isHostTelemetryEnabled())) return
+  const nodeType = node.type
+  const key = `${report.errorType}:${nodeType}:${operation}`
+  if (reportedRowCounts.has(key)) return
+  reportedRowCounts.add(key)
   reportError(new Error(report.message), {
     errorType: report.errorType,
+    oncePerPage: key,
     surface: report.surface,
     level: report.level,
     tags: {
       ...report.tags,
-      node_type: node.type,
+      node_type: nodeType,
       operation,
       in_subgraph: isSubgraph(node.graph),
     },
