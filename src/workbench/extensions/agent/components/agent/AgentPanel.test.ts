@@ -433,7 +433,7 @@ describe('AgentPanel', () => {
     })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      i18n.global.t('agent.workflowSyncFailedTitle'),
+      "The agent couldn't connect to this workflow. Try again in a moment.",
     )
 
     await userEvent.click(

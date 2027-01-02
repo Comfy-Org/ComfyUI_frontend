@@ -18,7 +18,7 @@ const { t } = useI18n()
       class="icon-[lucide--circle-alert] size-5 text-destructive"
     />
     <p class="m-0 min-w-0 flex-1">
-      {{ t('agent.workflowSyncFailedTitle') }}
+      {{ t('agent.workflowSyncDisconnected') }}
     </p>
     <Button
       type="button"

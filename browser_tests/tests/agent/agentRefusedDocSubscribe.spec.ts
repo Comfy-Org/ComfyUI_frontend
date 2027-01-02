@@ -144,7 +144,7 @@ exhaustedRetryTest.describe(
 
         const alert = agent.panel.getByRole('alert')
         await expect(alert).toContainText(
-          enMessages.agent.workflowSyncFailedTitle,
+          enMessages.agent.workflowSyncDisconnected,
         )
         await expect(agent.node(nodeId)).toHaveCount(0)
 
