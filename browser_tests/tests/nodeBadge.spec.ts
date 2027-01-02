@@ -1,6 +1,7 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { expect } from '@playwright/test'
 
 import type { ComfyApp } from '@/scripts/app'
@@ -162,14 +163,12 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
       const badges = node.getByTestId('node-badges')
       await expect(badges).toBeVisible()
       await comfyPage.vueNodes.selectNode(String(ref.id))
-      const outline = node.getByTestId('node-state-outline-overlay')
-      await expect(outline).toBeVisible()
+      await expect(new VueNodeFixture(node).selectionOutline).toBeVisible()
       await expect(async () => {
         const baselineBox = await baseline.boundingBox()
         const nodeBox = await node.boundingBox()
         const badgeBox = await badges.boundingBox()
-        const outlineBox = await outline.boundingBox()
-        if (!baselineBox || !nodeBox || !badgeBox || !outlineBox)
+        if (!baselineBox || !nodeBox || !badgeBox)
           throw new Error('Badge layout is unavailable')
         expect(nodeBox.width).toBeCloseTo(baselineBox.width, 0)
         expect(badgeBox.width).toBeGreaterThan(nodeBox.width)
@@ -177,7 +176,7 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
           nodeBox.x + nodeBox.width,
           0,
         )
-        expect(outlineBox.y - (badgeBox.y + badgeBox.height)).toBeCloseTo(4, 0)
+        expect(nodeBox.y - (badgeBox.y + badgeBox.height)).toBeCloseTo(4, 0)
       }).toPass({ timeout: 5000 })
 
       await baselineRef.toggleCollapse()
@@ -189,8 +188,7 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
         const baselineBox = await baseline.boundingBox()
         const collapsedBox = await node.boundingBox()
         const collapsedBadgeBox = await badges.boundingBox()
-        const outlineBox = await outline.boundingBox()
-        if (!baselineBox || !collapsedBox || !collapsedBadgeBox || !outlineBox)
+        if (!baselineBox || !collapsedBox || !collapsedBadgeBox)
           throw new Error('Collapsed badge layout is unavailable')
         expect(collapsedBox.width).toBeCloseTo(baselineBox.width, 0)
         expect(collapsedBadgeBox.x + collapsedBadgeBox.width).toBeCloseTo(
@@ -198,7 +196,7 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
           0,
         )
         expect(
-          outlineBox.y - (collapsedBadgeBox.y + collapsedBadgeBox.height),
+          collapsedBox.y - (collapsedBadgeBox.y + collapsedBadgeBox.height),
         ).toBeCloseTo(4, 0)
       }).toPass({ timeout: 5000 })
     })

@@ -37,6 +37,10 @@ import {
   Reroute,
 } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvasElement,
+} from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
@@ -1042,6 +1046,29 @@ describe('LGraphCanvas pointer gestures', () => {
         expect(canvas.ds.offset).toEqual([0, 0])
       })
 
+      it.for(['release', 'cancel'] as const)(
+        'announces the rectangle once at drag start and once on %s',
+        (end) => {
+          const dragging: boolean[] = []
+          canvas.canvas.addEventListener(
+            'litegraph:dragging-rectangle-changed',
+            (event) => {
+              if (event instanceof CustomEvent)
+                dragging.push(event.detail.dragging)
+            },
+          )
+
+          gesture.press([5, 5])
+          expect(dragging).toEqual([])
+          gesture.move([60, 60])
+          gesture.move([140, 110])
+          expect(dragging).toEqual([true])
+
+          gesture[end]([140, 110])
+          expect(dragging).toEqual([true, false])
+        },
+      )
+
       it('live selection ignores movement within the drift threshold', () => {
         canvas.liveSelection = true
         canvas.select(a)
@@ -1059,6 +1086,54 @@ describe('LGraphCanvas pointer gestures', () => {
 
         expect(canvas.dragging_rectangle).toBeNull()
         expect(selectedTitles(canvas)).toEqual([])
+      })
+
+      describe('on the Vue nodes overlay', () => {
+        let overlay: CanvasRenderingContext2D
+
+        beforeEach(() => {
+          LiteGraph.vueNodesMode = true
+          onTestFinished(() => {
+            LiteGraph.vueNodesMode = false
+          })
+          overlay = createMockCanvasRenderingContext2D()
+          const overlayCanvas = createTestCanvasElement({ ctx: overlay })
+          Object.assign(overlay, { canvas: overlayCanvas })
+          canvas.bgctx = createMockCanvasRenderingContext2D({
+            canvas: canvas.bgcanvas,
+          })
+          canvas.overlayCanvas = overlayCanvas
+          canvas.overlayCtx = overlay
+          gesture.press([5, 5])
+          gesture.move([140, 110])
+          canvas.draw()
+        })
+
+        it('stays where it was pressed on screen while the view moves', () => {
+          canvas.ds.offset = [300, 200]
+          canvas.ds.scale = 0.5
+          canvas.setDirty(true, true)
+          canvas.draw()
+
+          expect(overlay.fillRect).toHaveBeenCalledTimes(2)
+          expect(overlay.fillRect).toHaveBeenLastCalledWith(5, 5, 135, 105)
+        })
+
+        it.for<{ end: string; finish: () => void }>([
+          { end: 'release', finish: () => gesture.release([140, 110]) },
+          { end: 'cancel', finish: () => gesture.cancel() },
+          { end: 'lost capture', finish: () => loseCapture(canvas.canvas) },
+        ])('disappears on $end', ({ finish }) => {
+          canvas.dirty_canvas = false
+          vi.mocked(overlay.clearRect).mockClear()
+          vi.mocked(overlay.fillRect).mockClear()
+
+          finish()
+          canvas.draw()
+
+          expect(overlay.clearRect).toHaveBeenCalled()
+          expect(overlay.fillRect).not.toHaveBeenCalled()
+        })
       })
     })
   })

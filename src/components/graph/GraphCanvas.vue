@@ -42,7 +42,7 @@
       v-if="comfyAppReady"
       :delay-duration="settingStore.get('LiteGraph.Node.TooltipDelay')"
     />
-    <SelectionRectangle v-if="comfyAppReady" />
+    <SelectionRectangle v-if="comfyAppReady && !shouldRenderVueNodes" />
     <SmartGuidesOverlay v-if="comfyAppReady && shouldRenderVueNodes" />
     <DistributeGapHandles v-if="comfyAppReady" />
     <NodeTooltip v-if="tooltipEnabled" />

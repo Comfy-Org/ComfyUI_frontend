@@ -1,5 +1,9 @@
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import {
+  LGraphEventMode,
+  RenderShape,
+  TitleMode,
+} from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
@@ -37,6 +41,7 @@ import { useTransformState } from '@/renderer/core/layout/transform/useTransform
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import type NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
 import type { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
+import { usePartitionedBadges } from '@/renderer/extensions/vueNodes/composables/usePartitionedBadges'
 import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
@@ -86,6 +91,11 @@ vi.mock(import('@/renderer/core/layout/transform/useTransformState'))
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'),
   () => ({ useNodeEventHandlers: () => mockNodeEventHandlers }),
+)
+
+vi.mock(
+  import('@/renderer/extensions/vueNodes/composables/usePartitionedBadges'),
+  { spy: true },
 )
 
 vi.mock(
@@ -257,7 +267,7 @@ const mockRerouteNodeData: NodeState = {
   titleMode: TitleMode.NO_TITLE,
 }
 
-function selectMockNode() {
+function selectMockNode(selected = true) {
   const graph: Record<string, unknown> = {
     id: mockNodeData.graphId,
     getNodeById: () => null,
@@ -268,7 +278,7 @@ function selectMockNode() {
   setSelectedIn(
     graphScopeOf(fromAny(graph)),
     toSelectableKey('node', mockNodeData.id),
-    true,
+    selected,
   )
 }
 
@@ -513,25 +523,84 @@ describe('LGraphNode', () => {
     expect(vi.mocked(resizeNodeLayout).mock.calls.at(-1)?.[1].height).toBe(238)
   })
 
-  it('should apply selected styling when selected prop is true', async () => {
+  it.for([
+    {
+      state: 'idle',
+      selected: false,
+      executing: false,
+      outline: 'outline-transparent',
+      cardRing: 'hidden',
+    },
+    {
+      state: 'selected',
+      selected: true,
+      executing: false,
+      outline: 'outline-foreground',
+      cardRing: 'border-foreground',
+    },
+    {
+      state: 'executing',
+      selected: false,
+      executing: true,
+      outline: 'outline-primary',
+      cardRing: 'border-primary',
+    },
+    {
+      state: 'selected and executing',
+      selected: true,
+      executing: true,
+      outline: 'outline-foreground',
+      cardRing: 'border-foreground',
+    },
+  ])(
+    'rings a node that is $state',
+    ({ selected, executing, outline, cardRing }) => {
+      selectMockNode(selected)
+      mockData.mockExecuting = executing
+
+      const { container, unmount } = renderLGraphNode({
+        nodeData: mockNodeData,
+      })
+      expect(getNodeRoot(container)).toHaveClass('outline-3', outline)
+      expect(screen.getByTestId('node-state-outline-overlay')).toHaveClass(
+        'hidden',
+      )
+      unmount()
+
+      const card = renderLGraphNode({
+        nodeData: { ...mockNodeData, shape: RenderShape.CARD },
+      })
+      expect(getNodeRoot(card.container)).toHaveClass('outline-none')
+      expect(screen.getByTestId('node-state-outline-overlay')).toHaveClass(
+        cardRing,
+      )
+    },
+  )
+
+  it('keeps its badges in place when it is selected or executing', async () => {
+    vi.mocked(usePartitionedBadges).mockReturnValue(
+      computed(() => ({
+        groups: [{ kind: 'extension', badges: [{ text: 'Badge' }] }],
+      })),
+    )
+    const badgeMargin = () =>
+      screen.getByTestId('node-badges').style.marginBottom
+    const { container, unmount } = renderLGraphNode({ nodeData: mockNodeData })
+    expect(badgeMargin()).toBe('4px')
+
     selectMockNode()
+    await nextTick()
+    expect(getNodeRoot(container)).toHaveAttribute('data-emphasized', 'true')
+    expect(badgeMargin()).toBe('4px')
+    unmount()
 
-    const { container } = renderLGraphNode({ nodeData: mockNodeData })
-    const root = getNodeRoot(container)
-
-    expect(root).toHaveAttribute('data-emphasized', 'true')
-
-    const overlay = screen.getByTestId('node-state-outline-overlay')
-    expect(overlay).toHaveClass('border-foreground')
-  })
-
-  it('should render progress indicator when executing prop is true', () => {
+    selectMockNode(false)
     mockData.mockExecuting = true
-
-    renderLGraphNode({ nodeData: mockNodeData })
-
-    const overlay = screen.getByTestId('node-state-outline-overlay')
-    expect(overlay).toHaveClass('border-primary')
+    const { container: executing } = renderLGraphNode({
+      nodeData: mockNodeData,
+    })
+    expect(getNodeRoot(executing)).not.toHaveAttribute('data-emphasized')
+    expect(badgeMargin()).toBe('4px')
   })
 
   it('shows no progress fill while the node is not executing', () => {
@@ -868,7 +937,7 @@ describe('LGraphNode', () => {
     })
   })
 
-  it('should widen the selection outline rounding when the node has an error', () => {
+  it('should widen the state outline and the focus rounding when the node has an error', () => {
     selectMockNode()
     useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
@@ -876,8 +945,12 @@ describe('LGraphNode', () => {
       ]),
     })
 
-    renderLGraphNode({ nodeData: mockNodeData })
+    const { container } = renderLGraphNode({ nodeData: mockNodeData })
 
+    expect(getNodeRoot(container)).toHaveClass(
+      'outline-foreground',
+      'outline-offset-4',
+    )
     const overlay = screen.getByTestId('node-state-outline-overlay')
     expect(overlay).toHaveClass('rounded-[calc(var(--node-radius)+7px)]')
     expect(overlay).not.toHaveClass('rounded-[calc(var(--node-radius)+3px)]')

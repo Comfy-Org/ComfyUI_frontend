@@ -128,7 +128,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const canvas = useCanvasStore().getCanvas()
+const canvasStore = useCanvasStore()
+const canvas = canvasStore.getCanvas()
 const canvasInteractions = useCanvasInteractions()
 const { gridNodes, measure } = useSelectionGrid()
 const { drag, start, preview, commit, cancel, nudge, commitNudges } = session
@@ -143,8 +144,11 @@ useEventListener(
     isDraggingCanvasItems.value = event.detail.dragging
   },
 )
-const isDraggingNodes = computed(
-  () => isDraggingCanvasItems.value || layoutStore.isDraggingVueNodes.value,
+const isDraggingOnCanvas = computed(
+  () =>
+    isDraggingCanvasItems.value ||
+    layoutStore.isDraggingVueNodes.value ||
+    canvasStore.isDraggingSelectionRectangle,
 )
 
 const measuredBoxes = shallowRef<LayoutBox[]>([])
@@ -203,7 +207,7 @@ function sampleGeometry() {
 const { pause, resume } = useRafFn(
   () => {
     const { lowQuality } = syncViewport()
-    if (!lowQuality && !isDraggingNodes.value) sampleGeometry()
+    if (!lowQuality && !isDraggingOnCanvas.value) sampleGeometry()
   },
   { immediate: false },
 )
@@ -224,7 +228,7 @@ watch(
 
 const screenBars = computed((): ScreenBar[] => {
   const { scale, offsetX, offsetY, lowQuality } = viewport.value
-  if (isDraggingNodes.value || lowQuality) return []
+  if (isDraggingOnCanvas.value || lowQuality) return []
   const { left, top, right, bottom } = canvasBounds
   return bars.value
     .map((bar) => {

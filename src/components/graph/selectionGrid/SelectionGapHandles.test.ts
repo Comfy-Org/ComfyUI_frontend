@@ -105,6 +105,19 @@ describe('SelectionGapHandles', () => {
     coords: { clientX, clientY: 50 },
   })
 
+  it('offers no handles while a selection rectangle is dragged', async () => {
+    await renderHandles()
+    const canvas = useCanvasStore().getCanvas()
+
+    canvas.dragging_rectangle = [0, 0, 1, 1]
+    await waitFor(() =>
+      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument(),
+    )
+
+    canvas.dragging_rectangle = null
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument()
+  })
+
   it.for([
     { key: 'ArrowUp', gap: 151, vertical: false },
     { key: 'ArrowDown', gap: 149, vertical: false },

@@ -17,17 +17,17 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
 
     await node.select()
     await expect(node.root).toBeFocused()
-    await expect(node.stateOutline).toBeVisible()
-    await node.expectNoRootOutline()
+    await expect(node.selectionOutline).toBeVisible()
+    await node.expectNoRootFocusOutline()
 
     await comfyPage.page.keyboard.down('Shift')
 
     await expect(node.root).toBeFocused()
-    await node.expectNoRootOutline()
-    await expect(node.stateOutline).toBeVisible()
+    await node.expectNoRootFocusOutline()
+    await expect(node.selectionOutline).toBeVisible()
 
     await comfyPage.page.keyboard.up('Shift')
-    await node.expectNoRootOutline()
+    await node.expectNoRootFocusOutline()
   })
 
   test('a focused node passes key presses to the selected node like the canvas does', async ({
@@ -125,10 +125,10 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
       await expect(node.root).not.toHaveAttribute('data-emphasized')
       await node.expectNoRootOutline()
       await node.expectFocusOutline(true)
-      await expect(node.stateOutline).toHaveCSS('border-top-width', '0px')
+      await expect(node.focusOutline).toHaveCSS('border-top-width', '0px')
 
       await node.root.press('Tab')
-      await expect(node.stateOutline).toBeHidden()
+      await expect(node.focusOutline).toBeHidden()
 
       await node.select()
       await comfyPage.page.keyboard.press('Control+a')
@@ -138,7 +138,7 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
       await expect(node.root).toBeFocused()
       await expect(node.root).toHaveAttribute('data-emphasized', 'true')
       await expect(otherNode.root).toHaveAttribute('data-emphasized', 'true')
-      await node.expectNoRootOutline()
+      await node.expectNoRootFocusOutline()
       await node.expectFocusOutline(true)
       await otherNode.expectFocusOutline(false)
     })

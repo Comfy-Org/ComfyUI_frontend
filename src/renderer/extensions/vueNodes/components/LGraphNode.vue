@@ -20,7 +20,7 @@
         'group/node lg-node absolute isolate touch-none text-xs text-node-foreground',
         'flex flex-col contain-layout contain-style',
         isTransparentHeaderless ? 'drop-shadow-lg' : ['shadow-xl', shapeClass],
-        'outline-none',
+        stateOutlineClass,
         isRerouteNode
           ? 'h-(--node-height)'
           : compactHeader
@@ -73,8 +73,7 @@
           'pointer-events-none absolute z-0 outline-offset-2 group-focus-visible/node:block group-focus-visible/node:[outline-style:auto]',
           selectionShapeClass,
           hasAnyError ? '-inset-1.75' : '-inset-0.75',
-          isEmphasized || executing ? 'block border-3' : 'hidden',
-          isEmphasized ? 'border-foreground' : executing && 'border-primary',
+          stateOverlayClass,
         )
       "
     />
@@ -274,7 +273,7 @@
 
 <script setup lang="ts">
 import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
-import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { RenderShape, TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
@@ -779,7 +778,7 @@ const isTransparentHeaderless = computed(
 )
 
 const selectionShapeClass = computed(() => {
-  if (isTransparentHeaderless.value) return 'border-0'
+  if (isTransparentHeaderless.value) return ''
 
   return shapeVariantClass(nodeData.shape, {
     box: '',
@@ -790,6 +789,34 @@ const selectionShapeClass = computed(() => {
       ? 'rounded-[calc(var(--node-radius)+7px)]'
       : 'rounded-[calc(var(--node-radius)+3px)]',
   })
+})
+
+const drawsStateRingOnOverlay = computed(
+  () => nodeData.shape === RenderShape.CARD && !isTransparentHeaderless.value,
+)
+
+const stateOutlineClass = computed(() => {
+  if (drawsStateRingOnOverlay.value) return 'outline-none'
+
+  return cn(
+    'outline-3',
+    hasAnyError.value && 'outline-offset-4',
+    isEmphasized.value
+      ? 'outline-foreground'
+      : executing.value
+        ? 'outline-primary'
+        : 'outline-transparent forced-colors:outline-none',
+  )
+})
+
+const stateOverlayClass = computed(() => {
+  if (!isEmphasized.value && !executing.value) return 'hidden'
+  if (!drawsStateRingOnOverlay.value)
+    return 'hidden border-3 border-transparent'
+  return cn(
+    'block border-3',
+    isEmphasized.value ? 'border-foreground' : 'border-primary',
+  )
 })
 
 const BEFORE_OVERLAY_BASE =
@@ -1071,7 +1098,7 @@ const nodeMedia = computed(() => {
 const isDraggingOver = ref(false)
 
 const badgesStyle = computed(() => ({
-  marginBottom: `${4 + (hasAnyError.value || isDraggingOver.value ? 4 : 0) + (isEmphasized.value || executing.value ? 3 : 0)}px`,
+  marginBottom: `${4 + (hasAnyError.value || isDraggingOver.value ? 4 : 0)}px`,
 }))
 
 function handleDragOver(event: DragEvent) {

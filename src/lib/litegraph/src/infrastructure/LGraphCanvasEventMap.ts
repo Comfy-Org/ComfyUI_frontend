@@ -73,4 +73,8 @@ export interface LGraphCanvasEventMap {
   'litegraph:dragging-items-changed': {
     dragging: boolean
   }
+
+  'litegraph:dragging-rectangle-changed': {
+    dragging: boolean
+  }
 }

@@ -1,6 +1,7 @@
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
 import { TARGET_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import {
   agentExecutionStoryTest as test,
   runToolCallFrame,
@@ -20,9 +21,7 @@ test.describe(
       page,
     }) => {
       const jobId = 'agent-stop-survivor-run-1'
-      const executingOutline = harness.targetNode.getByTestId(
-        'node-state-outline-overlay',
-      )
+      const { executionOutline } = new VueNodeFixture(harness.targetNode)
 
       await test.step('the agent is mid-run on a job it submitted server-side', async () => {
         await startStoryTurn(harness, 'run it')
@@ -30,7 +29,7 @@ test.describe(
         await execution.enqueueServerRun(jobId)
         harness.hostSocket.send(runToolCallFrame('success', jobId))
         await execution.stallJob(jobId, { nodeId: TARGET_ID })
-        await expect(executingOutline).toBeVisible()
+        await expect(executionOutline).toBeVisible()
       })
 
       await test.step('the user stops the agent', async () => {
@@ -45,7 +44,7 @@ test.describe(
       })
 
       await test.step('the job it submitted is still running, uncancelled', async () => {
-        await expect(executingOutline).toBeVisible()
+        await expect(executionOutline).toBeVisible()
         const queuePanel = new QueuePanel(page)
         await queuePanel.open()
         await expect(queuePanel.jobRow(jobId)).toBeVisible()

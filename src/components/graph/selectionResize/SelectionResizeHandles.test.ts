@@ -75,6 +75,22 @@ describe('SelectionResizeHandles', () => {
     await expect.poll(() => screen.queryAllByRole('button')).toEqual([])
   })
 
+  it('offers no handles while a selection rectangle is dragged', async () => {
+    await renderRightHandle()
+
+    canvas.dragging_rectangle = [0, 0, 1, 1]
+    runCanvasFramePhase(canvas, 'present')
+    await expect.poll(() => screen.queryAllByRole('button')).toEqual([])
+
+    canvas.dragging_rectangle = null
+    runCanvasFramePhase(canvas, 'present')
+    expect(
+      await screen.findByRole('button', {
+        name: 'Resize selection from right',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('sends a left press to the canvas when the selection stopped being resizable', async () => {
     const user = userEvent.setup()
     const handle = await renderRightHandle()
