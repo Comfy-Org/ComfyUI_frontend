@@ -1,0 +1,149 @@
+# Description: Repeats the Vitest and Playwright tests a PR adds or changes, with retries off
+name: 'CI: Tests Repeat Changed'
+
+on:
+  pull_request:
+    branches-ignore: [wip/*, draft/*, temp/*]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: Detect changed tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      vitest: ${{ steps.detect.outputs.vitest || '[]' }}
+      playwright: ${{ steps.detect.outputs.playwright || '[]' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check for changed test files
+        id: files
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- '*.test.*' '*.spec.*'; then
+            echo "No test files changed; nothing to repeat." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup frontend
+        if: steps.files.outputs.changed == 'true'
+        uses: ./.github/actions/setup-frontend
+        with:
+          node_cache: 'false'
+
+      - name: Find changed test cases
+        id: detect
+        if: steps.files.outputs.changed == 'true'
+        run: pnpm exec tsx tools/ci/src/cicd/changed-tests.ts HEAD^1 HEAD
+
+  vitest:
+    name: Repeat Vitest
+    needs: detect
+    if: needs.detect.outputs.vitest != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup frontend
+        uses: ./.github/actions/setup-frontend
+        with:
+          node_cache: 'false'
+
+      - name: Repeat changed Vitest tests
+        env:
+          PLAN: ${{ needs.detect.outputs.vitest }}
+        run: pnpm exec tsx tools/ci/src/cicd/repeat-changed-tests.ts vitest
+
+  playwright:
+    name: Repeat Playwright (${{ matrix.variant }})
+    needs: detect
+    if: needs.detect.outputs.playwright != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: ghcr.io/comfy-org/comfyui-ci-container:0.0.29
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.detect.outputs.playwright) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup frontend
+        uses: ./.github/actions/setup-frontend
+        with:
+          node_cache: 'false'
+
+      - name: Build localhost frontend
+        if: matrix.variant == 'localhost'
+        run: pnpm build:dist
+        env:
+          VITE_USE_LEGACY_DEFAULT_GRAPH: 'true'
+
+      - name: Build cloud frontend
+        if: matrix.variant == 'cloud'
+        uses: ./.github/actions/build-cloud-frontend
+
+      - name: Build desktop frontend
+        if: matrix.variant == 'desktop'
+        run: pnpm build:desktop-dist
+        env:
+          VITE_USE_LEGACY_DEFAULT_GRAPH: 'true'
+
+      - name: Start ComfyUI server
+        if: matrix.variant != 'billing-web'
+        uses: ./.github/actions/start-comfyui-server
+
+      - name: Repeat changed Playwright tests
+        env:
+          PLAN: ${{ toJSON(matrix) }}
+        run: pnpm exec tsx tools/ci/src/cicd/repeat-changed-tests.ts playwright
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: repeat-changed-playwright-${{ matrix.variant }}
+          path: |
+            playwright-report/
+            test-results/
+            apps/billing-web/playwright-report/
+            apps/billing-web/test-results/
+          retention-days: 7
+
+  status:
+    name: Repeat changed tests
+    needs: [detect, vitest, playwright]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every repetition to pass
+        env:
+          DETECT: ${{ needs.detect.result }}
+          VITEST: ${{ needs.vitest.result }}
+          PLAYWRIGHT: ${{ needs.playwright.result }}
+        run: |
+          echo "detect=$DETECT vitest=$VITEST playwright=$PLAYWRIGHT"
+          [[ "$DETECT" == success ]] || exit 1
+          [[ "$VITEST" =~ ^(success|skipped)$ && "$PLAYWRIGHT" =~ ^(success|skipped)$ ]]
