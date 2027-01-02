@@ -1,7 +1,7 @@
 name: 'Repository consistency checks'
 description: >
   Runs dependency-cycle, unused-code, locale integrity, command-locale coverage, follower-invariant,
-  ADR and telemetry event-name checks. Shared by
+  ADR, telemetry event-name and source text checks. Shared by
   ci-lint-format.yaml (PR) and ci-lint-format-queue.yaml (merge queue). The
   caller is responsible for a blobless full-history checkout (locale:check
   fetches source blobs from git history) and frontend setup.
@@ -9,6 +9,10 @@ description: >
 runs:
   using: composite
   steps:
+    - name: Check source text for raw NUL bytes
+      shell: bash
+      run: pnpm exec tsx scripts/check-text-encoding.ts
+
     - name: Reject circular imports
       shell: bash
       run: pnpm deps:audit

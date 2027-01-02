@@ -1,0 +1,213 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { findNulByte, formatOffences, isTextPath } from './check-text-encoding'
+
+const encoder = new TextEncoder()
+const NUL = String.fromCodePoint(0)
+
+function bytes(text: string): Uint8Array {
+  return encoder.encode(text)
+}
+
+describe('check-text-encoding', () => {
+  describe('findNulByte', () => {
+    it('finds a NUL and reports the line it sits on', () => {
+      const source = `const a = 1\nconst b = '${NUL}'\n`
+
+      expect(findNulByte('a.ts', bytes(source))).toEqual({
+        path: 'a.ts',
+        line: 2,
+        offset: 23
+      })
+    })
+
+    it('finds a NUL past the 8000 bytes git itself inspects', () => {
+      const padding = `// ${'x'.repeat(78)}\n`.repeat(120)
+      const source = `${padding}const sep = '${NUL}'\n`
+
+      expect(findNulByte('late.ts', bytes(source))?.line).toBe(121)
+    })
+
+    it('accepts a unicode escape written as text, which is the fix', () => {
+      const source = "const sep = '\\u0000'\n"
+
+      expect(findNulByte('a.ts', bytes(source))).toBeUndefined()
+    })
+
+    it.for([
+      ['a tab', 0x09],
+      ['a carriage return', 0x0d],
+      ['a form feed', 0x0c],
+      ['an escape, as ANSI colour-width tests embed', 0x1b],
+      ['a vertical tab', 0x0b],
+      ['a bell', 0x07],
+      ['DEL', 0x7f]
+    ] as const)('accepts %s, which git still diffs', ([, byte]) => {
+      const source = `const a = '${String.fromCodePoint(byte)}'`
+
+      expect(findNulByte('a.ts', bytes(source))).toBeUndefined()
+    })
+
+    it('accepts non-ASCII text', () => {
+      const source = '// em dash — and an emoji 🎛\n'
+
+      expect(findNulByte('a.ts', bytes(source))).toBeUndefined()
+    })
+
+    it('accepts an empty file', () => {
+      expect(findNulByte('a.ts', bytes(''))).toBeUndefined()
+    })
+  })
+
+  describe('isTextPath', () => {
+    it.for([
+      'src/a.ts',
+      'src/A.vue',
+      'docs/b.md',
+      'c.yaml',
+      'd.json',
+      'README.MD'
+    ] as const)('checks %s', (path) => {
+      expect(isTextPath(path)).toBe(true)
+    })
+
+    it.for(['logo.png', 'font.woff2', 'clip.mp4', 'noext'] as const)(
+      'skips %s',
+      (path) => {
+        expect(isTextPath(path)).toBe(false)
+      }
+    )
+  })
+
+  describe('formatOffences', () => {
+    it('names the file, the line, the byte and the remedy', () => {
+      const message = formatOffences([
+        { path: 'src/a.ts', line: 17, offset: 632 }
+      ])
+
+      expect(message).toContain('src/a.ts:17')
+      expect(message).toContain('byte 0x00 at offset 632')
+      expect(message).toContain('unicode escape')
+    })
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('the CLI', () => {
+  const scriptPath = join(import.meta.dirname, 'check-text-encoding.ts')
+  const tsxPath = join(import.meta.dirname, '..', 'node_modules', '.bin', 'tsx')
+  const gitEnv = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_SYSTEM: '/dev/null'
+  }
+  let repo: string
+
+  function git(...args: string[]): void {
+    execFileSync('git', args, { cwd: repo, stdio: 'pipe', env: gitEnv })
+  }
+
+  function write(path: string, contents: string): void {
+    const absolute = join(repo, path)
+    mkdirSync(dirname(absolute), { recursive: true })
+    writeFileSync(absolute, contents)
+  }
+
+  function run(env: NodeJS.ProcessEnv = {}) {
+    return spawnSync(tsxPath, [scriptPath], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { ...gitEnv, ...env }
+    })
+  }
+
+  beforeEach(() => {
+    repo = mkdtempSync(join(tmpdir(), 'nul-byte-guard-'))
+    git('init', '--quiet')
+    git('config', 'user.email', 'guard@example.test')
+    git('config', 'user.name', 'Guard')
+  })
+
+  afterEach(() => {
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it('passes a repository with no NUL in it', () => {
+    write('src/a.ts', "const sep = '\\u0000'\n")
+    git('add', '.')
+
+    expect(run().status).toBe(0)
+  })
+
+  it('checks the current bytes of a tracked file', () => {
+    write('src/a.ts', "const sep = '\\u0000'\n")
+    git('add', 'src/a.ts')
+    git('commit', '--quiet', '-m', 'clean')
+    write('src/a.ts', `const sep = '${NUL}'\n`)
+
+    expect(run().stderr).toContain('src/a.ts:1')
+  })
+
+  it('passes deleted files: staged for removal, or gone from the worktree', () => {
+    write('src/staged-removal.ts', 'const a = 1\n')
+    write('src/worktree-removal.ts', 'const b = 2\n')
+    git('add', '.')
+    git('commit', '--quiet', '-m', 'two files')
+    git('rm', '--quiet', 'src/staged-removal.ts')
+    rmSync(join(repo, 'src/worktree-removal.ts'))
+
+    expect(run()).toMatchObject({ status: 0, stderr: '' })
+  })
+
+  it('checks a non-ASCII path git would quote', () => {
+    write('src/review-é.ts', `const sep = '${NUL}'\n`)
+    git('add', '.')
+
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('byte 0x00')
+    expect(result.stderr).toContain('src/review-é.ts:1')
+  })
+
+  it('reports an undecodable source path', () => {
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: gitEnv,
+      input: 'const clean = true\n'
+    }).trim()
+    execFileSync('git', ['update-index', '-z', '--index-info'], {
+      cwd: repo,
+      env: gitEnv,
+      input: Buffer.from(`100644 ${blob}\treview-é.ts${NUL}`, 'latin1')
+    })
+
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(
+      'Source path is not valid UTF-8: "review-\\351.ts"'
+    )
+  })
+
+  it('checks a path containing a newline', () => {
+    write('src/split\nname.ts', `const sep = '${NUL}'\n`)
+    git('add', '.')
+
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('byte 0x00')
+    expect(result.stderr).toContain('src/split\nname.ts:1')
+  })
+
+  it('fails outside a repository rather than passing vacuously', () => {
+    rmSync(join(repo, '.git'), { recursive: true, force: true })
+    const env = { GIT_CEILING_DIRECTORIES: dirname(repo) }
+
+    const result = run(env)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('not a git repository')
+  })
+})
