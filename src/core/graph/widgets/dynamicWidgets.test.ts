@@ -1151,6 +1151,12 @@ const REFERENCE_NODE_TYPE = 'test/AutogrowInsideCombo'
  * are named `model.reference_images.<ordinal>` and its registry key is
  * `model.reference_images`.
  */
+const referenceImages = autogrow({
+  names: ['image_1', 'image_2', 'image_3', 'image_4', 'image_5'],
+  min: 0,
+  input: { reference_image: ['IMAGE', {}] },
+})
+
 const referenceNodeDef = testNodeDef({
   name: REFERENCE_NODE_TYPE,
   displayName: 'Autogrow Inside Combo',
@@ -1160,12 +1166,11 @@ const referenceNodeDef = testNodeDef({
         'Seedance',
         {
           generate_audio: ['BOOLEAN', { default: true }],
-          reference_images: autogrow({
-            names: ['image_1', 'image_2', 'image_3'],
-            min: 2,
-            input: { reference_image: ['IMAGE', {}] },
-          }),
+          reference_images: referenceImages,
         },
+      ],
+      remainingOptions: [
+        ['Seedance Flash', { reference_images: referenceImages }],
       ],
     }),
   },
@@ -1179,6 +1184,34 @@ describe('Autogrow nested inside a group widget (FE-258)', () => {
       referenceNodeDef,
     )
   })
+
+  test.for(['Seedance', 'Seedance Flash'])(
+    'preserves all four reference image links when setting the model to %s',
+    (option) => {
+      const graph = new LGraph()
+      const node = LiteGraph.createNode(REFERENCE_NODE_TYPE)
+      assert.exists(node)
+      graph.add(node)
+      const model = node.widgets?.find((widget) => widget.name === 'model')
+      assert.exists(model)
+
+      const names = ['image_1', 'image_2', 'image_3', 'image_4'].map(
+        (name) => `model.reference_images.${name}`,
+      )
+      const slotOf = (name: string) =>
+        node.inputs.findIndex((input) => input.name === name)
+      const links = names.map((name) => connectInput(node, slotOf(name), graph))
+
+      model.value = option
+
+      expect(names.map((name) => node.getInputLink(slotOf(name))?.id)).toEqual(
+        links.map((link) => link.id),
+      )
+      expect(
+        node.inputs[slotOf('model.reference_images.image_5')]?.link,
+      ).toBeNull()
+    },
+  )
 
   test('leaves an autogrow child link where the group put it', () => {
     const graph = new LGraph()

@@ -107,9 +107,11 @@ function carryLinks(
   inputLinks: Map<INodeInputSlot, LLink>,
 ) {
   for (const input of removedInputs) {
-    const replacement = node.inputs.find((item) => item.name === input.name)
     const link = inputLinks.get(input)
-    if (replacement && link) inputLinks.set(replacement, link)
+    if (!link) continue
+    growAutogrowForLink(node, input.name, inputLinks)
+    const replacement = node.inputs.find((item) => item.name === input.name)
+    if (replacement) inputLinks.set(replacement, link)
   }
 }
 
@@ -296,11 +298,14 @@ function dynamicComboWidget(
     const startingInputLength = node.inputs.length
     addOptionInputs(newSpec)
 
+    placeAddedInputs(
+      startingInputLength,
+      node.widgets.length > startingWidgets.size,
+    )
+    carryLinks(node, removedInputs, inputLinks)
     const addedWidgets = remove(node.widgets, (w) => !startingWidgets.has(w))
     node.widgets.splice(insertionPoint, 0, ...addedWidgets)
     syncNodeWidgetOrder(node)
-    placeAddedInputs(startingInputLength, addedWidgets.length > 0)
-    carryLinks(node, removedInputs, inputLinks)
 
     const result = commitMutatedInputs(node, previous, inputLinks)
     if (!result.ok) return
@@ -584,12 +589,25 @@ function addAutogrowGroup(
   groupName: string,
   node: AutogrowNode,
 ) {
-  const { addNodeInput } = useLitegraphServiceAccess()
-  const { max, min, inputSpecs } = node.comfyDynamic.autogrow[groupName]
+  const { max } = node.comfyDynamic.autogrow[groupName]
   if (ordinal >= max || isAutogrowGroupConnected(node, groupName)) return
 
   const previous = captureInputLayout(node)
   const inputLinks = new Map(previous.links)
+  insertAutogrowGroup(ordinal, groupName, node, inputLinks)
+  const result = commitMutatedInputs(node, previous, inputLinks)
+  if (!result.ok) return
+  node.graph?.setDirtyCanvas(true, true)
+}
+
+function insertAutogrowGroup(
+  ordinal: number,
+  groupName: string,
+  node: AutogrowNode,
+  inputLinks: Map<INodeInputSlot, LLink>,
+) {
+  const { addNodeInput } = useLitegraphServiceAccess()
+  const { min, inputSpecs } = node.comfyDynamic.autogrow[groupName]
   const namedSpecs = inputSpecs.map((input) => ({
     ...input,
     isOptional: ordinal >= min || input.isOptional,
@@ -631,9 +649,6 @@ function addAutogrowGroup(
         ? existingIndex
         : node.inputs.length
   node.inputs.splice(insertionIndex, 0, ...newInputs)
-  const result = commitMutatedInputs(node, previous, inputLinks)
-  if (!result.ok) return
-  node.graph?.setDirtyCanvas(true, true)
 }
 
 const ORDINAL_REGEX = /\d+$/
@@ -678,6 +693,42 @@ export function liveAutogrowGroupOf(
     }
   }
   return undefined
+}
+
+function growAutogrowForLink(
+  node: LGraphNode,
+  name: string,
+  inputLinks: Map<INodeInputSlot, LLink>,
+) {
+  if (!hasAutogrowGroups(node)) return
+  const groupName = liveAutogrowGroupOf(node, name)
+  if (groupName === undefined) return
+  const groupInput = node.inputs.find((input) => input.name === groupName)
+  if (groupInput && inputLinks.has(groupInput)) return
+
+  const ordinal = resolveAutogrowOrdinal(name, groupName, node)
+  const { inputSpecs, max } = node.comfyDynamic.autogrow[groupName]
+  if (ordinal === undefined || ordinal >= max) return
+  if (
+    !inputSpecs.some(
+      (input) =>
+        autogrowOrdinalToName(ordinal, input.name, groupName, node).name ===
+        name,
+    )
+  )
+    return
+
+  const last = Math.min(ordinal + 1, max - 1)
+  for (let row = 0; row <= last; row++) {
+    const firstName = autogrowOrdinalToName(
+      row,
+      inputSpecs[0].name,
+      groupName,
+      node,
+    ).name
+    if (!node.inputs.some((input) => input.name === firstName))
+      insertAutogrowGroup(row, groupName, node, inputLinks)
+  }
 }
 
 /**
