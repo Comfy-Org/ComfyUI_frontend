@@ -68,8 +68,18 @@ interface MetricDef {
 }
 
 const REPORTED_METRICS: MetricDef[] = [
-  { key: 'frameDurationMs', label: 'avg frame time', unit: 'ms' },
-  { key: 'p95FrameDurationMs', label: 'p95 frame time', unit: 'ms' },
+  {
+    key: 'frameDurationMs',
+    label: 'avg frame time',
+    unit: 'ms',
+    minAbsDelta: 1,
+  },
+  {
+    key: 'p95FrameDurationMs',
+    label: 'p95 frame time',
+    unit: 'ms',
+    minAbsDelta: 1,
+  },
   { key: 'layoutDurationMs', label: 'layout duration', unit: 'ms' },
   {
     key: 'styleRecalcDurationMs',

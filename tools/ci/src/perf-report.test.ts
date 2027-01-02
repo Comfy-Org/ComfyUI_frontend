@@ -217,6 +217,35 @@ describe('perf-report baseline comparison', () => {
     expect(output).toContain('| grow: p95 frame time | 8ms | 16ms | +100% |')
   })
 
+  it('does not flag a sub-millisecond frame time shift at the vsync cap', () => {
+    const output = render(frames('capped', 0, 16.9), {
+      baseline: frames('capped', 0, 16.7),
+      history: [
+        frames('capped', 0, 16.66),
+        frames('capped', 0, 16.67),
+        frames('capped', 0, 16.68),
+      ],
+    })
+
+    expect(heading(output)).toBe(
+      '## ⚡ Performance: ✅ No regressions detected',
+    )
+    expect(output).not.toContain('⚠️ z=')
+  })
+
+  it('flags a frame time shift of exactly 1ms', () => {
+    const output = render(frames('capped', 0, 17), {
+      baseline: frames('capped', 0, 16),
+      history: [
+        frames('capped', 0, 15.99),
+        frames('capped', 0, 16),
+        frames('capped', 0, 16.01),
+      ],
+    })
+
+    expect(heading(output)).toContain('2 regressions detected')
+  })
+
   it('shows one next step when a scenario misses the FPS target and regresses', () => {
     const output = render(frames('grow', 0, 40), {
       baseline: frames('grow', 0, 20),
