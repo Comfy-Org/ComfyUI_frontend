@@ -24,6 +24,11 @@ export function canCaptureCanvas(tracker: object): boolean {
   )
 }
 
+/** The tracker the canvas is bound to, for diagnostics only. */
+export function getCanvasTrackerOwner(): object | undefined {
+  return ownership.status === 'bound' ? ownership.tracker : undefined
+}
+
 export function isCanvasCaptureBlocked(): boolean {
   return ownership.status === 'invalidated'
 }
