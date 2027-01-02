@@ -95,7 +95,7 @@ export const useCustomerEventsService = () => {
   function formatChargeCredits(microUsd: number) {
     const credits = microUsdToCredits(microUsd)
     if (isSubCreditCharge(credits)) {
-      return `${t('credits.lessThanOne')} ${t('credits.creditUnit', 2)}`
+      return `${t('credits.lessThanOne', {}, { escapeParameter: false })} ${t('credits.creditUnit', 2)}`
     }
     const amount = formatCredits({
       value: credits,
