@@ -2,6 +2,7 @@ import { authCredentialOf } from '@comfyorg/api-client/authCredential'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentCredentialRail } from '@comfyorg/telemetry/types'
 
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import {
@@ -72,12 +73,7 @@ export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
 }
 
 /** Which credential source Agent-owned Global Settings rows read from now. */
-export type AgentCredentialRail =
-  | 'desktop_host'
-  | 'web_session'
-  | 'api_key'
-  | 'workspace_token'
-  | 'signed_out'
+export type { AgentCredentialRail }
 
 /**
  * Names the source `agentSettingsAuthHeader` asks, so a missing credential can
@@ -113,17 +109,39 @@ export async function withAgentAuth(
 }
 
 let lastSocketCredential: string | null = null
+let lastSocketCredentialRail: AgentCredentialRail | null = null
 let socketAuthReads = 0
 
+function cloudSocketCredentialRail(
+  params: URLSearchParams | null,
+): AgentCredentialRail {
+  if (params?.has('token')) return 'workspace_token'
+  return params && webSessionRequests() ? 'web_session' : 'signed_out'
+}
+
 export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
-  if (isCloud) return api.socketAuthParams()
   const read = ++socketAuthReads
+  if (isCloud) {
+    const cloudParams = await api.socketAuthParams()
+    if (read === socketAuthReads)
+      lastSocketCredentialRail = cloudSocketCredentialRail(cloudParams)
+    return cloudParams
+  }
   const params = new URLSearchParams()
   const header = await agentAuthHeader()
   const credential = header ? credentialValue(header) : null
-  if (read === socketAuthReads) lastSocketCredential = credential
+  if (read === socketAuthReads) {
+    lastSocketCredential = credential
+    lastSocketCredentialRail =
+      credential === null ? 'signed_out' : agentSettingsCredentialRail()
+  }
   if (credential !== null) params.set('token', credential)
   return params
+}
+
+/** The credential rail the events socket last opened with; null before any read. */
+export function agentSocketCredentialRail(): AgentCredentialRail | null {
+  return lastSocketCredentialRail
 }
 
 /**

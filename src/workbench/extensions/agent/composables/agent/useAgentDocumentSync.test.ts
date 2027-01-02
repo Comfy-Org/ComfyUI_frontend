@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,6 +6,7 @@ import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { agentSocketCredentialRail } from '@/platform/auth/agentAuth'
 import * as workflowService from '@/platform/workflow/management/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -31,6 +33,9 @@ vi.mock(
     useAgentCrdtFollower: vi.fn<typeof useAgentCrdtFollower>(),
   }),
 )
+
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 vi.mock(import('@/workbench/extensions/agent/agentPageOpMinter'), () => ({
   retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>(),
@@ -272,6 +277,30 @@ describe(useAgentDocumentSync, () => {
     )
     expect(retainDocOpMinterForPage).toHaveBeenCalledOnce()
   })
+
+  it.for(['desktop_host', 'workspace_token', 'signed_out'] as const)(
+    'tags a sync give-up with the %s credential rail the socket used',
+    (rail) => {
+      vi.mocked(agentSocketCredentialRail).mockReturnValue(rail)
+      const { followerOptions } = setup()
+      const trackAgentError = vi.mocked(useTelemetry()!.trackAgentError)
+      trackAgentError.mockClear()
+
+      followerOptions.events?.onSyncGaveUp?.({
+        reason: 'retry_exhausted',
+        refusalCode: 'unauthorized',
+      })
+
+      expect(trackAgentError).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          error_class: 'workflow_sync_failed',
+          sync_error_code: 'retry_exhausted',
+          sync_refusal_code: 'unauthorized',
+          credential_rail: rail,
+        }),
+      )
+    },
+  )
 
   it('reads identity readiness from the resolved user', () => {
     const { userId, followerOptions, minterInputs } = setup()
