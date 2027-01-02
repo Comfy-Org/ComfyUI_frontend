@@ -71,6 +71,7 @@ function fakeSession(
     isPreMintBinding: () => false,
     docHasSubgraphDefinition: () => false,
     notifyWidgetWriteRefused: () => {},
+    hostRefusedWidgetWrite: () => false,
   })
 }
 

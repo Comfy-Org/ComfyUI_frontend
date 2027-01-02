@@ -2052,6 +2052,64 @@ describe('attachDocOpMinter', () => {
       )
     })
 
+    it('lets a dynamic-combo child grow once the host refused the pending selection (BE-29481)', async () => {
+      const { source, resize, doc, catalog } = registeredDynamicComboScenario()
+      expect(
+        applyMinted(
+          doc,
+          [
+            {
+              op: 'set_widget',
+              node_id: resize.id,
+              widget: 'resize_type',
+              value: 'match size',
+            },
+          ],
+          catalog,
+        ),
+      ).toEqual(['applied'])
+      docInputNames = (nodeId) =>
+        readDocSlotNames(doc, String(nodeId), 'inputs')
+      docWidgetValue = (nodeId, widgetName) =>
+        readDocWidgetValue(doc, String(nodeId), widgetName)
+      const hostRefused: GraphOperation[] = []
+      minter.detach()
+      minter = attachDocOpMinter({
+        ...deps,
+        hostRefusedWidgetWrite: (operation) =>
+          hostRefused.some(
+            (refused) =>
+              refused.op === 'set_widget' &&
+              operation.op === 'set_widget' &&
+              refused.node_id === operation.node_id &&
+              refused.widget === operation.widget,
+          ),
+      })
+      const selector = resize.widgets?.[0]
+      assert(selector)
+
+      selector.value = 'scale by multiplier'
+      await afterFlush()
+      hostRefused.push(...minted)
+      minted.length = 0
+      selector.value = 'match size'
+      await afterFlush()
+      expect(minted).toEqual([])
+
+      const match = resize.findInputSlot('resize_type.match')
+      expect(match).toBeGreaterThanOrEqual(0)
+      source.connect(0, resize, match)
+      await afterFlush()
+
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_crdt_link_slot_not_in_doc',
+        }),
+      )
+      expect(minted).not.toEqual([])
+    })
+
     it('grows and disconnects a selected dynamic-combo child before the grow echo lands', async () => {
       const { source, resize, doc, catalog, match } =
         registeredDynamicComboScenario()
@@ -5051,6 +5109,93 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([])
+  })
+
+  describe('BE-29481: a widget write the doc host already refused', () => {
+    let hostRefused: GraphOperation[]
+
+    beforeEach(() => {
+      hostRefused = []
+      minter.detach()
+      minter = attachDocOpMinter({
+        ...deps,
+        hostRefusedWidgetWrite: (operation) =>
+          hostRefused.some(
+            (refused) =>
+              refused.op === 'set_widget' &&
+              operation.op === 'set_widget' &&
+              refused.node_id === operation.node_id &&
+              refused.widget === operation.widget,
+          ),
+      })
+    })
+
+    function sourceNode(): TestSource {
+      const node = new TestSource()
+      withGraphIntentSource('load', () => graph.add(node))
+      return node
+    }
+
+    it('sends the same refused write once when the canvas fires it three times', async () => {
+      const node = sourceNode()
+      node.widgets![0].value = 21
+      await afterFlush()
+      hostRefused.push(...minted)
+
+      node.widgets![0].value = 22
+      await afterFlush()
+      node.widgets![0].value = 23
+      await afterFlush()
+
+      expect(minted).toEqual([
+        { op: 'set_widget', node_id: node.id, widget: 'steps', value: 21 },
+      ])
+      expect(node.widgets![0].value).toBe(23)
+      expect(refusals).toEqual([
+        [node.id, 'steps'],
+        [node.id, 'steps'],
+      ])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_refused_widget_write_not_resent',
+      ])
+    })
+
+    it('still sends another widget on the same node', async () => {
+      const node = sourceNode()
+      node.addWidget('number', 'cfg', 7, () => {})
+      hostRefused.push({
+        op: 'set_widget',
+        node_id: node.id,
+        widget: 'steps',
+        value: 21,
+      })
+
+      node.widgets![2].value = 8
+      await afterFlush()
+
+      expect(minted).toEqual([
+        { op: 'set_widget', node_id: node.id, widget: 'cfg', value: 8 },
+      ])
+      expect(refusals).toEqual([])
+    })
+
+    it('drops an automatic repeat without a notice', async () => {
+      const node = sourceNode()
+      hostRefused.push({
+        op: 'set_widget',
+        node_id: node.id,
+        widget: 'steps',
+        value: 21,
+      })
+
+      asAutomaticWidgetWrite(() => {
+        node.widgets![0].value = 22
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(refusals).toEqual([])
+    })
   })
 
   it('mints a value-widget write on a node that omits the node-level serialize flag', async () => {

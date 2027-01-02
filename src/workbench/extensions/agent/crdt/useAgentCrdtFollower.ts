@@ -95,6 +95,7 @@ import {
 import { createOpCoalescer } from './opCoalescer'
 import { admittedWire, createOpSender } from './opSender'
 import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
+import { createRefusedWidgetWrites } from './refusedWidgetWrites'
 import {
   addressedLinkInputs,
   grownInputKey,
@@ -773,6 +774,8 @@ export function useAgentCrdtFollower(
     mayWritePromotedHost: (nodeId: NodeId) =>
       follower.value?.mayWritePromotedHost(nodeId) ?? false,
     isPreMintBinding: () => follower.value?.isPreMintBinding() ?? false,
+    hostRefusedWidgetWrite: (operation: GraphOperation) =>
+      follower.value?.hostRefusedWidgetWrite(operation) ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       follower.value?.docHasSubgraphDefinition(definitionId) ?? false,
     docRoutesInteriorThroughHost: (
@@ -893,6 +896,7 @@ function startAgentCrdtFollower(
     const id = parseNodeId(nodeId)
     return (id !== null && getGraph()?.getNodeById(id)) || undefined
   })
+  const refusedWidgetWrites = createRefusedWidgetWrites()
   const sentAddsByDoc = new WeakMap<typeof bridge.follower.doc, Set<string>>()
   const unechoedInteriorAdds = createUnechoedInteriorAdds()
   const sentAddsToCurrentDoc = (): Set<string> => {
@@ -1330,7 +1334,12 @@ function startAgentCrdtFollower(
     disposition?: 'discarded',
   ) => {
     unechoedInteriorAdds.settle(bridge.follower.doc, outcome)
+    if (outcome.state !== 'acknowledged')
+      refusedWidgetWrites.forget(outcome.ops)
     if (outcome.state === 'acknowledged') {
+      if (workflowId !== null)
+        refusedWidgetWrites.record(workflowId, outcome.ops, outcome.result)
+      else refusedWidgetWrites.forget(outcome.ops)
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
     }
@@ -1360,8 +1369,11 @@ function startAgentCrdtFollower(
     const existing = senders.get(workflowId)
     if (existing) return existing
     const sender = createOpSender({
-      sendOps: (target, tab, ops) =>
-        !followerDocIsBehind() && client.sendOps(target, tab, ops),
+      sendOps: (target, tab, ops) => {
+        const sent = !followerDocIsBehind() && client.sendOps(target, tab, ops)
+        if (sent) refusedWidgetWrites.sent(ops)
+        return sent
+      },
       onOpsResult(listener) {
         resultListeners.set(workflowId, listener)
         return () => resultListeners.delete(workflowId)
@@ -1834,6 +1846,7 @@ function startAgentCrdtFollower(
     notifyLineageConfirmed(detail, events)
     if (workflowId !== subscribedWorkflowId.value) return
     confirmedWorkflowId = workflowId
+    refusedWidgetWrites.clear()
     const projectionIsClean =
       workflowId === null || retryFailedProjection(workflowId)
     if (subscribeBaselineIsIntegrated(detail.seq)) {
@@ -2002,6 +2015,7 @@ function startAgentCrdtFollower(
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
     retireWorkflowEdits(detail.workflowId)
+    refusedWidgetWrites.clear(detail.workflowId)
     if (!isBoundWorkflow(detail.workflowId)) return
     acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
@@ -2493,6 +2507,8 @@ function startAgentCrdtFollower(
       (sentAddsToCurrentDoc().has(String(nodeId)) &&
         readDocPromotedWidgets(bridge.follower.doc, String(nodeId)) === null),
     isPreMintBinding: () => bridge.isPreMintBaseline,
+    hostRefusedWidgetWrite: (operation: GraphOperation) =>
+      refusedWidgetWrites.refuses(bridge.subscribedWorkflowId, operation),
     docHasSubgraphDefinition: (definitionId: string) =>
       readSubgraphDefinitionIds(bridge.follower.doc).includes(definitionId),
     docRoutesInteriorThroughHost: (

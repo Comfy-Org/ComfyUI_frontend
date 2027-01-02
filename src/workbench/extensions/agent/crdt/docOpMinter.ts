@@ -191,6 +191,12 @@ export interface DocOpMinterDeps {
    * the subscribe baseline is in, so the document can answer route queries.
    */
   boundDoc?(): BoundDoc | null
+  /**
+   * Whether the doc host already refused a write to this widget address
+   * since the bound document was last subscribed or reset. Such a write is
+   * not sent again.
+   */
+  hostRefusedWidgetWrite?(operation: GraphOperation): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
   /**
    * A deferred link edit on a grown input ended without reaching the host:
@@ -392,6 +398,7 @@ interface PendingGrownSlot {
 }
 
 interface PendingWidgetValue {
+  operation: GraphOperation
   nodeId: NodeId
   widgetName: string
   value: unknown
@@ -955,6 +962,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
    * it; any other value superseded it.
    */
   function widgetWriteInFlight(pending: PendingWidgetValue): boolean {
+    // A refused write never lands, so it cannot still be the next one.
+    if (deps.hostRefusedWidgetWrite?.(pending.operation)) return false
     const documentValue = deps.docWidgetValue(
       pending.nodeId,
       pending.widgetName,
@@ -1698,6 +1707,31 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return { ownerRoot: bound, eventGraph: reached }
   }
 
+  function repeatsHostRefusedWrite(
+    routed: GraphOperation,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    if (!deps.hostRefusedWidgetWrite?.(routed)) return false
+    reportRepeatedRefusedWrite(event)
+    if (!isAutomaticWidgetWrite())
+      deps.onWidgetWriteRefused(event.nodeId, event.name)
+    return true
+  }
+
+  function reportRepeatedRefusedWrite(event: IntentOf<'set_widget'>): void {
+    const key = `repeat:${nodeKey(event.graphId, event.nodeId)}:${event.name}`
+    if (reportedRefusals.has(key)) return
+    reportedRefusals.add(key)
+    const errorType = 'agent_crdt_refused_widget_write_not_resent'
+    reportError(new Error(errorType), {
+      surface: 'agent',
+      errorType,
+      level: 'warning',
+      fingerprint: [errorType],
+      context: { nodeId: event.nodeId, widget: event.name },
+    })
+  }
+
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
     retried: HeldPromotedWrite | null,
@@ -1720,6 +1754,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       owner,
       deps,
     )
+    if ('op' in routed && repeatsHostRefusedWrite(routed, event)) return
     if ('unresolvedGraphId' in routed) {
       if (
         owner === null &&
@@ -1810,6 +1845,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return
     retireSettledWidgetValues()
     pendingWidgetValues.set(widgetValueKey(event.nodeId, event.name), {
+      operation,
       nodeId: event.nodeId,
       widgetName: event.name,
       value: event.value,
