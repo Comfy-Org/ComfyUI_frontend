@@ -16,6 +16,7 @@ const forwarded = useForwardPropsEmits(restProps, emit)
 
 <template>
   <SplitterResizeHandle
+    data-slot="splitter-resize-handle"
     v-bind="forwarded"
     :class="
       cn(

@@ -20,6 +20,7 @@ const forwarded = useForwardPropsEmits(restProps, emit)
 
 <template>
   <SplitterGroup
+    data-slot="splitter-group"
     v-bind="forwarded"
     :direction
     :class="

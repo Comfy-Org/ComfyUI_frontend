@@ -40,6 +40,7 @@ function readNaturalSize(event: Event) {
 <template>
   <img
     ref="afterImage"
+    data-slot="compare-image-after"
     :src="afterUrl"
     :alt="afterAlt"
     data-testid="compare-image-after"
@@ -50,6 +51,7 @@ function readNaturalSize(event: Event) {
   />
   <img
     ref="beforeImage"
+    data-slot="compare-image-before"
     :src="beforeUrl"
     alt=""
     data-testid="compare-image-before"

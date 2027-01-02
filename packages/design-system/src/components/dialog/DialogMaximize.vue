@@ -8,7 +8,12 @@ const emit = defineEmits<{ toggle: [] }>()
 </script>
 
 <template>
-  <Button size="icon" variant="muted-textonly" @click="emit('toggle')">
+  <Button
+    data-slot="dialog-maximize"
+    size="icon"
+    variant="muted-textonly"
+    @click="emit('toggle')"
+  >
     <i
       :class="
         maximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]'

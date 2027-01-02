@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="left-side-panel"
     class="flex min-h-0 scrollbar-hide w-full flex-auto flex-col gap-1 overflow-y-auto bg-card px-3"
   >
     <template

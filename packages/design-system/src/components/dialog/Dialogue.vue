@@ -20,7 +20,7 @@ defineProps<{
     </DialogTrigger>
     <DialogPortal :to>
       <DialogOverlay />
-      <DialogContent v-bind="$attrs" size="sm" class="p-2">
+      <DialogContent data-slot="dialogue" v-bind="$attrs" size="sm" class="p-2">
         <div
           v-if="title"
           class="flex w-full items-center justify-between border-b border-border/50 px-4"

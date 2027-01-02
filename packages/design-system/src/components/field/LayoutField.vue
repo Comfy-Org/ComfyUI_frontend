@@ -13,6 +13,7 @@ defineProps<{
 
 <template>
   <div
+    data-slot="layout-field"
     :class="
       cn('flex gap-2', singleline ? 'items-center justify-between' : 'flex-col')
     "

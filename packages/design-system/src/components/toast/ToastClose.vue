@@ -14,6 +14,7 @@ const forwardedProps = useForwardProps(restProps)
 <template>
   <ToastClose v-bind="forwardedProps" as-child>
     <Button
+      data-slot="toast-close"
       variant="muted-textonly"
       size="icon-sm"
       :class="cn('ml-auto', className)"

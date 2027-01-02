@@ -31,6 +31,7 @@ function updateModelValue(value: boolean) {
 
 <template>
   <SwitchRoot
+    data-slot="switch"
     :model-value
     :disabled
     :aria-readonly="readonly || undefined"

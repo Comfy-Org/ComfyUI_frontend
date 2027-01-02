@@ -45,6 +45,7 @@ function handlePointerMove(e: PointerEvent) {
 <template>
   <div
     ref="containerRef"
+    data-slot="color-picker-saturation-value"
     role="slider"
     :aria-valuetext="`${saturation}%, ${value}%`"
     class="relative aspect-square w-full cursor-crosshair rounded-sm"

@@ -12,6 +12,7 @@ const forwardedProps = useForwardProps(restProps)
 
 <template>
   <ToastTitle
+    data-slot="toast-title"
     v-bind="forwardedProps"
     :class="
       cn('text-sm font-medium wrap-break-word whitespace-pre-line', className)

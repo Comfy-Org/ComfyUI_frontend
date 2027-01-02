@@ -1,6 +1,7 @@
 <template>
   <div
     data-testid="held-job-selection-bar"
+    data-part="held-job-selection-bar"
     class="absolute inset-x-2 bottom-2 z-40 flex items-center gap-2 rounded-lg bg-foreground p-2 text-background shadow-md"
   >
     <Button

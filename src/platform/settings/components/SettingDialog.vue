@@ -3,6 +3,7 @@
     :labels="modalLayoutLabels"
     :content-title="$t('g.settings')"
     data-testid="settings-dialog"
+    data-part="settings-dialog"
     size="md"
     :content-padding="isWorkspaceCategoryActive ? 'none' : 'default'"
     header-padding="symmetric"

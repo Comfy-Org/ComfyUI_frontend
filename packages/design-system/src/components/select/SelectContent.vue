@@ -41,6 +41,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 <template>
   <SelectPortal :disabled="disablePortal">
     <SelectContent
+      data-slot="select-content"
       v-bind="{ ...forwarded, ...$attrs }"
       :class="
         cn(

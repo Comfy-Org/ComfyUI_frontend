@@ -11,6 +11,7 @@ const { class: className, ...restProps } = defineProps<
 
 <template>
   <SelectScrollDownButton
+    data-slot="select-scroll-down-button"
     v-bind="restProps"
     :class="
       cn(

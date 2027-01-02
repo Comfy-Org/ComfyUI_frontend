@@ -15,6 +15,7 @@ const { forwardRef } = useForwardExpose()
 <template>
   <SplitterPanel
     :ref="forwardRef"
+    data-slot="splitter-panel"
     v-bind="forwarded"
     :class="cn('min-h-0 min-w-0', className)"
   >

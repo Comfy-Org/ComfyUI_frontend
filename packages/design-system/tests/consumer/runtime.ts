@@ -45,7 +45,7 @@ assert.match(html, /value="7"/)
 assert.match(html, /bg-secondary/)
 assert.match(
   html,
-  /<button data-variant="secondary"[^>]*>(<!--[^>]*-->)*Packed button/,
+  /<button [^>]*data-variant="secondary"[^>]*>(<!--[^>]*-->)*Packed button/,
 )
 assert.match(html, /aria-label="Packed select"/)
 await Promise.all(

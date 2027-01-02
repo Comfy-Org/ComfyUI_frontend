@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="content-divider"
     class="content-divider bg-border"
     :class="{
       'content-divider--horizontal': orientation === 'horizontal',

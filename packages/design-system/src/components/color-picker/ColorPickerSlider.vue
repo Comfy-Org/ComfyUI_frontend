@@ -64,6 +64,7 @@ function handlePointerMove(e: PointerEvent) {
 
 <template>
   <div
+    data-slot="color-picker-slider"
     role="slider"
     :aria-valuemin="0"
     :aria-valuemax="max"

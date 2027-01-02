@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="tab-list"
     role="tablist"
     :class="cn('flex w-full items-center gap-2', customClass)"
   >

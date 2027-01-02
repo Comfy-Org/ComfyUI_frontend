@@ -1,5 +1,5 @@
 <template>
-  <div :class="topStyle">
+  <div data-slot="card-top" :class="topStyle">
     <slot class="absolute top-0 left-0 size-full"></slot>
 
     <div v-if="slots['top-left']" :class="slotClasses['top-left']">

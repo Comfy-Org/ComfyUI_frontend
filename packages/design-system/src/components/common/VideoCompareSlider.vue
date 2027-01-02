@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="video-compare-slider"
     class="relative overflow-hidden select-none"
     role="group"
     :aria-label="label"

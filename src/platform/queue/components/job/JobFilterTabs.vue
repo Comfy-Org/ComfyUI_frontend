@@ -1,5 +1,5 @@
 <template>
-  <div class="min-w-0 flex-1 overflow-x-auto">
+  <div data-part="job-filter-tabs" class="min-w-0 flex-1 overflow-x-auto">
     <div class="inline-flex items-center gap-1 whitespace-nowrap">
       <Button
         v-for="tab in visibleJobTabs"

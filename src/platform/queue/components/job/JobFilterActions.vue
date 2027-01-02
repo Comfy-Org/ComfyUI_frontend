@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-w-0 items-center gap-2">
+  <div data-part="job-filter-actions" class="flex min-w-0 items-center gap-2">
     <SearchInput
       v-if="showSearch"
       :clear-label="$t('g.clear')"

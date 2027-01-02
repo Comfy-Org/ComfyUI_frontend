@@ -42,6 +42,7 @@ const WithoutTooltip: FunctionalComponent = (_, { slots }) =>
       <slot name="tooltip" />
     </template>
     <Primitive
+      data-slot="button"
       :as
       :as-child
       :disabled="disabled || loading"

@@ -1,8 +1,18 @@
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <span v-if="as === 'span'" v-bind="$attrs" v-html="sanitizedHtml" />
+  <span
+    v-if="as === 'span'"
+    data-slot="sanitized-html"
+    v-bind="$attrs"
+    v-html="sanitizedHtml"
+  />
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div v-else v-bind="$attrs" v-html="sanitizedHtml" />
+  <div
+    v-else
+    data-slot="sanitized-html"
+    v-bind="$attrs"
+    v-html="sanitizedHtml"
+  />
 </template>
 
 <script setup lang="ts">

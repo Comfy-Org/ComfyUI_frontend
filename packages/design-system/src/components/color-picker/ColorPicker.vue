@@ -87,6 +87,7 @@ const isOpen = ref(false)
       <slot name="trigger">
         <Button
           :id="triggerId"
+          data-slot="color-picker"
           type="button"
           :disabled
           :aria-label="accessibleLabel"

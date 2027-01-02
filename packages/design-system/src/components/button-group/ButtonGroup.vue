@@ -14,6 +14,7 @@ const forwardedProps = useForwardProps(restProps)
 
 <template>
   <Primitive
+    data-slot="button-group"
     v-bind="forwardedProps"
     :as
     :class="

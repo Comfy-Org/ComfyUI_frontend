@@ -1,5 +1,6 @@
 <template>
   <span
+    data-slot="credit-badge"
     data-testid="credit-badge"
     class="flex h-5 shrink-0 items-center gap-1 rounded-md bg-input px-2 py-0.5 text-xs"
   >

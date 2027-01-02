@@ -22,6 +22,7 @@ const {
 
 <template>
   <SelectItem
+    data-slot="select-item"
     v-bind="restProps"
     :class="
       cn(

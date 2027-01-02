@@ -2,6 +2,7 @@
   <Transition name="fade">
     <div
       v-if="loading"
+      data-slot="loading-overlay"
       class="absolute inset-0 z-50 flex items-center justify-center bg-background/50"
       data-testid="loading-overlay"
     >

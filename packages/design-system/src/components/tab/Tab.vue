@@ -1,6 +1,7 @@
 <template>
   <button
     :id="`tab-${props.value}`"
+    data-slot="tab"
     role="tab"
     type="button"
     :aria-selected="isActive"

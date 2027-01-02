@@ -1,5 +1,8 @@
 <template>
-  <section class="flex w-full flex-wrap items-center justify-end gap-4 p-4">
+  <section
+    data-slot="confirm-footer"
+    class="flex w-full flex-wrap items-center justify-end gap-4 p-4"
+  >
     <Button
       :disabled
       variant="muted-textonly"

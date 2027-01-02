@@ -2,6 +2,7 @@
   <SearchableSingleSelect
     v-if="searchable && searchLabel !== undefined && emptyText !== undefined"
     v-model="selectedItem"
+    data-slot="single-select"
     v-bind="attrsWithoutClass"
     :class="attrsClass"
     :label
@@ -24,6 +25,7 @@
 
   <SelectRoot v-else v-model="rootValue" v-model:open="isOpen" :disabled>
     <SelectTrigger
+      data-slot="single-select"
       v-bind="attrsWithoutClass"
       :aria-label="accessibleLabel"
       :aria-busy="loading || undefined"

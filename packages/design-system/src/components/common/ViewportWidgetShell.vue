@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="viewport-widget-shell"
     class="relative size-full min-h-[300px]"
     @pointerdown.stop
     @mousedown.stop

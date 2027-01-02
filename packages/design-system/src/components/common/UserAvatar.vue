@@ -1,5 +1,6 @@
 <template>
   <span
+    data-slot="user-avatar"
     :class="
       cn(
         'inline-flex aspect-square items-center justify-center overflow-hidden rounded-full bg-muted',

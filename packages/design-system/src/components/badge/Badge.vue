@@ -27,7 +27,10 @@ const emit = defineEmits<{ remove: [event: MouseEvent] }>()
 </script>
 
 <template>
-  <span :class="cn(badgeVariants({ variant, severity }), customClass)">
+  <span
+    data-slot="badge"
+    :class="cn(badgeVariants({ variant, severity }), customClass)"
+  >
     <slot name="icon" />
     <slot />
     <Button

@@ -139,6 +139,7 @@ function onPointerEnd(event: PointerEvent) {
 <template>
   <div
     ref="pane"
+    data-slot="zoom-pane"
     class="relative cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
     @wheel.prevent="onWheel"
     @pointerdown="onPointerDown"

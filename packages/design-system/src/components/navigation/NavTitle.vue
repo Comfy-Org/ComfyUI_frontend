@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="nav-title"
     :class="
       cn(
         'm-0 flex items-center justify-between px-3 py-0 pt-5',

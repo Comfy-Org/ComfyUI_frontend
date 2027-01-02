@@ -1,6 +1,7 @@
 <template>
   <div
     ref="container"
+    data-slot="virtual-grid"
     class="h-full scrollbar-thin scrollbar-thumb-(--muted) scrollbar-track-transparent scrollbar-gutter-stable overflow-y-auto [overflow-anchor:none]"
   >
     <div :style="topSpacerStyle" />

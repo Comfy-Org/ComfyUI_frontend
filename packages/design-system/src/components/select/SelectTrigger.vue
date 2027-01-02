@@ -22,6 +22,7 @@ const {
 
 <template>
   <SelectTrigger
+    data-slot="select-trigger"
     v-bind="restProps"
     :aria-invalid="invalid || undefined"
     :class="

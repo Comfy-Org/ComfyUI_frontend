@@ -12,7 +12,7 @@ const { class: className, surface } = defineProps<{
 </script>
 
 <template>
-  <div :class="cn(cardVariants({ surface }), className)">
+  <div data-slot="card" :class="cn(cardVariants({ surface }), className)">
     <slot />
   </div>
 </template>

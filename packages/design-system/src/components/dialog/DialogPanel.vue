@@ -16,7 +16,10 @@ const {
 </script>
 
 <template>
-  <Card :class="cn('flex flex-col shadow-lg', className)">
+  <Card
+    data-slot="dialog-panel"
+    :class="cn('flex flex-col shadow-lg', className)"
+  >
     <CardHeader>
       <DialogTitle class="m-0 flex items-center gap-2 text-sm font-normal">
         <slot name="title" />

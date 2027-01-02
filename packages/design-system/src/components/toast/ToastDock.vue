@@ -7,7 +7,11 @@ const portalTarget = useTemplateRef<HTMLDivElement>('portalTarget')
 </script>
 
 <template>
-  <div data-toast-dock class="pointer-events-none fixed inset-0 z-toast">
+  <div
+    data-slot="toast-dock"
+    data-toast-dock
+    class="pointer-events-none fixed inset-0 z-toast"
+  >
     <div ref="portalTarget" class="contents *:pointer-events-auto" />
     <ConfigProvider
       v-if="portalTarget"

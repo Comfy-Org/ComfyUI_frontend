@@ -1,5 +1,6 @@
 <template>
   <svg
+    data-slot="verified-icon"
     xmlns="http://www.w3.org/2000/svg"
     :width="size"
     :height="size"

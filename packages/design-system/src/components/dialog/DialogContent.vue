@@ -66,6 +66,7 @@ function focusAutofocusTarget(event: Event) {
 <template>
   <DialogContent
     ref="content"
+    data-slot="dialog-content"
     v-bind="forwarded"
     data-reka-dialog-content
     :data-maximized="maximized || undefined"

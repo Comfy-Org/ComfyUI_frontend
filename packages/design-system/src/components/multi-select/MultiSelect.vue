@@ -9,6 +9,7 @@
     :reset-search-term-on-select="false"
   >
     <MultiSelectTrigger
+      data-slot="multi-select"
       v-bind="attrsWithoutClass"
       :class="attrsClass"
       :label

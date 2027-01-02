@@ -1,5 +1,6 @@
 <template>
   <p
+    data-slot="media-title"
     class="m-0 line-clamp-2 text-sm/tight break-all text-foreground"
     :title="fileName"
   >

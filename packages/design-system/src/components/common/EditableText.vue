@@ -2,6 +2,7 @@
   <component
     :is="labelType"
     v-if="!isEditing"
+    data-slot="editable-text"
     :class="['editable-text', labelClass]"
   >
     {{ modelValue }}
@@ -11,6 +12,7 @@
     ref="inputRef"
     v-model="inputValue"
     v-focus
+    data-slot="editable-text"
     type="text"
     class="editable-text h-full rounded-none p-0 focus-visible:ring-0"
     v-bind="inputAttrs"

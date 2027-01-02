@@ -1,6 +1,7 @@
 <template>
   <ComboboxAnchor as-child>
     <ComboboxTrigger
+      data-slot="multi-select-trigger"
       v-bind="$attrs"
       :aria-label="accessibleLabel"
       :class="

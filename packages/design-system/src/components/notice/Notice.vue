@@ -25,7 +25,11 @@ const emit = defineEmits<{ dismiss: [event: MouseEvent] }>()
 </script>
 
 <template>
-  <div role="note" :class="cn(noticeVariants({ band }), customClass)">
+  <div
+    data-slot="notice"
+    role="note"
+    :class="cn(noticeVariants({ band }), customClass)"
+  >
     <span
       aria-hidden="true"
       data-testid="notice-icon"

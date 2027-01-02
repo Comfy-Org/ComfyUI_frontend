@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="table"
     :class="cn('relative w-full overflow-auto rounded-lg border', className)"
   >
     <table

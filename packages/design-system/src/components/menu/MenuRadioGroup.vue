@@ -40,7 +40,7 @@ function select(option: MenuRadioOption<T>, event: Event) {
       />
     </MenuRadioItem>
   </DefineItem>
-  <DropdownMenuRadioGroup :model-value="selected">
+  <DropdownMenuRadioGroup data-part="menu-radio-group" :model-value="selected">
     <template v-for="option in options" :key="option.value">
       <TextTooltip v-if="option.tooltip" :text="option.tooltip" side="right">
         <ReuseItem :option />

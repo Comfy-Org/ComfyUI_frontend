@@ -39,6 +39,7 @@ const { open } = injectHoverCardRootContext()
 <template>
   <HoverCardPortal :key="Number(rest.forceMount || open)">
     <HoverCardContent
+      data-slot="hover-card-content"
       v-bind="forwarded"
       :side
       :side-offset

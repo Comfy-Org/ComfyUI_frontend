@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="notification-popup"
     role="status"
     :data-position="position"
     :class="

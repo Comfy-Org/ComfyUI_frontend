@@ -9,6 +9,7 @@ const { class: className } = defineProps<{
 
 <template>
   <div
+    data-slot="card-header"
     :class="
       cn(
         'flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4',

@@ -41,6 +41,7 @@ provide(
 
 <template>
   <ToggleGroupRoot
+    data-slot="toggle-group"
     v-bind="forwarded"
     :class="cn(toggleGroupVariants({ variant }), className)"
     @update:model-value="updateModelValue"

@@ -14,6 +14,7 @@ const forwardedProps = useForwardProps(restProps)
 
 <template>
   <TagsInputItem
+    data-slot="tags-input-item"
     v-bind="forwardedProps"
     :class="cn(tagVariants({ removable: true }), className)"
   >

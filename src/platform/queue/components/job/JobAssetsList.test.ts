@@ -12,6 +12,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   JobGroup,
   JobListItem,
+  JobState,
 } from '@/platform/queue/presentation/queueDisplay'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
@@ -198,6 +199,22 @@ describe('JobAssetsList', () => {
     expect(screen.getByText('Yesterday')).toBeTruthy()
     expect(container.querySelector('[data-job-id="job-1"]')).not.toBeNull()
     expect(container.querySelector('[data-job-id="job-2"]')).not.toBeNull()
+  })
+
+  it.for<JobState>([
+    'pending',
+    'initialization',
+    'running',
+    'held',
+    'completed',
+    'failed',
+    'cancelled',
+  ])('exposes a %s job as data-state on its row hook', (state) => {
+    renderJobAssetsList({ jobs: [buildJob({ title: 'Styled job', state })] })
+
+    expect(
+      screen.getByText('Styled job').closest('[data-part="job-row"]'),
+    ).toHaveAttribute('data-state', state)
   })
 
   it('lets keyboard users focus the scroll container', async () => {

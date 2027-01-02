@@ -35,6 +35,7 @@ const resolvedVariant = computed(
 
 <template>
   <ToggleGroupItem
+    data-slot="toggle-group-item"
     v-bind="forwardedProps"
     :class="
       cn(

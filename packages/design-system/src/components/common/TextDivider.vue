@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center">
+  <div data-slot="text-divider" class="flex items-center">
     <span v-if="position === 'left'" class="mr-2 shrink-0">{{ text }}</span>
     <div
       role="separator"

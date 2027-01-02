@@ -15,6 +15,7 @@ const forwardedProps = useForwardProps(restProps)
 
 <template>
   <TagsInputItemDelete
+    data-slot="tags-input-item-delete"
     v-bind="forwardedProps"
     :as="TagRemoveButton"
     :aria-labelledby="undefined"

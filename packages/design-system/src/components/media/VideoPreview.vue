@@ -13,6 +13,7 @@ const height = ref('')
 <template>
   <video
     ref="videoRef"
+    data-slot="video-preview"
     :src
     controls
     v-bind="$attrs"
@@ -24,7 +25,7 @@ const height = ref('')
       }
     "
   />
-  <span class="z-10 self-center">
+  <span data-slot="video-preview-dimensions" class="z-10 self-center">
     {{ `${width} x ${height}` }}
     <template v-if="label"> | {{ label }}</template>
   </span>

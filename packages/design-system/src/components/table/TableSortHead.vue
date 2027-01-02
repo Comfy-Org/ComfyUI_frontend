@@ -1,5 +1,9 @@
 <template>
-  <TableHead :class="className" :aria-sort="direction ?? 'none'">
+  <TableHead
+    data-slot="table-sort-head"
+    :class="className"
+    :aria-sort="direction ?? 'none'"
+  >
     <Button variant="link" size="link" @click="toggle">
       <slot />
       <i

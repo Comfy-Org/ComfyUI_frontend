@@ -2,6 +2,7 @@
   <Tooltip :disabled="!isOverflowing">
     <TooltipTrigger as-child>
       <div
+        data-slot="nav-item"
         v-bind="$attrs"
         :class="
           cn(

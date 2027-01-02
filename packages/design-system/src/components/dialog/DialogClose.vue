@@ -4,7 +4,7 @@ import { DialogClose } from 'reka-ui'
 </script>
 
 <template>
-  <DialogClose as-child>
+  <DialogClose data-slot="dialog-close" as-child>
     <slot>
       <Button size="icon" variant="muted-textonly">
         <i class="icon-[lucide--x]" />
