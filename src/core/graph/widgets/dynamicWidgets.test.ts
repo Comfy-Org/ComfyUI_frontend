@@ -1514,3 +1514,110 @@ describe('Sibling autogrow groups across a save and restore', () => {
     ])
   })
 })
+
+const HAPPYWAN_NODE_TYPE = 'test/HappyWanReferenceShape'
+
+/**
+ * Shaped after `HappyWanReferenceToVideoApi`: three autogrow groups with min 0
+ * inside a dynamic combo option, followed by an ordinary `prompt` widget.
+ */
+const happyWanNodeDef = testNodeDef({
+  name: HAPPYWAN_NODE_TYPE,
+  displayName: 'HappyWan Reference Shape',
+  required: {
+    model: dynamicCombo({
+      defaultOption: [
+        'happywan-prime',
+        {
+          reference_images: autogrow({
+            names: Array.from({ length: 50 }, (_, i) => `image${i + 1}`),
+            min: 0,
+            input: { reference_image: ['IMAGE', {}] },
+          }),
+          reference_videos: autogrow({
+            names: Array.from({ length: 10 }, (_, i) => `video${i + 1}`),
+            min: 0,
+            input: { reference_video: ['VIDEO', {}] },
+          }),
+          reference_audios: autogrow({
+            names: Array.from({ length: 10 }, (_, i) => `audio${i + 1}`),
+            min: 0,
+            input: { reference_audio: ['AUDIO', {}] },
+          }),
+          prompt: ['STRING', { multiline: true, default: '' }],
+          seed: ['INT', { default: 42 }],
+        },
+      ],
+    }),
+  },
+  output: ['VIDEO', 'IMAGE'],
+})
+
+class StringSourceNode extends LGraphNode {
+  constructor(title?: string) {
+    super(title ?? 'StringSource')
+    this.addOutput('STRING', 'STRING')
+  }
+}
+
+describe('Autogrow groups before a linked combo child widget across a reload (FRONT-5526)', () => {
+  beforeEach(async () => {
+    LiteGraph.registerNodeType('test/ImageSource', ImageSourceNode)
+    LiteGraph.registerNodeType('test/StringSource', StringSourceNode)
+    await useLitegraphService().registerNodeDef(
+      HAPPYWAN_NODE_TYPE,
+      happyWanNodeDef,
+    )
+  })
+
+  function linkedInputs(target: LGraphNode) {
+    return target.inputs.flatMap((input, slot) => {
+      const link = target.getInputLink(slot)
+      return link ? [`${input.name} <- ${link.origin_id}`] : []
+    })
+  }
+
+  function nodeWithImagesAndPrompt(imageCount: number) {
+    const graph = new LGraph()
+    const node = LiteGraph.createNode(HAPPYWAN_NODE_TYPE)
+    assert.ok(node, 'happywan-like node')
+    graph.add(node)
+    const slotOf = (name: string) =>
+      node.inputs.findIndex((input) => input.name === name)
+    Array.from({ length: imageCount }, (_, index) => {
+      const source = LiteGraph.createNode('test/ImageSource')
+      assert.ok(source, 'image source')
+      graph.add(source)
+      return source.connect(
+        0,
+        node,
+        slotOf(`model.reference_images.image${index + 1}`),
+      )
+    })
+    const text = LiteGraph.createNode('test/StringSource')
+    assert.ok(text, 'string source')
+    graph.add(text)
+    text.connect(0, node, slotOf('model.prompt'))
+    return { graph, node, text }
+  }
+
+  test.for([1, 4, 8, 12])(
+    'keeps the prompt and every image link with %i images connected',
+    (imageCount) => {
+      const { graph, node, text } = nodeWithImagesAndPrompt(imageCount)
+      const before = linkedInputs(node)
+
+      const reloaded = new LGraph()
+      const configuring = vi
+        .spyOn(app, 'configuringGraph', 'get')
+        .mockReturnValue(true)
+      reloaded.configure(structuredClone(graph.serialize()))
+      configuring.mockRestore()
+
+      const reloadedNode = reloaded.getNodeById(node.id)
+      assert.ok(reloadedNode, 'reloaded node')
+      expect(before).toContain(`model.prompt <- ${text.id}`)
+      expect(linkedInputs(reloadedNode)).toEqual(before)
+    },
+  )
+})
