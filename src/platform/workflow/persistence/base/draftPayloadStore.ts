@@ -1677,6 +1677,7 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
         }),
       )
       let result: DraftPayloadV2 | undefined
+      let failure: { error: unknown } | undefined
       read.onsuccess = () => {
         if (!synchronizeEpoch() || operationEpoch !== epoch) return
         const value: unknown = read.result
@@ -1685,17 +1686,22 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
             ? value
             : undefined
         const next = decide(stored)
-        result = next === undefined ? stored : (next ?? undefined)
-        if (next === null) store.delete(id)
-        else if (next)
-          store.put(
-            operationEpoch === null
-              ? next
-              : { ...next, persistenceEpoch: operationEpoch },
-            id,
-          )
+        try {
+          if (next === null) store.delete(id)
+          else if (next)
+            store.put(
+              operationEpoch === null
+                ? next
+                : { ...next, persistenceEpoch: operationEpoch },
+              id,
+            )
+          result = next === undefined ? stored : (next ?? undefined)
+        } catch (error) {
+          failure = { error }
+        }
       }
       await done
+      if (failure) return Promise.reject(failure.error)
       return result
     },
     async clear() {
