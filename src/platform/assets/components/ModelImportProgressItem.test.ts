@@ -84,16 +84,27 @@ describe('ProgressToastItem — cancellation', () => {
     expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
   })
 
-  it('disables duplicate cancellation while the request is pending', () => {
-    const running = { ...completedJob(), status: 'running' as const }
-    render(ProgressToastItem, {
-      props: { job: running, isCanceling: true },
+  it('keeps pending cancellation focusable without emitting again', async () => {
+    const user = userEvent.setup()
+    const job = { ...completedJob(), status: 'running' as const }
+    const { emitted, rerender } = render(ProgressToastItem, {
+      props: { job },
       global: { plugins: [i18n] },
     })
+    const cancel = screen.getByRole('button', { name: 'Cancel Download' })
+    await user.click(cancel)
+    await rerender({ job, isCanceling: true })
 
-    expect(
-      screen.getByRole('button', { name: 'Cancel Download' }),
-    ).toBeDisabled()
+    expect(cancel).toHaveFocus()
+    expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Enter}[Space]')
+    await user.click(cancel)
+    expect(emitted().cancel).toEqual([['task-1']])
+
+    await rerender({ job, isCanceling: false })
+    expect(cancel).not.toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Enter}')
+    expect(emitted().cancel).toEqual([['task-1'], ['task-1']])
   })
 })
 

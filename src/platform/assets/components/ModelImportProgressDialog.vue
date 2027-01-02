@@ -5,9 +5,9 @@ import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
 import { cn } from '@comfyorg/tailwind-utils'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, whenever } from '@vueuse/core'
+import { unrefElement, useEventListener, whenever } from '@vueuse/core'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, effectScope, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
@@ -29,6 +29,7 @@ const isExpanded = ref(false)
 const activeFilter = ref<'all' | 'completed' | 'failed'>('all')
 const expandButtonRef = useTemplateRef('expandButtonRef')
 const jobList = useTemplateRef('jobList')
+const cancelFocusScope = effectScope()
 const isFilterOpen = ref(false)
 const filterAnchor = useTemplateRef<InstanceType<typeof Button>>('filterAnchor')
 
@@ -140,8 +141,33 @@ async function restoreFocusAfterCancel() {
 }
 
 async function cancelDownload(taskId: TaskId) {
-  const focusWasInJobList = jobList.value?.contains(document.activeElement)
-  const result = await assetDownloadStore.cancelDownload(taskId)
+  const focusedControl = document.activeElement
+  const focusWasInJobList = jobList.value?.contains(focusedControl)
+  let focusMoved = false
+  let outsidePress: MouseEvent | undefined
+  const stopTrackingFocus = cancelFocusScope.run(() =>
+    useEventListener(
+      document,
+      ['focusin', 'mousedown'],
+      (event) => {
+        if (event instanceof FocusEvent) {
+          focusMoved = event.target !== focusedControl
+          outsidePress = undefined
+        } else if (
+          event.button === 0 &&
+          focusedControl &&
+          document.activeElement === focusedControl &&
+          !event.composedPath().includes(focusedControl)
+        ) {
+          outsidePress = event
+        }
+      },
+      true,
+    ),
+  )
+  const result = await assetDownloadStore
+    .cancelDownload(taskId)
+    .finally(stopTrackingFocus)
   if (!result.ok) {
     reportError(result.error, {
       surface: 'assets',
@@ -150,7 +176,8 @@ async function cancelDownload(taskId: TaskId) {
     })
     toastErrorHandler(result.error)
   }
-  if (focusWasInJobList) await restoreFocusAfterCancel()
+  if (outsidePress && !outsidePress.defaultPrevented) return
+  if (focusWasInJobList && !focusMoved) await restoreFocusAfterCancel()
 }
 </script>
 

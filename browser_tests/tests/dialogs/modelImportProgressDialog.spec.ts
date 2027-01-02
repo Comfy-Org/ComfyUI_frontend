@@ -190,6 +190,10 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     const { page } = comfyPage
     const taskId = '1396cc07-bab2-4f12-9b54-741f83f9224c'
     const assetName = 'cancelled-model.safetensors'
+    let releaseCancellation!: () => void
+    const cancellationReady = new Promise<void>((resolve) => {
+      releaseCancellation = resolve
+    })
     const cancellationResponse = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/tasks/${taskId}`) &&
@@ -197,6 +201,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     )
     await page.route(`**/tasks/${taskId}`, async (route) => {
       if (route.request().method() === 'DELETE') {
+        await cancellationReady
         await route.fulfill({ status: 204 })
         return
       }
@@ -240,6 +245,13 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       })
       await expect(cancelButton).toBeVisible()
       await cancelButton.press('Enter')
+      try {
+        await expect(cancelButton).toBeDisabled()
+        await expect(cancelButton).toHaveCSS('opacity', '0.5')
+        await expect(cancelButton).toBeFocused()
+      } finally {
+        releaseCancellation()
+      }
 
       const response = await cancellationResponse
       expect(response.status()).toBe(204)
