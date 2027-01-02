@@ -2,19 +2,18 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { parse } from 'yaml'
-
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import { zComfyNodeDef } from '@comfyorg/object-info-parser'
+import { parse } from 'yaml'
 
 import type {
   CloudManifest,
   CloudManifestEntry,
-  CloudManifestSource
+  CloudManifestSource,
 } from '../browser_tests/fixtures/customNode/manifest'
 import { assertCloudEntry } from '../browser_tests/fixtures/customNode/manifest'
 import type { RawNodeDef } from '../browser_tests/fixtures/customNode/typePairing'
 import { packOf } from '../browser_tests/fixtures/customNode/typePairing'
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 export interface SupportedNodesPack {
   name: string
@@ -49,7 +48,7 @@ function isStringArray(value: unknown): value is string[] {
 export function validateSupportedNodesDoc(value: unknown): SupportedNodesDoc {
   if (!isRecord(value) || !isStringArray(value.labels))
     throw new Error(
-      'supported_nodes.yaml: expected a top-level { labels, node_packs } document'
+      'supported_nodes.yaml: expected a top-level { labels, node_packs } document',
     )
   const declared = new Set(value.labels)
   if (!Array.isArray(value.node_packs))
@@ -60,7 +59,7 @@ export function validateSupportedNodesDoc(value: unknown): SupportedNodesDoc {
     const { name } = pack
     if (name.startsWith('http') && !URL_PIN.test(name))
       throw new Error(
-        `supported_nodes.yaml: ${name} is URL-pinned but carries no @<40-hex-sha> suffix`
+        `supported_nodes.yaml: ${name} is URL-pinned but carries no @<40-hex-sha> suffix`,
       )
     if (pack.version !== undefined && typeof pack.version !== 'string')
       throw new Error(`supported_nodes.yaml: ${name} version must be a string`)
@@ -68,11 +67,11 @@ export function validateSupportedNodesDoc(value: unknown): SupportedNodesDoc {
       pack.web_directory !== undefined &&
       (typeof pack.web_directory !== 'string' ||
         !/^(?!.*(?:^|\/)\.\.(?:\/|$))[^/][A-Za-z0-9._/-]*$/.test(
-          pack.web_directory
+          pack.web_directory,
         ))
     )
       throw new Error(
-        `supported_nodes.yaml: ${name} web_directory must be a safe relative path`
+        `supported_nodes.yaml: ${name} web_directory must be a safe relative path`,
       )
     if (
       name !== 'core' &&
@@ -80,28 +79,28 @@ export function validateSupportedNodesDoc(value: unknown): SupportedNodesDoc {
       (pack.version === undefined || pack.version === '')
     )
       throw new Error(
-        `supported_nodes.yaml: registry pack ${name} has no version - deployRef needs one`
+        `supported_nodes.yaml: registry pack ${name} has no version - deployRef needs one`,
       )
     let nodeLabels: Record<string, string[]> | undefined
     if (pack.node_labels !== undefined) {
       if (!isRecord(pack.node_labels))
         throw new Error(
-          `supported_nodes.yaml: ${name} node_labels must map node -> labels`
+          `supported_nodes.yaml: ${name} node_labels must map node -> labels`,
         )
       nodeLabels = {}
       for (const [node, labels] of Object.entries(pack.node_labels)) {
         if (!isStringArray(labels) || labels.length === 0)
           throw new Error(
-            `supported_nodes.yaml: ${name} node ${node} must carry a non-empty label list`
+            `supported_nodes.yaml: ${name} node ${node} must carry a non-empty label list`,
           )
         if (new Set(labels).size !== labels.length)
           throw new Error(
-            `supported_nodes.yaml: ${name} node ${node} carries a duplicate label`
+            `supported_nodes.yaml: ${name} node ${node} carries a duplicate label`,
           )
         for (const label of labels)
           if (!declared.has(label))
             throw new Error(
-              `supported_nodes.yaml: ${name} node ${node} uses undeclared label ${label}`
+              `supported_nodes.yaml: ${name} node ${node} uses undeclared label ${label}`,
             )
         nodeLabels[node] = labels
       }
@@ -111,7 +110,7 @@ export function validateSupportedNodesDoc(value: unknown): SupportedNodesDoc {
       version: typeof pack.version === 'string' ? pack.version : undefined,
       node_labels: nodeLabels,
       web_directory:
-        typeof pack.web_directory === 'string' ? pack.web_directory : undefined
+        typeof pack.web_directory === 'string' ? pack.web_directory : undefined,
     }
   })
   if (packs.filter((pack) => pack.name === 'core').length > 1)
@@ -120,13 +119,13 @@ export function validateSupportedNodesDoc(value: unknown): SupportedNodesDoc {
 }
 
 export function sourceFromSupportedNodesHeader(
-  contents: string
+  contents: string,
 ): CloudManifestSource {
   const source = SOURCE_LINE.exec(contents)
   const imported = IMPORTED_LINE.exec(contents)
   if (!source || !imported)
     throw new Error(
-      'supported_nodes.yaml: expected pinned # Source and # Imported headers'
+      'supported_nodes.yaml: expected pinned # Source and # Imported headers',
     )
   const importedAt = imported[1]
   const timestamp = Date.parse(`${importedAt}T00:00:00Z`)
@@ -139,14 +138,14 @@ export function sourceFromSupportedNodesHeader(
     repository: source[1],
     ref: source[2],
     path: source[3],
-    importedAt
+    importedAt,
   }
 }
 
 export function validateObjectInfoSnapshot(value: unknown): ObjectInfoSnapshot {
   if (!isRecord(value))
     throw new Error(
-      'object_info snapshot: expected the raw /object_info shape (nodes keyed by class name)'
+      'object_info snapshot: expected the raw /object_info shape (nodes keyed by class name)',
     )
   const snapshot: ObjectInfoSnapshot = {}
   for (const [node, def] of Object.entries(value)) {
@@ -155,7 +154,7 @@ export function validateObjectInfoSnapshot(value: unknown): ObjectInfoSnapshot {
       const issue = parsed.error.issues.at(0)
       const path = issue?.path.length ? `.${issue.path.join('.')}` : ''
       throw new Error(
-        `object_info snapshot: node ${node}${path} ${issue?.message ?? 'is invalid'}`
+        `object_info snapshot: node ${node}${path} ${issue?.message ?? 'is invalid'}`,
       )
     }
     snapshot[node] = parsed.data
@@ -180,30 +179,30 @@ const OVERLAY_KEYS = [
   'expectedNodes',
   'expectedRunnableCount',
   'expectedRunnableNodeTypesSha256',
-  'timeoutMs'
+  'timeoutMs',
 ]
 
 export function validateCuratedCloudOverlay(
-  value: unknown
+  value: unknown,
 ): CuratedCloudOverlay {
   if (!isRecord(value))
     throw new Error(
-      'curated overlay: expected { "<pack dirname>": { workflow, tiers[, timeoutMs] } }'
+      'curated overlay: expected { "<pack dirname>": { workflow, tiers[, timeoutMs] } }',
     )
   const overlay: CuratedCloudOverlay = {}
   for (const [pack, entry] of Object.entries(value)) {
     if (!isRecord(entry))
       throw new Error(`curated overlay: ${pack} must be an object`)
     const unknown = Object.keys(entry).filter(
-      (key) => !OVERLAY_KEYS.includes(key)
+      (key) => !OVERLAY_KEYS.includes(key),
     )
     if (unknown.length > 0)
       throw new Error(
-        `curated overlay: ${pack} carries unknown key(s) ${unknown.join(', ')} (allowed: ${OVERLAY_KEYS.join(', ')})`
+        `curated overlay: ${pack} carries unknown key(s) ${unknown.join(', ')} (allowed: ${OVERLAY_KEYS.join(', ')})`,
       )
     if (typeof entry.workflow !== 'string' || entry.workflow === '')
       throw new Error(
-        `curated overlay: ${pack} workflow must be a non-empty path relative to browser_tests/`
+        `curated overlay: ${pack} workflow must be a non-empty path relative to browser_tests/`,
       )
     if (
       posix.isAbsolute(entry.workflow) ||
@@ -211,11 +210,11 @@ export function validateCuratedCloudOverlay(
       entry.workflow.split(/[\\/]/).includes('..')
     )
       throw new Error(
-        `curated overlay: ${pack} workflow must stay inside browser_tests/`
+        `curated overlay: ${pack} workflow must stay inside browser_tests/`,
       )
     if (!isStringArray(entry.tiers) || entry.tiers.length === 0)
       throw new Error(
-        `curated overlay: ${pack} tiers must be the row's full non-empty tier list`
+        `curated overlay: ${pack} tiers must be the row's full non-empty tier list`,
       )
     if (!entry.tiers.includes('run'))
       throw new Error(`curated overlay: ${pack} tiers must include 'run'`)
@@ -226,18 +225,18 @@ export function validateCuratedCloudOverlay(
         new Set(entry.expectedNodes).size !== entry.expectedNodes.length)
     )
       throw new Error(
-        `curated overlay: ${pack} expectedNodes must be a non-empty array of unique non-empty node keys`
+        `curated overlay: ${pack} expectedNodes must be a non-empty array of unique non-empty node keys`,
       )
     if (
       !Number.isInteger(entry.expectedRunnableCount) ||
       (entry.expectedRunnableCount as number) <= 0
     )
       throw new Error(
-        `curated overlay: ${pack} expectedRunnableCount must be a positive integer`
+        `curated overlay: ${pack} expectedRunnableCount must be a positive integer`,
       )
     if (!/^[0-9a-f]{64}$/.test(String(entry.expectedRunnableNodeTypesSha256)))
       throw new Error(
-        `curated overlay: ${pack} expectedRunnableNodeTypesSha256 must be a sha256 digest`
+        `curated overlay: ${pack} expectedRunnableNodeTypesSha256 must be a sha256 digest`,
       )
     if (
       entry.timeoutMs !== undefined &&
@@ -246,7 +245,7 @@ export function validateCuratedCloudOverlay(
         entry.timeoutMs <= 0)
     )
       throw new Error(
-        `curated overlay: ${pack} timeoutMs must be a positive number`
+        `curated overlay: ${pack} timeoutMs must be a positive number`,
       )
     overlay[pack] = {
       workflow: entry.workflow,
@@ -257,7 +256,7 @@ export function validateCuratedCloudOverlay(
       expectedRunnableCount: entry.expectedRunnableCount as number,
       expectedRunnableNodeTypesSha256:
         entry.expectedRunnableNodeTypesSha256 as string,
-      ...(entry.timeoutMs !== undefined ? { timeoutMs: entry.timeoutMs } : {})
+      ...(entry.timeoutMs !== undefined ? { timeoutMs: entry.timeoutMs } : {}),
     }
   }
   return overlay
@@ -286,7 +285,7 @@ function sortedRecordOf(labelsByNode: Record<string, string[]>) {
   return Object.fromEntries(
     Object.keys(labelsByNode)
       .sort()
-      .map((node) => [node, [...labelsByNode[node]].sort()])
+      .map((node) => [node, [...labelsByNode[node]].sort()]),
   )
 }
 
@@ -306,11 +305,11 @@ function snapshotPacksOf(snapshot: ObjectInfoSnapshot): Map<string, string[]> {
 export type CloudExtensionSentinels = Partial<Record<string, string[]>>
 
 export function validateCloudExtensionSentinels(
-  value: unknown
+  value: unknown,
 ): CloudExtensionSentinels {
   if (!isRecord(value))
     throw new Error(
-      'cloudExtensionSentinels: expected { "<pack dirname>": ["<extension>", ...] }'
+      'cloudExtensionSentinels: expected { "<pack dirname>": ["<extension>", ...] }',
     )
   const sidecar: CloudExtensionSentinels = {}
   for (const [pack, extensions] of Object.entries(value)) {
@@ -320,7 +319,7 @@ export function validateCloudExtensionSentinels(
       new Set(extensions).size !== extensions.length
     )
       throw new Error(
-        `cloudExtensionSentinels: ${pack} must be a non-empty array of unique non-empty extension names`
+        `cloudExtensionSentinels: ${pack} must be a non-empty array of unique non-empty extension names`,
       )
     sidecar[pack] = [...extensions].sort()
   }
@@ -333,11 +332,11 @@ export function validateCloudExtensionSentinels(
 export type CloudCannotRunAlone = Partial<Record<string, string[]>>
 
 export function validateCloudCannotRunAlone(
-  value: unknown
+  value: unknown,
 ): CloudCannotRunAlone {
   if (!isRecord(value))
     throw new Error(
-      'cloudCannotRunAlone: expected { "<pack dirname>": ["<node key>", ...] }'
+      'cloudCannotRunAlone: expected { "<pack dirname>": ["<node key>", ...] }',
     )
   const sidecar: CloudCannotRunAlone = {}
   for (const [pack, keys] of Object.entries(value)) {
@@ -348,7 +347,7 @@ export function validateCloudCannotRunAlone(
       new Set(keys).size !== keys.length
     )
       throw new Error(
-        `cloudCannotRunAlone: ${pack} must be a non-empty array of unique non-empty node keys`
+        `cloudCannotRunAlone: ${pack} must be a non-empty array of unique non-empty node keys`,
       )
     sidecar[pack] = [...keys].sort()
   }
@@ -361,7 +360,7 @@ export function buildCloudManifest(
   source: CloudManifestSource,
   overlay: CuratedCloudOverlay = {},
   sentinels: CloudExtensionSentinels = {},
-  cannotRunAlone: CloudCannotRunAlone = {}
+  cannotRunAlone: CloudCannotRunAlone = {},
 ): CloudManifest {
   const nodesByPack = snapshotPacksOf(snapshot)
   const dirnameByJoinKey = new Map<string, string>()
@@ -371,7 +370,7 @@ export function buildCloudManifest(
     const collision = dirnameByJoinKey.get(key)
     if (collision !== undefined)
       throw new Error(
-        `snapshot packs ${collision} and ${dirname} collide on join key ${key}`
+        `snapshot packs ${collision} and ${dirname} collide on join key ${key}`,
       )
     dirnameByJoinKey.set(key, dirname)
   }
@@ -385,7 +384,7 @@ export function buildCloudManifest(
     const prior = seenYamlPacks.get(key)
     if (prior !== undefined)
       throw new Error(
-        `yaml packs ${prior} and ${pack.name} collide on join key ${key}`
+        `yaml packs ${prior} and ${pack.name} collide on join key ${key}`,
       )
     seenYamlPacks.set(key, pack.name)
     const dirname = dirnameByJoinKey.get(key)
@@ -400,7 +399,7 @@ export function buildCloudManifest(
       .sort()
     if (enabled.length === 0)
       throw new Error(
-        `pack ${dirname}: every snapshot node is label-disabled - nothing left to expect`
+        `pack ${dirname}: every snapshot node is label-disabled - nothing left to expect`,
       )
     const curated = overlay[dirname]
     // The default two sentinels are alphabetical, so a run-tier pack's load
@@ -408,13 +407,13 @@ export function buildCloudManifest(
     // overlay may name the workflow's own nodes instead; they must still be
     // nodes this env registers.
     const offEnabled = (curated?.expectedNodes ?? []).filter(
-      (node) => !enabled.includes(node)
+      (node) => !enabled.includes(node),
     )
     if (offEnabled.length > 0)
       throw new Error(
         `curated overlay: ${dirname} expectedNodes ${offEnabled.sort().join(', ')} ` +
           `are not enabled nodes of the pack - they must be snapshot nodes the ` +
-          `deployment leaves label-enabled`
+          `deployment leaves label-enabled`,
       )
     packs.push({
       pack: dirname,
@@ -426,7 +425,7 @@ export function buildCloudManifest(
         ? {
             expectedRunnableCount: curated.expectedRunnableCount,
             expectedRunnableNodeTypesSha256:
-              curated.expectedRunnableNodeTypesSha256
+              curated.expectedRunnableNodeTypesSha256,
           }
         : {}),
       expectedNodeCount: enabled.length,
@@ -438,7 +437,7 @@ export function buildCloudManifest(
       timeoutMs: curated?.timeoutMs ?? 30_000,
       ...(curated && cannotRunAlone[dirname]
         ? { cannotRunAlone: cannotRunAlone[dirname] }
-        : {})
+        : {}),
     })
   }
   // A yaml pack with no snapshot nodes gets recorded, not thrown on: it would
@@ -449,36 +448,36 @@ export function buildCloudManifest(
     throw new Error(
       `${unmatched.length} yaml packs have no /object_info pack to join but only ` +
         `${packs.length} joined - the dirname mapping rule has broken, not a few ` +
-        `empty packs: ${unmatched.slice(0, 10).join(', ')}`
+        `empty packs: ${unmatched.slice(0, 10).join(', ')}`,
     )
   if (packs.length === 0)
     throw new Error(
-      'no pack rows generated - the yaml contains no joinable non-core packs'
+      'no pack rows generated - the yaml contains no joinable non-core packs',
     )
   const orphaned = Object.keys(overlay).filter(
-    (pack) => !packs.some((row) => row.pack === pack)
+    (pack) => !packs.some((row) => row.pack === pack),
   )
   if (orphaned.length > 0)
     throw new Error(
       `curated overlay pack(s) with no generated row to attach to: ` +
         `${orphaned.sort().join(', ')} - overlay keys must be snapshot pack ` +
-        `dirnames; known packs: ${packs.map((row) => row.pack).join(', ')}`
+        `dirnames; known packs: ${packs.map((row) => row.pack).join(', ')}`,
     )
   const orphanedCalibration = Object.keys(cannotRunAlone).filter(
-    (pack) => !packs.some((row) => row.pack === pack)
+    (pack) => !packs.some((row) => row.pack === pack),
   )
   if (orphanedCalibration.length > 0)
     throw new Error(
       `cloudCannotRunAlone pack(s) with no generated row to attach to: ` +
-        `${orphanedCalibration.sort().join(', ')} - keys must be snapshot pack dirnames`
+        `${orphanedCalibration.sort().join(', ')} - keys must be snapshot pack dirnames`,
     )
   const orphanedSentinels = Object.keys(sentinels).filter(
-    (pack) => !packs.some((row) => row.pack === pack)
+    (pack) => !packs.some((row) => row.pack === pack),
   )
   if (orphanedSentinels.length > 0)
     throw new Error(
       `cloudExtensionSentinels pack(s) with no generated row to attach to: ` +
-        `${orphanedSentinels.sort().join(', ')} - keys must be snapshot pack dirnames`
+        `${orphanedSentinels.sort().join(', ')} - keys must be snapshot pack dirnames`,
     )
 
   packs.sort((a, b) => (a.pack < b.pack ? -1 : a.pack > b.pack ? 1 : 0))
@@ -489,7 +488,7 @@ export function buildCloudManifest(
     source,
     coreDisabledNodes: sortedRecordOf(core?.node_labels ?? {}),
     packs,
-    unjoinedYamlPacks: unmatched.sort()
+    unjoinedYamlPacks: unmatched.sort(),
   }
 }
 
@@ -499,7 +498,7 @@ export function renderCloudManifest(manifest: CloudManifest): string {
 
 function dataPath(name: string): string {
   return fileURLToPath(
-    new URL(`../browser_tests/fixtures/data/${name}`, import.meta.url)
+    new URL(`../browser_tests/fixtures/data/${name}`, import.meta.url),
   )
 }
 
@@ -509,13 +508,13 @@ function generate(snapshotPath: string): void {
   const yamlContents = readFileSync(yamlPath, 'utf8')
   const snapshotValue: unknown = JSON.parse(readFileSync(snapshotPath, 'utf8'))
   const overlay: unknown = JSON.parse(
-    readFileSync(dataPath('cloud/curatedWorkflows.json'), 'utf8')
+    readFileSync(dataPath('cloud/curatedWorkflows.json'), 'utf8'),
   )
   const sentinels: unknown = JSON.parse(
-    readFileSync(dataPath('cloud/extensionSentinels.json'), 'utf8')
+    readFileSync(dataPath('cloud/extensionSentinels.json'), 'utf8'),
   )
   const cannotRunAlone: unknown = JSON.parse(
-    readFileSync(dataPath('cloud/cannotRunAlone.json'), 'utf8')
+    readFileSync(dataPath('cloud/cannotRunAlone.json'), 'utf8'),
   )
   const manifest = buildCloudManifest(
     validateSupportedNodesDoc(parse(yamlContents)),
@@ -523,7 +522,7 @@ function generate(snapshotPath: string): void {
     sourceFromSupportedNodesHeader(yamlContents),
     validateCuratedCloudOverlay(overlay),
     validateCloudExtensionSentinels(sentinels),
-    validateCloudCannotRunAlone(cannotRunAlone)
+    validateCloudCannotRunAlone(cannotRunAlone),
   )
   writeFileSync(manifestPath, renderCloudManifest(manifest))
 }
@@ -532,7 +531,7 @@ if (isMainModule(import.meta.url)) {
   const snapshotPath = process.argv.at(2)
   if (snapshotPath === undefined) {
     process.stderr.write(
-      'usage: pnpm gen:cloud-manifest <object-info-snapshot.json>\n'
+      'usage: pnpm gen:cloud-manifest <object-info-snapshot.json>\n',
     )
     process.exitCode = 1
   } else {

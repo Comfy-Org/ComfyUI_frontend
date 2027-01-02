@@ -1,18 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
-import {
-  inlineReferenceChipClass,
-  inlineReferenceRemoveAnchorClass,
-  inlineReferenceRemoveBadgeClass,
-  inlineReferenceRemoveButtonClass
-} from './inlineReferenceChipStyles'
+import { inlineReferenceChipClass } from './inlineReferenceChipStyles'
+import InlineReferenceRemoveButton from './InlineReferenceRemoveButton.vue'
 
 const { context, removeLabel, countLabel } = defineProps<{
   context: AgentErrorContext
@@ -23,7 +17,7 @@ const emit = defineEmits<{ remove: [] }>()
 
 const isError = computed(() => context.severity === 'error')
 const problemList = computed(() =>
-  context.problems.map((problem) => problem.message).join('\n')
+  context.problems.map((problem) => problem.message).join('\n'),
 )
 </script>
 
@@ -42,7 +36,7 @@ const problemList = computed(() =>
           (context.entryPoint && ENTRY_POINTS[context.entryPoint].icon) ??
             (isError
               ? 'icon-[lucide--circle-alert]'
-              : 'icon-[lucide--triangle-alert]')
+              : 'icon-[lucide--triangle-alert]'),
         )
       "
     />
@@ -55,20 +49,10 @@ const problemList = computed(() =>
     >
       {{ context.count }}
     </span>
-    <span :class="inlineReferenceRemoveAnchorClass">
-      <Button
-        type="button"
-        variant="textonly"
-        size="icon-sm"
-        :aria-label="removeLabel"
-        data-testid="error-reference-remove"
-        :class="inlineReferenceRemoveButtonClass"
-        @click.stop="emit('remove')"
-      >
-        <span :class="inlineReferenceRemoveBadgeClass">
-          <i aria-hidden="true" class="icon-[lucide--x] size-2" />
-        </span>
-      </Button>
-    </span>
+    <InlineReferenceRemoveButton
+      :label="removeLabel"
+      data-testid="error-reference-remove"
+      @remove="emit('remove')"
+    />
   </span>
 </template>

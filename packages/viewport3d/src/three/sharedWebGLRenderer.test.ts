@@ -8,7 +8,7 @@ import {
   applyRendererViewState,
   createRendererViewState,
   ensureRendererSize,
-  ensureSharedHighPrecisionTarget
+  ensureSharedHighPrecisionTarget,
 } from './sharedWebGLRenderer'
 
 vi.mock(import('three'), { spy: true })
@@ -36,7 +36,7 @@ function fakeRenderer() {
     setPixelRatio: vi.fn(),
     setClearColor: vi.fn(),
     forceContextLoss,
-    dispose
+    dispose,
   })
 }
 
@@ -128,13 +128,13 @@ describe('ensureRendererSize', () => {
     ensureRendererSize(renderer, 500, 200)
     expect(renderer.getSize(new THREE.Vector2())).toMatchObject({
       x: 500,
-      y: 300
+      y: 300,
     })
 
     ensureRendererSize(renderer, 400, 250)
     expect(renderer.getSize(new THREE.Vector2())).toMatchObject({
       x: 500,
-      y: 300
+      y: 300,
     })
 
     handle.release()

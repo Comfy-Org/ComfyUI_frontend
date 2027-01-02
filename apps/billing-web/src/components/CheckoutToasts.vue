@@ -21,7 +21,7 @@
             toast.variant === 'operation' && toast.severity === 'info'
               ? ICONS.loading
               : ICONS[toast.severity],
-            'col-start-1 row-start-1 size-5'
+            'col-start-1 row-start-1 size-5',
           )
         "
         aria-hidden="true"
@@ -41,15 +41,14 @@
 </template>
 
 <script setup lang="ts">
-import { ToastProvider } from 'reka-ui'
-import { useI18n } from 'vue-i18n'
-
 import ToastClose from '@comfyorg/design-system/toast/ToastClose'
 import ToastDescription from '@comfyorg/design-system/toast/ToastDescription'
 import ToastRoot from '@comfyorg/design-system/toast/ToastRoot'
 import ToastTitle from '@comfyorg/design-system/toast/ToastTitle'
 import ToastViewport from '@comfyorg/design-system/toast/ToastViewport'
 import { cn } from '@comfyorg/tailwind-utils'
+import { ToastProvider } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 
 export interface CheckoutToastItem {
   readonly key: string
@@ -64,7 +63,7 @@ const ICONS = {
   error: 'icon-[lucide--circle-x] text-destructive',
   info: 'icon-[lucide--info] text-primary',
   warn: 'icon-[lucide--triangle-alert] text-warning',
-  loading: 'icon-[lucide--loader-circle] motion-safe:animate-spin text-primary'
+  loading: 'icon-[lucide--loader-circle] motion-safe:animate-spin text-primary',
 } as const
 
 const { toasts, closeLabel } = defineProps<{

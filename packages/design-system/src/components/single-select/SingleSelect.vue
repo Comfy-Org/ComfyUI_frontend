@@ -22,7 +22,7 @@
     <template #icon><slot name="icon" /></template>
   </SearchableSingleSelect>
 
-  <SelectRoot v-else v-model="selectedItem" v-model:open="isOpen" :disabled>
+  <SelectRoot v-else v-model="rootValue" v-model:open="isOpen" :disabled>
     <SelectTrigger
       v-bind="attrsWithoutClass"
       :aria-label="accessibleLabel"
@@ -32,9 +32,9 @@
         cn(
           selectTriggerVariants({
             size,
-            border: invalid ? 'invalid' : 'none'
+            border: invalid ? 'invalid' : 'none',
           }),
-          attrsClass
+          attrsClass,
         )
       "
     >
@@ -42,7 +42,7 @@
         :class="
           cn(
             'flex flex-1 items-center gap-2 overflow-hidden py-2 pl-2',
-            size === 'md' ? 'text-xs' : 'text-sm'
+            size === 'md' ? 'text-xs' : 'text-sm',
           )
         "
       >
@@ -74,7 +74,7 @@
           <SelectItem
             v-for="opt in options"
             :key="opt.value"
-            :value="opt.value"
+            :value="toItemValue(opt.value)"
             :class="selectItemVariants({ layout: 'single' })"
           >
             <SelectItemText class="truncate">
@@ -96,6 +96,16 @@
 </template>
 
 <script setup lang="ts">
+import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
+import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
+import {
+  selectContentClass,
+  selectDropdownClass,
+  selectItemVariants,
+  selectTriggerVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   SelectContent,
   SelectItem,
@@ -105,26 +115,15 @@ import {
   SelectTrigger,
   SelectValue,
   SelectViewport,
-  SelectPortal
+  SelectPortal,
 } from 'reka-ui'
-import { ref } from 'vue'
-
-import {
-  selectContentClass,
-  selectDropdownClass,
-  selectItemVariants,
-  selectTriggerVariants,
-  stopEscapeToDocument
-} from '@comfyorg/design-system/select.variants'
-import type { SingleSelectProps } from './types'
-import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
-import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
-import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
 
 import SearchableSingleSelect from './SearchableSingleSelect.vue'
+import type { SingleSelectProps } from './types'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 const { attrsClass, attrsWithoutClass } = useAttrsClass()
 
@@ -143,11 +142,31 @@ const {
   listMaxHeight = '28rem',
   popoverMinWidth,
   popoverMaxWidth,
-  contentStyle
+  contentStyle,
 } = defineProps<SingleSelectProps>()
 
 const selectedItem = defineModel<string | number | undefined>({
-  required: true
+  required: true,
+})
+
+const EMPTY_OPTION_VALUE = '__comfy_single_select_empty__'
+
+const hasEmptyOption = computed(() =>
+  options.some((option) => option.value === ''),
+)
+
+function toItemValue(value: string | number) {
+  return value === '' ? EMPTY_OPTION_VALUE : value
+}
+
+const rootValue = computed({
+  get: () =>
+    selectedItem.value === '' && hasEmptyOption.value
+      ? EMPTY_OPTION_VALUE
+      : selectedItem.value,
+  set: (value: string | number | undefined) => {
+    selectedItem.value = value === EMPTY_OPTION_VALUE ? '' : value
+  },
 })
 
 const isOpen = ref(false)
@@ -161,6 +180,6 @@ function onContentKeydown(event: KeyboardEvent) {
 
 const optionStyle = usePopoverSizing({
   minWidth: popoverMinWidth,
-  maxWidth: popoverMaxWidth
+  maxWidth: popoverMaxWidth,
 })
 </script>

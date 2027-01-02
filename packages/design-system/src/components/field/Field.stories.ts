@@ -1,7 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import Input from '@comfyorg/design-system/input/Input'
 import Switch from '@comfyorg/design-system/switch/Switch'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import Field from './Field.vue'
 import FieldDescription from './FieldDescription.vue'
@@ -16,9 +15,9 @@ const meta: Meta<typeof Field> = {
   argTypes: {
     orientation: {
       control: 'select',
-      options: ['vertical', 'horizontal', 'responsive']
-    }
-  }
+      options: ['vertical', 'horizontal', 'responsive'],
+    },
+  },
 }
 
 export default meta
@@ -31,7 +30,7 @@ const components = {
   FieldGroup,
   FieldLabel,
   Input,
-  Switch
+  Switch,
 }
 
 export const Default: Story = {
@@ -45,8 +44,8 @@ export const Default: Story = {
         <FieldDescription>
           We only use this to send the reset link.
         </FieldDescription>
-      </Field>`
-  })
+      </Field>`,
+  }),
 }
 
 export const Invalid: Story = {
@@ -58,8 +57,8 @@ export const Invalid: Story = {
         <FieldLabel for="field-invalid">Email</FieldLabel>
         <Input id="field-invalid" model-value="not-an-email" aria-invalid="true" />
         <FieldError :errors="['Please enter a valid email address']" />
-      </Field>`
-  })
+      </Field>`,
+  }),
 }
 
 export const MultipleErrors: Story = {
@@ -77,8 +76,8 @@ export const MultipleErrors: Story = {
             { message: 'Must contain at least one special character' }
           ]"
         />
-      </Field>`
-  })
+      </Field>`,
+  }),
 }
 
 export const Horizontal: Story = {
@@ -90,8 +89,8 @@ export const Horizontal: Story = {
       <Field v-bind="args" class="w-80">
         <FieldLabel for="field-horizontal">Enable notifications</FieldLabel>
         <Switch id="field-horizontal" />
-      </Field>`
-  })
+      </Field>`,
+  }),
 }
 
 export const Group: Story = {
@@ -108,6 +107,6 @@ export const Group: Story = {
           <Input id="group-password" type="password" placeholder="••••••••" />
           <FieldDescription>At least 8 characters.</FieldDescription>
         </Field>
-      </FieldGroup>`
-  })
+      </FieldGroup>`,
+  }),
 }

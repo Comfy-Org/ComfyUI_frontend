@@ -1,75 +1,72 @@
 import type {
   BillingTelemetryEvent,
-  TopupResult
+  TopupResult,
 } from '@comfyorg/account-core/billing'
-
-import { usdToCredits } from '@/base/credits/comfyCredits'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { BalanceInfo } from '@/platform/billing/composables/types'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import {
-  failedTopup,
-  fakeBillingSdk,
-  settledTopup
-} from '@/platform/billing/sdk/billingSdkTestUtils'
+import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import {
-  clearCheckoutJourney,
-  getActiveCheckoutJourney,
-  resolveCheckoutJourney
-} from '@/platform/billing/utils/checkoutJourney'
-import { useAuthStore } from '@/stores/authStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
+import { usdToCredits } from '@/base/credits/comfyCredits'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import type { CreateTopupResponse } from '@comfyorg/billing-core'
-import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
-import type { BillingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
 import {
   autoTopUpCard,
-  loadedAutoTopUp
+  loadedAutoTopUp,
 } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
 import {
   autoTopUpEnabledFact,
-  canManageAutoTopUpFact
+  canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
+import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import type { BillingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
-
-import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
+import {
+  failedTopup,
+  fakeBillingSdk,
+  serverCode,
+  settledTopup,
+} from '@/platform/billing/sdk/billingSdkTestUtils'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import {
+  clearCheckoutJourney,
+  getActiveCheckoutJourney,
+  resolveCheckoutJourney,
+} from '@/platform/billing/utils/checkoutJourney'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 const mockRumAddAction = vi.hoisted(() => vi.fn())
 
 vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
-  datadogRum: { addAction: mockRumAddAction }
+  datadogRum: { addAction: mockRumAddAction },
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 const mockDistributionTypes = vi.hoisted(() => ({
   isCloud: true,
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
@@ -81,7 +78,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(
   import('@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'),
   () =>
-    import('@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard')
+    import('@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'),
 )
 
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
@@ -92,7 +89,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn<() => BillingSdk>())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -103,42 +100,42 @@ vi.mock<unknown>(
   () => ({
     usePendingTopup: () => ({
       clearPendingTopup: mockClearPendingTopup,
-      startPendingTopup: mockStartPendingTopup
-    })
-  })
+      startPendingTopup: mockStartPendingTopup,
+    }),
+  }),
 )
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const ABOVE_LIMIT_COPY =
   "This amount is above your workspace's top-up limit. Nothing has been charged. Choose a smaller amount, or contact support to raise your limit."
 
 function topupResponse(
-  status: CreateTopupResponse['status']
+  status: CreateTopupResponse['status'],
 ): CreateTopupResponse {
   return {
     billing_op_id: 'op-1',
     topup_id: 'topup-1',
     status,
-    amount_cents: 5000
+    amount_cents: 5000,
   }
 }
 
 function renderDialog(
   props: Partial<
     InstanceType<typeof TopUpCreditsDialogContentWorkspace>['$props']
-  > = {}
+  > = {},
 ) {
   mockBillingContext()
   return render(TopUpCreditsDialogContentWorkspace, {
     props,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -147,12 +144,12 @@ function setIsAddingCredits(isAddingCredits: boolean) {
 }
 
 function setTopupActionOperation(
-  operation: Partial<BillingOperation> | undefined
+  operation: Partial<BillingOperation> | undefined,
 ) {
   Object.assign(useBillingOperationStore(), {
     topupActionOperation: operation
       ? billingOperation({ type: 'topup', ...operation })
-      : undefined
+      : undefined,
   })
 }
 
@@ -161,7 +158,7 @@ const SPARSE_BILLING_FIELDS: ReadonlySet<string> = new Set([
   'operation_type',
   'billing_op_id',
   'failure_category',
-  'decline_reason'
+  'decline_reason',
 ])
 
 function billingEvents(operation: BillingTelemetryEvent['operation']) {
@@ -171,9 +168,9 @@ function billingEvents(operation: BillingTelemetryEvent['operation']) {
     .map(([event]) =>
       Object.fromEntries(
         Object.entries(event).filter(([field]) =>
-          SPARSE_BILLING_FIELDS.has(field)
-        )
-      )
+          SPARSE_BILLING_FIELDS.has(field),
+        ),
+      ),
     )
 }
 
@@ -197,7 +194,7 @@ beforeEach(() => {
 beforeEach(() => {
   Object.assign(useBillingOperationStore(), { hasPendingOperations: true })
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-    billingOperation({ type: 'topup' })
+    billingOperation({ type: 'topup' }),
   )
   vi.mocked(useBillingOperationStore().dismissOperation).mockImplementation(
     (opId) => {
@@ -206,7 +203,7 @@ beforeEach(() => {
         Object.assign(store, { topupActionOperation: undefined })
       }
       Object.assign(store, { isAddingCredits: false })
-    }
+    },
   )
 })
 
@@ -220,7 +217,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       () => {
         setIsAddingCredits(true)
         return new Promise(() => {})
-      }
+      },
     )
   })
 
@@ -232,7 +229,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     expect(addCredits).toBeDisabled()
     await userEvent.click(addCredits)
     expect(
-      screen.queryByRole('button', { name: 'Pay $50.00' })
+      screen.queryByRole('button', { name: 'Pay $50.00' }),
     ).not.toBeInTheDocument()
     expect(mockBillingContext().topup).not.toHaveBeenCalled()
 
@@ -252,7 +249,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
   it('fires a started event before the purchase resolves', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
 
     renderDialog()
@@ -265,15 +262,15 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         stage: 'started',
         outcome: 'pending',
         amount_cents: 5000,
-        amount_preset: '50'
-      })
+        amount_preset: '50',
+      }),
     )
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'operation',
       stage: 'started',
       outcome: 'pending',
       operation_type: 'topup',
-      billing_client: 'legacy'
+      billing_client: 'legacy',
     })
   })
 
@@ -284,37 +281,37 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         await user.click(screen.getByRole('button', { name: '$25' }))
       },
       pay: 'Pay $25.00',
-      reported: { amount_cents: 2500, amount_preset: '25' }
+      reported: { amount_cents: 2500, amount_preset: '25' },
     },
     {
       name: 'a typed amount',
       choose: async (user: ReturnType<typeof userEvent.setup>) => {
         const payInput = screen.getByRole('spinbutton', {
-          name: 'Amount (USD)'
+          name: 'Amount (USD)',
         })
         await user.tripleClick(payInput)
         await user.keyboard('75{Enter}')
       },
       pay: 'Pay $75.00',
-      reported: { amount_cents: 7500, amount_preset: 'custom' }
+      reported: { amount_cents: 7500, amount_preset: 'custom' },
     },
     {
       name: 'a typed amount that equals a preset',
       choose: async (user: ReturnType<typeof userEvent.setup>) => {
         const payInput = screen.getByRole('spinbutton', {
-          name: 'Amount (USD)'
+          name: 'Amount (USD)',
         })
         await user.tripleClick(payInput)
         await user.keyboard('100{Enter}')
       },
       pay: 'Pay $100.00',
-      reported: { amount_cents: 10000, amount_preset: 'custom' }
-    }
+      reported: { amount_cents: 10000, amount_preset: 'custom' },
+    },
   ])(
     'reports the amount and the preset of $name on the started event',
     async ({ choose, pay, reported }) => {
       vi.mocked(mockBillingContext().topup).mockResolvedValue(
-        topupResponse('pending')
+        topupResponse('pending'),
       )
       renderDialog({ source: 'deep_link' })
 
@@ -328,10 +325,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           stage: 'started',
           outcome: 'pending',
           payment_intent_source: 'deep_link',
-          ...reported
-        })
+          ...reported,
+        }),
       )
-    }
+    },
   )
 
   it('reaches Datadog with the amount, the preset and the source', async () => {
@@ -339,7 +336,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     registry.registerProvider(new DatadogRumTelemetryProvider())
     vi.mocked(useTelemetry).mockReturnValue(registry)
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
     renderDialog({ source: 'avatar_menu_plans' })
 
@@ -355,8 +352,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         payment_intent_source: 'avatar_menu_plans',
         amount_cents: 2500,
         amount_preset: '25',
-        billing_surface: 'cloud_app'
-      })
+        billing_surface: 'cloud_app',
+      }),
     )
   })
 
@@ -368,9 +365,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         expect.objectContaining({
           phase: 'entered',
           entry_flow: 'topup',
-          entry_source: 'agent_paywall'
-        })
-      )
+          entry_source: 'agent_paywall',
+        }),
+      ),
     )
   })
 
@@ -380,8 +377,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     await waitFor(() =>
       expect(getActiveCheckoutJourney()).toMatchObject({
         entry_source: 'settings_billing',
-        payment_intent_source: 'deep_link'
-      })
+        payment_intent_source: 'deep_link',
+      }),
     )
   })
 
@@ -392,9 +389,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useTelemetry()?.trackCheckoutJourneyEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           phase: 'entered',
-          entry_source: 'settings_billing'
-        })
-      )
+          entry_source: 'settings_billing',
+        }),
+      ),
     )
   })
 
@@ -404,7 +401,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       workspaceId: 'workspace-1',
       entryFlow: 'topup',
       entrySource: 'settings_billing',
-      assignment: { status: 'unavailable' }
+      assignment: { status: 'unavailable' },
     })
 
     renderDialog({ source: 'agent_paywall' })
@@ -413,9 +410,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useTelemetry()?.trackCheckoutJourneyEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           phase: 'entered',
-          entry_source: 'agent_paywall'
-        })
-      )
+          entry_source: 'agent_paywall',
+        }),
+      ),
     )
     expect(getActiveCheckoutJourney()?.entry_source).toBe('agent_paywall')
   })
@@ -427,7 +424,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       entryFlow: 'topup',
       entrySource: 'settings_billing',
       intent: 'settings_billing',
-      assignment: { status: 'unavailable' }
+      assignment: { status: 'unavailable' },
     })
     assert(first.status === 'active')
 
@@ -439,14 +436,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
   it('enters a topup journey on mount and correlates the purchase', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
 
     renderDialog()
     await waitFor(() =>
       expect(useTelemetry()?.trackCheckoutJourneyEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ phase: 'entered', entry_flow: 'topup' })
-      )
+        expect.objectContaining({ phase: 'entered', entry_flow: 'topup' }),
+      ),
     )
 
     await clickAddCredits()
@@ -456,15 +453,15 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useTelemetry()?.trackCheckoutJourneyEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           phase: 'operation_linked',
-          billing_op_id: 'op-1'
-        })
-      )
+          billing_op_id: 'op-1',
+        }),
+      ),
     )
     const phases = (
       vi.mocked(useTelemetry()?.trackCheckoutJourneyEvent)?.mock.calls ?? []
     ).map(([event]) => event.phase)
     expect(phases.indexOf('submitted')).toBeLessThan(
-      phases.indexOf('operation_linked')
+      phases.indexOf('operation_linked'),
     )
     expect(phases.filter((phase) => phase === 'entered')).toHaveLength(1)
 
@@ -472,7 +469,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     const journeyIds = new Set(
       (
         vi.mocked(useTelemetry()?.trackCheckoutJourneyEvent)?.mock.calls ?? []
-      ).map(([event]) => event.checkout_journey_id)
+      ).map(([event]) => event.checkout_journey_id),
     )
     expect(journeyIds.size).toBe(1)
   })
@@ -482,7 +479,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     vi.mocked(mockBillingContext().topup).mockReturnValue(
       new Promise<CreateTopupResponse>((resolve) => {
         resolveTopup = resolve
-      })
+      }),
     )
 
     renderDialog()
@@ -490,8 +487,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
     await waitFor(() =>
       expect(useTelemetry()?.trackCheckoutJourneyEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ phase: 'submitted' })
-      )
+        expect.objectContaining({ phase: 'submitted' }),
+      ),
     )
 
     // A different journey takes the slot while the request is pending, so the
@@ -502,11 +499,11 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       workspaceId: 'workspace-1',
       entryFlow: 'initial_subscription',
       entrySource: 'pricing',
-      assignment: { status: 'unavailable' }
+      assignment: { status: 'unavailable' },
     })
     resolveTopup(topupResponse('completed'))
     await waitFor(() =>
-      expect(mockBillingContext().fetchBalance).toHaveBeenCalled()
+      expect(mockBillingContext().fetchBalance).toHaveBeenCalled(),
     )
 
     const phases = (
@@ -531,8 +528,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       { exit: 'dialog_close', leave: (unmount: () => void) => unmount() },
       {
         exit: 'page_exit',
-        leave: () => window.dispatchEvent(new Event('pagehide'))
-      }
+        leave: () => window.dispatchEvent(new Event('pagehide')),
+      },
     ] as const)(
       'reports a $exit from a top-up with no operation',
       async ({ exit, leave }) => {
@@ -545,10 +542,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           expect.objectContaining({
             entry_flow: 'topup',
             last_phase: 'entered',
-            exit
-          })
+            exit,
+          }),
         ])
-      }
+      },
     )
 
     it('reports the close once when the page goes away afterwards', async () => {
@@ -559,19 +556,19 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       window.dispatchEvent(new Event('pagehide'))
 
       expect(abandonedEvents().map((event) => event.exit)).toEqual([
-        'dialog_close'
+        'dialog_close',
       ])
     })
 
     it('reports no exit once the purchase linked an operation', async () => {
       vi.mocked(mockBillingContext().topup).mockResolvedValue(
-        topupResponse('pending')
+        topupResponse('pending'),
       )
       const { unmount } = renderDialog()
       await clickAddCredits()
       await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
       await waitFor(() =>
-        expect(getActiveCheckoutJourney()?.billing_op_id).toBe('op-1')
+        expect(getActiveCheckoutJourney()?.billing_op_id).toBe('op-1'),
       )
 
       unmount()
@@ -591,8 +588,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         stage: 'failed',
         outcome: 'failure',
         failure_category: 'unknown',
-        duration_ms: expect.any(Number)
-      })
+        duration_ms: expect.any(Number),
+      }),
     )
   })
 
@@ -610,10 +607,12 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
     const line = screen.getByTestId('top-up-plan-credit-line')
     expect(line).toHaveTextContent(
-      "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud."
+      "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
     )
     expect(
-      screen.getByRole('button', { name: '$100' }).compareDocumentPosition(line)
+      screen
+        .getByRole('button', { name: '$100' })
+        .compareDocumentPosition(line),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
     await clickAddCredits()
@@ -627,14 +626,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
       operation: 'topup',
       stage: 'intent',
-      outcome: 'pending'
+      outcome: 'pending',
     })
   })
 
   it('says Subscribe keeps runs going while the served free runs remain', () => {
     useRemoteConfigStore().acceptConfig(
       { free_tier_balance: { allowance: 5, remaining: 3, used: 2 } },
-      false
+      false,
     )
     const billing = mockBillingContext()
     billing.isInitialized.value = true
@@ -642,7 +641,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     renderDialog()
 
     expect(screen.getByTestId('top-up-plan-credit-line')).toHaveTextContent(
-      "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used."
+      "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used.",
     )
   })
 
@@ -663,7 +662,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       effectiveBalanceMicros: 10_000,
       effectiveBalanceAuthoritative: true,
       suggestedTopupAmountCents: null,
-      ...overrides
+      ...overrides,
     }
     Object.assign(mockBillingContext(), { balance: computed(() => balance) })
     renderDialog()
@@ -674,31 +673,31 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     {
       name: 'the default without a suggestion',
       suggested: null,
-      pay: 'Pay $50.00'
+      pay: 'Pay $50.00',
     },
     {
       name: 'the default for a suggestion that is not whole dollars',
       suggested: 11_450,
-      pay: 'Pay $50.00'
+      pay: 'Pay $50.00',
     },
     {
       name: 'a served max below the default',
       suggested: null,
       maxCents: 2000,
-      pay: 'Pay $20.00'
+      pay: 'Pay $20.00',
     },
     {
       name: 'a served max at the minimum',
       suggested: null,
       maxCents: 500,
-      pay: 'Pay $5.00'
+      pay: 'Pay $5.00',
     },
     {
       name: 'a served suggestion below the default',
       suggested: 3000,
       maxCents: 3000,
-      pay: 'Pay $30.00'
-    }
+      pay: 'Pay $30.00',
+    },
   ])('opens at $name', async ({ suggested, maxCents, pay }) => {
     renderWithBalance({
       suggestedTopupAmountCents: suggested,
@@ -706,8 +705,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         ? {}
         : {
             maxTopupCents: maxCents,
-            maxTopupCredits: usdToCredits(maxCents / 100)
-          })
+            maxTopupCredits: usdToCredits(maxCents / 100),
+          }),
     })
 
     await clickAddCredits()
@@ -718,7 +717,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
   it('disables the presets above a lowered served max', () => {
     renderWithBalance({
       maxTopupCents: 2000,
-      maxTopupCredits: usdToCredits(20)
+      maxTopupCredits: usdToCredits(20),
     })
 
     expect(screen.getByRole('button', { name: '$10' })).toBeEnabled()
@@ -737,14 +736,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         currency: 'usd',
         effectiveBalanceMicros: -10_000,
         effectiveBalanceAuthoritative: true,
-        suggestedTopupAmountCents
+        suggestedTopupAmountCents,
       }
     }
   }
 
   it.for([
     { maxTopupCents: 2000, pay: 'Pay $20.00' },
-    { maxTopupCents: 500, pay: 'Pay $5.00' }
+    { maxTopupCents: 500, pay: 'Pay $5.00' },
   ])(
     'adopts $pay when a lowered max arrives without a suggestion',
     async ({ maxTopupCents, pay }) => {
@@ -759,7 +758,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         effectiveBalanceAuthoritative: true,
         suggestedTopupAmountCents: null,
         maxTopupCents,
-        maxTopupCredits: usdToCredits(maxTopupCents / 100)
+        maxTopupCredits: usdToCredits(maxTopupCents / 100),
       }
       await nextTick()
 
@@ -769,7 +768,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await clickAddCredits()
 
       expect(screen.getByRole('button', { name: pay })).toBeEnabled()
-    }
+    },
   )
 
   it('adopts a suggestion that arrives after the dialog opens', async () => {
@@ -804,8 +803,244 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
   const NEGATIVE_BALANCE: Partial<BalanceInfo> = {
     amountMicros: -10_000,
     effectiveBalanceMicros: -10_000,
-    suggestedTopupAmountCents: 11_400
+    suggestedTopupAmountCents: 11_400,
   }
+
+  function holdBalanceQuote() {
+    let rejectQuote!: (error: Error) => void
+    const quote = vi.spyOn(billingApi, 'quoteTopup').mockReturnValueOnce(
+      new Promise<never>((_, reject) => {
+        rejectQuote = reject
+      }),
+    )
+    return {
+      quote,
+      refuse: () =>
+        rejectQuote(
+          new WorkspaceApiError(
+            'refused',
+            400,
+            'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+          ),
+        ),
+    }
+  }
+
+  function userWithControlledClock() {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  }
+
+  it('stops a refused balance quote before confirming the top-up', async () => {
+    vi.spyOn(billingApi, 'quoteTopup').mockRejectedValue(
+      new WorkspaceApiError(
+        'refused',
+        400,
+        'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+      ),
+    )
+    renderWithBalance(NEGATIVE_BALANCE)
+
+    const support = await screen.findByRole('link', {
+      name: /Contact support to add credits/,
+    })
+    expect(support).toBeVisible()
+    expect(support).toHaveAttribute(
+      'href',
+      'https://comfysupport.portal.usepylon.com/forms/billing-refund-issue',
+    )
+    expect(support).toHaveAttribute('target', '_blank')
+    expect(support).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+  })
+
+  function holdDirectPay() {
+    const { sdk } = fakeBillingSdk()
+    mockCreateBillingSdk.mockReturnValue(sdk)
+    vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
+    const submit = vi.mocked(sdk.topup.createTopupCheckout)
+    let finish = () => {}
+    submit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ status: 'error', code: 'SUPERSEDED' })
+        }),
+    )
+    return { sdk, submit, finish: () => finish() }
+  }
+
+  it.for([
+    { change: 'identity', next: { activeWorkspaceId: 'workspace-2' } },
+    { change: 'generation', next: { workspaceTransitionGeneration: 1 } },
+  ])(
+    'stops direct Pay during preflight when the workspace $change changes',
+    async ({ next }) => {
+      const { submit, finish } = holdDirectPay()
+      renderDialog()
+      await clickAddCredits()
+      await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
+      expect(submit).toHaveBeenCalledOnce()
+      const { dispatchSignal } = submit.mock.calls[0][0]
+      expect(dispatchSignal?.aborted).toBe(false)
+
+      Object.assign(useTeamWorkspaceStore(), next)
+      expect(dispatchSignal?.aborted).toBe(true)
+      finish()
+
+      await waitFor(() =>
+        expect(billingEvents('topup').at(-1)).toMatchObject({
+          stage: 'failed',
+          failure_category: 'stale_operation',
+        }),
+      )
+      expect(submit).toHaveBeenCalledOnce()
+      expect(useToast().error).not.toHaveBeenCalled()
+    },
+  )
+
+  it.for([400, 422])(
+    'stops SDK payment dispatch when the pending quote refuses tax with %s',
+    async (httpStatus) => {
+      const { sdk, submit, finish } = holdDirectPay()
+      let refuse = () => {}
+      vi.mocked(sdk.topup.quoteTopup).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            refuse = () =>
+              resolve({
+                status: 'error',
+                code: 'REQUEST_FAILED',
+                httpStatus,
+                serverCode: serverCode('TOPUP_TAX_CLASSIFICATION_REQUIRED'),
+              })
+          }),
+      )
+      renderWithBalance(NEGATIVE_BALANCE)
+      await waitFor(() => expect(sdk.topup.quoteTopup).toHaveBeenCalledOnce())
+      await clickAddCredits()
+      await userEvent.click(screen.getByRole('button', { name: 'Pay $114.00' }))
+      expect(submit).toHaveBeenCalledOnce()
+      const input = submit.mock.calls[0][0]
+      expect(input.signal).toBeUndefined()
+
+      refuse()
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(input.dispatchSignal?.aborted).toBe(true)
+      finish()
+      await waitFor(() =>
+        expect(billingEvents('topup').at(-1)).toMatchObject({
+          stage: 'failed',
+          failure_category: 'stale_operation',
+        }),
+      )
+      expect(useToast().error).not.toHaveBeenCalled()
+      expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps an accepted legacy payment after stopping new dispatch on a late tax refusal', async () => {
+    const { quote, refuse } = holdBalanceQuote()
+    const submit = vi.mocked(mockBillingContext().topup)
+    let accept = () => {}
+    submit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          accept = () => resolve(topupResponse('completed'))
+        }),
+    )
+    renderWithBalance(NEGATIVE_BALANCE)
+    await waitFor(() => expect(quote).toHaveBeenCalledOnce())
+    await clickAddCredits()
+    await userEvent.click(screen.getByRole('button', { name: 'Pay $114.00' }))
+
+    refuse()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      11_400,
+      expect.objectContaining({ aborted: true }),
+    )
+    accept()
+    await waitFor(() => expect(useDialogStore().closeDialog).toHaveBeenCalled())
+    expect(useToast().success).toHaveBeenCalled()
+  })
+
+  it('drops a superseded refusal when the amount returns to its original value before debounce', async () => {
+    const { quote, refuse } = holdBalanceQuote()
+    quote.mockResolvedValue({
+      amount_cents: 5000,
+      credits: 10_550,
+      expires_at: '2027-11-02T00:00:00Z',
+      balance_after_credits: -10_550,
+      runs_paused_after: true,
+    })
+    renderWithBalance({ ...NEGATIVE_BALANCE, suggestedTopupAmountCents: 5000 })
+    await waitFor(() => expect(quote).toHaveBeenCalledOnce())
+    const user = userWithControlledClock()
+
+    await user.click(screen.getByRole('button', { name: '$25' }))
+    await user.click(screen.getByRole('button', { name: '$50' }))
+    refuse()
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(quote).toHaveBeenCalledTimes(2)
+    expect(quote).toHaveBeenLastCalledWith(5000, expect.any(AbortSignal))
+    expect(
+      screen.getByText('Still negative after this top-up: −10,550 credits.'),
+    ).toBeVisible()
+    expect(screen.queryByText(/tax category/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+  })
+
+  it('retains the refused workspace tax category when the amount changes', async () => {
+    const quote = vi
+      .spyOn(billingApi, 'quoteTopup')
+      .mockRejectedValueOnce(
+        new WorkspaceApiError(
+          'refused',
+          400,
+          'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+        ),
+      )
+      .mockRejectedValue(new Error('offline'))
+    renderWithBalance(NEGATIVE_BALANCE)
+    await screen.findByText(/Contact support to add credits/)
+
+    await userEvent.click(screen.getByRole('button', { name: '$25' }))
+
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+    await waitFor(() => expect(quote).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('alert')).toHaveTextContent(/tax category/)
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+  })
+
+  it.for([
+    { change: 'identity', next: { activeWorkspaceId: 'workspace-2' } },
+    { change: 'generation', next: { workspaceTransitionGeneration: 1 } },
+  ])(
+    'drops a tax refusal received just after a workspace $change change',
+    async ({ next }) => {
+      const { quote, refuse } = holdBalanceQuote()
+      quote.mockResolvedValue({
+        amount_cents: 11_400,
+        credits: 24_054,
+        expires_at: '2027-11-02T00:00:00Z',
+        balance_after_credits: 2_954,
+        runs_paused_after: false,
+      })
+      renderWithBalance(NEGATIVE_BALANCE)
+      await waitFor(() => expect(quote).toHaveBeenCalledOnce())
+
+      Object.assign(useTeamWorkspaceStore(), next)
+      refuse()
+
+      await screen.findByText('After this top-up: 2,954 credits.')
+      expect(screen.queryByText(/tax category/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+    },
+  )
 
   it.for<{
     name: string
@@ -817,20 +1052,20 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       name: 'a top-up that clears the balance',
       quoted: { balance_after_credits: 2_954, runs_paused_after: false },
       afterLine: 'After this top-up: 2,954 credits.',
-      warns: false
+      warns: false,
     },
     {
       name: 'a top-up that leaves runs paused',
       quoted: { balance_after_credits: -840, runs_paused_after: true },
       afterLine: 'Still negative after this top-up: −840 credits.',
-      warns: true
+      warns: true,
     },
     {
       name: 'a non-negative balance that still keeps runs paused',
       quoted: { balance_after_credits: 5, runs_paused_after: true },
       afterLine: 'After this top-up: 5 credits.',
-      warns: true
-    }
+      warns: true,
+    },
   ])(
     'shows the served balance after $name',
     async ({ quoted, afterLine, warns }) => {
@@ -838,21 +1073,21 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         amount_cents: 11_400,
         credits: 24_054,
         expires_at: '2027-11-02T00:00:00Z',
-        ...quoted
+        ...quoted,
       })
       renderWithBalance(NEGATIVE_BALANCE)
 
       expect(await screen.findByText(afterLine)).toBeInTheDocument()
       expect(quote).toHaveBeenCalledWith(11_400, expect.any(AbortSignal))
       expect(
-        screen.getByText('Your balance is −21,100 credits.')
+        screen.getByText('Your balance is −21,100 credits.'),
       ).toBeInTheDocument()
       expect(
         screen
           .getByTestId('topup-negative-balance')
-          .classList.contains('text-warning')
+          .classList.contains('text-warning'),
       ).toBe(warns)
-    }
+    },
   )
 
   it('requotes the balance after when the current balance changes', async () => {
@@ -861,7 +1096,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       credits: 24_054,
       expires_at: '2027-11-02T00:00:00Z',
       balance_after_credits: balanceAfter,
-      runs_paused_after: balanceAfter <= 0
+      runs_paused_after: balanceAfter <= 0,
     })
     const quote = vi
       .spyOn(billingApi, 'quoteTopup')
@@ -872,27 +1107,29 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       currency: 'usd',
       effectiveBalanceMicros: -10_000,
       effectiveBalanceAuthoritative: true,
-      suggestedTopupAmountCents: 11_400
+      suggestedTopupAmountCents: 11_400,
     })
     Object.assign(mockBillingContext(), { balance })
     renderDialog()
     expect(
-      await screen.findByText('After this top-up: 2,954 credits.')
+      await screen.findByText('After this top-up: 2,954 credits.'),
     ).toBeInTheDocument()
 
     balance.value = {
       ...balance.value,
       amountMicros: -13_794,
-      effectiveBalanceMicros: -13_794
+      effectiveBalanceMicros: -13_794,
     }
 
     await vi.waitFor(() =>
       expect(
-        screen.queryByText('After this top-up: 2,954 credits.')
-      ).not.toBeInTheDocument()
+        screen.queryByText('After this top-up: 2,954 credits.'),
+      ).not.toBeInTheDocument(),
     )
     expect(
-      await screen.findByText('Still negative after this top-up: −840 credits.')
+      await screen.findByText(
+        'Still negative after this top-up: −840 credits.',
+      ),
     ).toBeInTheDocument()
     expect(quote).toHaveBeenCalledTimes(2)
   })
@@ -903,7 +1140,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       credits: 24_054,
       expires_at: '2027-11-02T00:00:00Z',
       balance_after_credits: balanceAfter,
-      runs_paused_after: balanceAfter <= 0
+      runs_paused_after: balanceAfter <= 0,
     })
     const quote = vi
       .spyOn(billingApi, 'quoteTopup')
@@ -911,16 +1148,18 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       .mockResolvedValueOnce(quoteFor(-840))
     renderWithBalance(NEGATIVE_BALANCE)
     expect(
-      await screen.findByText('After this top-up: 2,954 credits.')
+      await screen.findByText('After this top-up: 2,954 credits.'),
     ).toBeInTheDocument()
 
     useTeamWorkspaceStore().resetForIdentityChange()
 
     expect(
-      await screen.findByText('Still negative after this top-up: −840 credits.')
+      await screen.findByText(
+        'Still negative after this top-up: −840 credits.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('After this top-up: 2,954 credits.')
+      screen.queryByText('After this top-up: 2,954 credits.'),
     ).not.toBeInTheDocument()
     expect(quote).toHaveBeenCalledTimes(2)
   })
@@ -931,7 +1170,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       credits: 24_054,
       expires_at: '2027-11-02T00:00:00Z',
       balance_after_credits: balanceAfter,
-      runs_paused_after: balanceAfter <= 0
+      runs_paused_after: balanceAfter <= 0,
     })
     const quote = vi
       .spyOn(billingApi, 'quoteTopup')
@@ -940,22 +1179,24 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       .mockResolvedValueOnce(quoteFor(-840))
     renderWithBalance(NEGATIVE_BALANCE)
     expect(
-      await screen.findByText('After this top-up: 2,954 credits.')
+      await screen.findByText('After this top-up: 2,954 credits.'),
     ).toBeInTheDocument()
 
     const workspace = useTeamWorkspaceStore()
     Object.assign(workspace, { workspaceTransitionGeneration: 1 })
     expect(
-      await screen.findByText('After this top-up: 1,111 credits.')
+      await screen.findByText('After this top-up: 1,111 credits.'),
     ).toBeInTheDocument()
 
     Object.assign(workspace, { activeWorkspaceId: 'workspace-2' })
 
     expect(
-      await screen.findByText('Still negative after this top-up: −840 credits.')
+      await screen.findByText(
+        'Still negative after this top-up: −840 credits.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('After this top-up: 1,111 credits.')
+      screen.queryByText('After this top-up: 1,111 credits.'),
     ).not.toBeInTheDocument()
     expect(quote).toHaveBeenCalledTimes(3)
   })
@@ -964,13 +1205,13 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     const quote = vi.spyOn(billingApi, 'quoteTopup').mockResolvedValue({
       amount_cents: 11_400,
       credits: 24_054,
-      expires_at: '2027-11-02T00:00:00Z'
+      expires_at: '2027-11-02T00:00:00Z',
     })
     renderWithBalance(NEGATIVE_BALANCE)
 
     await vi.waitFor(() => expect(quote).toHaveBeenCalled())
     expect(screen.getByTestId('topup-negative-balance')).toHaveTextContent(
-      /^Your balance is −21,100 credits\.$/
+      /^Your balance is −21,100 credits\.$/,
     )
   })
 
@@ -981,9 +1222,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       balance: {
         amountMicros: -10_000,
         effectiveBalanceMicros: -10_000,
-        effectiveBalanceAuthoritative: false
-      }
-    }
+        effectiveBalanceAuthoritative: false,
+      },
+    },
   ])('says nothing about the balance for $name', ({ balance }) => {
     renderWithBalance(balance)
 
@@ -992,11 +1233,11 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
   const SERVED_MINIMUM: Partial<BalanceInfo> = {
     minTopupCents: 2_500,
-    minTopupCredits: 5_275
+    minTopupCredits: 5_275,
   }
   const SERVED_MAXIMUM: Partial<BalanceInfo> = {
     maxTopupCents: 5_000,
-    maxTopupCredits: 10_550
+    maxTopupCredits: 10_550,
   }
 
   it.for<{
@@ -1009,8 +1250,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       name: 'below the served minimum',
       balance: SERVED_MINIMUM,
       preset: '$10',
-      message: /5,275 credits minimum/
-    }
+      message: /5,275 credits minimum/,
+    },
   ])(
     'blocks an amount $name and names the bound',
     async ({ balance, preset, message }) => {
@@ -1020,7 +1261,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
       expect(screen.getByText(message)).toBeVisible()
-    }
+    },
   )
 
   it.for<{ name: string; balance: Partial<BalanceInfo>; preset: string }>([
@@ -1029,19 +1270,19 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     {
       name: 'above $5 when the minimum has no served credits',
       balance: { minTopupCents: 2_500 },
-      preset: '$10'
+      preset: '$10',
     },
     { name: 'at the served maximum', balance: SERVED_MAXIMUM, preset: '$50' },
     {
       name: 'under $10,000 when no maximum is served',
       balance: {},
-      preset: '$100'
+      preset: '$100',
     },
     {
       name: 'under $10,000 when the maximum has no served credits',
       balance: { maxTopupCents: 5_000 },
-      preset: '$100'
-    }
+      preset: '$100',
+    },
   ])('allows an amount $name', async ({ balance, preset }) => {
     renderWithBalance(balance)
 
@@ -1055,19 +1296,19 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     {
       name: 'the served maximum credits',
       balance: SERVED_MAXIMUM,
-      cap: '10550'
+      cap: '10550',
     },
     {
       name: '$10,000 in credits when no maximum is served',
       balance: {},
-      cap: '2110000'
-    }
+      cap: '2110000',
+    },
   ])('caps the credits input at $name', ({ balance, cap }) => {
     renderWithBalance(balance)
 
     expect(screen.getByRole('spinbutton', { name: 'Credits' })).toHaveAttribute(
       'aria-valuemax',
-      cap
+      cap,
     )
   })
 
@@ -1079,8 +1320,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         new WorkspaceApiError(
           'No default payment method is selected.',
           400,
-          'NO_PAYMENT_METHOD'
-        )
+          'NO_PAYMENT_METHOD',
+        ),
       )
     }
 
@@ -1089,7 +1330,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await clickAddCredits()
       await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
       const continueButton = await screen.findByRole('button', {
-        name: 'Continue to checkout'
+        name: 'Continue to checkout',
       })
       return { ...rendered, continueButton }
     }
@@ -1102,7 +1343,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
     function checkoutOpensAt(url: string) {
       vi.spyOn(billingApi, 'createTopupCheckout').mockResolvedValue({
-        checkout_url: url
+        checkout_url: url,
       })
     }
 
@@ -1115,8 +1356,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       const { continueButton } = await payAndGetRefused()
       expect(
         screen.getByText(
-          'This workspace has no card saved for one-click top-ups. Pay on a checkout page instead, or set a default card so future top-ups charge it directly.'
-        )
+          'This workspace has no card saved for one-click top-ups. Pay on a checkout page instead, or set a default card so future top-ups charge it directly.',
+        ),
       ).toBeInTheDocument()
 
       await userEvent.click(continueButton)
@@ -1127,15 +1368,104 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         5000,
         window.location.href,
         expect.any(AbortSignal),
-        undefined
+        undefined,
       )
       expect(mockStartPendingTopup).toHaveBeenCalledOnce()
       expect(
-        screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+        screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
       ).toBeInTheDocument()
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
       expect(mockClearPendingTopup).not.toHaveBeenCalled()
       expect(useToast().error).not.toHaveBeenCalled()
+    })
+
+    async function recoverWithPendingQuote() {
+      refuseForNoPaymentMethod()
+      const { quote, refuse } = holdBalanceQuote()
+      renderWithBalance(NEGATIVE_BALANCE)
+      await waitFor(() => expect(quote).toHaveBeenCalled())
+      await clickAddCredits()
+      await userEvent.click(screen.getByRole('button', { name: 'Pay $114.00' }))
+      const proceed = await screen.findByRole('button', {
+        name: 'Continue to checkout',
+      })
+      expect(proceed).toBeEnabled()
+      return { proceed, refuse }
+    }
+
+    it('stops checkout recovery when the pending balance quote refuses tax classification', async () => {
+      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      const { proceed, refuse } = await recoverWithPendingQuote()
+
+      refuse()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(screen.queryByText(/Pay on a checkout page/)).toBeNull()
+      expect(proceed).toBeDisabled()
+      await userEvent.click(proceed)
+      expect(checkout).not.toHaveBeenCalled()
+    })
+
+    it('cancels checkout backoff when the pending balance quote refuses tax', async () => {
+      const { tab } = stubCheckoutTab()
+      const checkout = vi
+        .spyOn(billingApi, 'createTopupCheckout')
+        .mockRejectedValueOnce(
+          new WorkspaceApiError('busy', 409, 'TOPUP_CHECKOUT_BUSY'),
+        )
+        .mockResolvedValue({ checkout_url: checkoutUrl })
+      const { proceed, refuse } = await recoverWithPendingQuote()
+      const user = userWithControlledClock()
+      await user.click(proceed)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(checkout).toHaveBeenCalledOnce()
+
+      refuse()
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(screen.getByRole('alert')).toHaveTextContent(/tax category/)
+      expect(checkout).toHaveBeenCalledOnce()
+      expect(tab.close).toHaveBeenCalledOnce()
+      expect(tab.location.href).toBe('')
+      expect(mockStartPendingTopup).not.toHaveBeenCalled()
+      expect(mockClearPendingTopup).not.toHaveBeenCalled()
+    })
+
+    it('withdraws the popup retry instructions when the pending quote refuses tax', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null)
+      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      const { proceed, refuse } = await recoverWithPendingQuote()
+      await userEvent.click(proceed)
+      const retry = await screen.findByRole('button', { name: 'Open checkout' })
+      expect(retry).toBeEnabled()
+      expect(screen.getByText(/Open checkout to finish paying/)).toBeVisible()
+
+      refuse()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(screen.queryByText(/Open checkout to finish paying/)).toBeNull()
+      expect(retry).toBeDisabled()
+      await userEvent.click(retry)
+      expect(open).toHaveBeenCalledOnce()
+      expect(checkout).not.toHaveBeenCalled()
+    })
+
+    it('stops Reopen when the pending balance quote refuses tax after checkout opens', async () => {
+      const { open } = stubCheckoutTab()
+      checkoutOpensAt(checkoutUrl)
+      const { proceed, refuse } = await recoverWithPendingQuote()
+      await userEvent.click(proceed)
+      const reopen = await screen.findByRole('button', {
+        name: 'Reopen checkout',
+      })
+
+      refuse()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(reopen).toBeDisabled()
+      await userEvent.click(reopen)
+      expect(open).toHaveBeenCalledOnce()
+      expect(mockClearPendingTopup).not.toHaveBeenCalled()
     })
 
     it('offers Pay again once the user goes back to change the amount', async () => {
@@ -1146,10 +1476,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Add credits' }))
 
       expect(
-        screen.getByRole('button', { name: 'Pay $50.00' })
+        screen.getByRole('button', { name: 'Pay $50.00' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Continue to checkout' })
+        screen.queryByRole('button', { name: 'Continue to checkout' }),
       ).not.toBeInTheDocument()
     })
 
@@ -1183,8 +1513,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         balance: computed(() =>
           balanceMicros.value === null
             ? null
-            : { amountMicros: balanceMicros.value, currency: 'usd' }
-        )
+            : { amountMicros: balanceMicros.value, currency: 'usd' },
+        ),
       })
       const { unmount, continueButton } = await payAndGetRefused()
       await userEvent.click(continueButton)
@@ -1219,8 +1549,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       Object.assign(billing, {
         balance: computed(() => ({
           amountMicros: balanceMicros.value,
-          currency: 'usd'
-        }))
+          currency: 'usd',
+        })),
       })
       const { unmount, continueButton } = await payAndGetRefused()
       await userEvent.click(continueButton)
@@ -1257,7 +1587,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       window.__comfyDesktop2 = {}
       useRemoteConfigStore().acceptConfig(
         { billing_web_url: 'https://testbilling.comfy.org' },
-        false
+        false,
       )
       const open = vi.spyOn(window, 'open').mockReturnValue(null)
       const appUrl = window.location.href
@@ -1267,14 +1597,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
         expect(
           await screen.findByRole('heading', {
-            name: 'Checkout opened in a new tab'
-          })
+            name: 'Checkout opened in a new tab',
+          }),
         ).toBeInTheDocument()
         expect(createCheckout).toHaveBeenCalledWith(
           5000,
           'https://testbilling.comfy.org/return/topup',
           expect.any(AbortSignal),
-          undefined
+          undefined,
         )
         expect(open).toHaveBeenCalledWith(checkoutUrl, '_blank')
         expect(window.location.href).toBe(appUrl)
@@ -1293,7 +1623,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       const holdNavigation = (event: Event) => event.preventDefault()
       document.addEventListener('click', holdNavigation)
       onTestFinished(() =>
-        document.removeEventListener('click', holdNavigation)
+        document.removeEventListener('click', holdNavigation),
       )
     }
 
@@ -1307,8 +1637,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         session: () =>
           vi
             .spyOn(billingApi, 'getPaymentPortalUrl')
-            .mockResolvedValue({ url: portalUrl })
-      }
+            .mockResolvedValue({ url: portalUrl }),
+      },
     ])(
       'links to the blocked $page session without opening another one',
       async ({ url, heading, link, trigger, session }) => {
@@ -1322,7 +1652,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         await userEvent.click(screen.getByRole('button', { name: trigger }))
 
         expect(
-          await screen.findByRole('heading', { name: heading })
+          await screen.findByRole('heading', { name: heading }),
         ).toBeInTheDocument()
         const sessionLink = screen.getByRole('link', { name: link })
         expect(sessionLink).toHaveAttribute('href', url)
@@ -1334,7 +1664,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
         expect(createSession).toHaveBeenCalledOnce()
         expect(open).toHaveBeenCalledExactlyOnceWith('', '_blank')
-      }
+      },
     )
 
     function newCheckoutTab() {
@@ -1355,12 +1685,12 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await userEvent.click((await payAndGetRefused()).continueButton)
 
       expect(
-        await screen.findByRole('heading', { name: "Checkout didn't open" })
+        await screen.findByRole('heading', { name: "Checkout didn't open" }),
       ).toBeInTheDocument()
       expect(createCheckout).not.toHaveBeenCalled()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open checkout' })
+        screen.getByRole('button', { name: 'Open checkout' }),
       )
 
       await waitFor(() => expect(checkoutTab.location.href).toBe(checkoutUrl))
@@ -1368,14 +1698,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(open).toHaveBeenCalledTimes(2)
       expect(window.location.href).toBe(appUrl)
       expect(
-        screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+        screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
       ).toBeInTheDocument()
     })
 
     it('returns to Pay when the blocked checkout fails to start a session', async () => {
       refuseForNoPaymentMethod()
       vi.spyOn(billingApi, 'createTopupCheckout').mockRejectedValue(
-        new WorkspaceApiError('Checkout down', 502)
+        new WorkspaceApiError('Checkout down', 502),
       )
       vi.spyOn(window, 'open')
         .mockReturnValueOnce(null)
@@ -1383,14 +1713,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await userEvent.click((await payAndGetRefused()).continueButton)
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Open checkout' })
+        await screen.findByRole('button', { name: 'Open checkout' }),
       )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        "The payment page couldn't open. Nothing was charged. Try again."
+        "The payment page couldn't open. Nothing was charged. Try again.",
       )
       expect(
-        screen.getByRole('button', { name: 'Continue to checkout' })
+        screen.getByRole('button', { name: 'Continue to checkout' }),
       ).toBeInTheDocument()
     })
 
@@ -1402,17 +1732,49 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       expect(
         await screen.findByRole('heading', {
-          name: 'Checkout opened in a new tab'
-        })
+          name: 'Checkout opened in a new tab',
+        }),
       ).toBeInTheDocument()
       expect(
         screen.getByText(
-          'Credits are added to this workspace as soon as your payment goes through.'
-        )
+          'Credits are added to this workspace as soon as your payment goes through.',
+        ),
       ).toBeInTheDocument()
       expect(mockStartPendingTopup).toHaveBeenCalledOnce()
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { change: 'identity', next: { activeWorkspaceId: 'workspace-2' } },
+      { change: 'generation', next: { workspaceTransitionGeneration: 1 } },
+    ])(
+      'closes the reserved tab when workspace $change changes before the starting balance returns',
+      async ({ next }) => {
+        refuseForNoPaymentMethod()
+        const { tab } = stubCheckoutTab()
+        const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+        const { continueButton } = await payAndGetRefused()
+        let release!: () => void
+        const pending = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        const balance = vi.mocked(mockBillingContext().fetchBalance)
+        balance.mockClear().mockReturnValueOnce(pending)
+        await userEvent.click(continueButton)
+        expect(balance).toHaveBeenCalledOnce()
+        Object.assign(useTeamWorkspaceStore(), next)
+        await nextTick()
+        expect.soft(tab.close).toHaveBeenCalledOnce()
+        expect.soft(continueButton).toBeEnabled()
+
+        release()
+        await pending
+        await nextTick()
+        expect(tab.close).toHaveBeenCalledOnce()
+        expect(checkout).not.toHaveBeenCalled()
+        expect(mockStartPendingTopup).not.toHaveBeenCalled()
+      },
+    )
 
     it('abandons a checkout still opening once this tab starts switching workspace, then opens the next attempt', async () => {
       refuseForNoPaymentMethod()
@@ -1421,7 +1783,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         .mockImplementationOnce((_amountCents, _returnUrl, signal) => {
           if (signal) handedSignals.push(signal)
           return new Promise((_resolve, reject) =>
-            signal?.addEventListener('abort', () => reject(signal.reason))
+            signal?.addEventListener('abort', () => reject(signal.reason)),
           )
         })
         .mockImplementationOnce(async (_amountCents, _returnUrl, signal) => {
@@ -1438,7 +1800,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await waitFor(() => expect(handedSignals).toHaveLength(1))
 
       Object.assign(useTeamWorkspaceStore(), {
-        workspaceTransitionGeneration: 1
+        workspaceTransitionGeneration: 1,
       })
 
       expect(handedSignals[0].aborted).toBe(true)
@@ -1447,7 +1809,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Continue to checkout' })
+        screen.getByRole('button', { name: 'Continue to checkout' }),
       )
 
       await waitFor(() => expect(nextTab.location.href).toBe(checkoutUrl))
@@ -1459,7 +1821,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       async function openCheckoutThenReopen({
         reopenTab,
-        reopened
+        reopened,
       }: {
         reopenTab: ReturnType<typeof newCheckoutTab> | null
         reopened: () => Promise<{ checkout_url: string }>
@@ -1475,7 +1837,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           .mockReturnValueOnce(reopenTab as never)
         await userEvent.click((await payAndGetRefused()).continueButton)
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Reopen checkout' })
+          await screen.findByRole('button', { name: 'Reopen checkout' }),
         )
         return { createCheckout, open }
       }
@@ -1484,25 +1846,68 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         const reopenTab = newCheckoutTab()
         const { createCheckout, open } = await openCheckoutThenReopen({
           reopenTab,
-          reopened: async () => ({ checkout_url: reopenedUrl })
+          reopened: async () => ({ checkout_url: reopenedUrl }),
         })
 
         await waitFor(() => expect(reopenTab.location.href).toBe(reopenedUrl))
         expect(createCheckout).toHaveBeenCalledTimes(2)
         expect(open).toHaveBeenCalledTimes(2)
         expect(
-          screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+          screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
         ).toBeInTheDocument()
+      })
+
+      it('keeps a newer Reopen error when an abandoned balance read finishes', async () => {
+        refuseForNoPaymentMethod()
+        const create = vi
+          .spyOn(billingApi, 'createTopupCheckout')
+          .mockResolvedValueOnce({ checkout_url: checkoutUrl })
+          .mockRejectedValueOnce(new WorkspaceApiError('Checkout down', 502))
+        const canceled = newCheckoutTab()
+        vi.spyOn(window, 'open')
+          .mockReturnValueOnce(newCheckoutTab() as never)
+          .mockReturnValueOnce(canceled as never)
+          .mockReturnValueOnce(newCheckoutTab() as never)
+        await userEvent.click((await payAndGetRefused()).continueButton)
+        const reopen = await screen.findByRole('button', {
+          name: 'Reopen checkout',
+        })
+        let release!: () => void
+        const pending = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        vi.mocked(mockBillingContext().fetchBalance).mockReturnValueOnce(
+          pending,
+        )
+        await userEvent.click(reopen)
+        expect(reopen).toBeDisabled()
+        Object.assign(useTeamWorkspaceStore(), {
+          workspaceTransitionGeneration: 1,
+        })
+        await waitFor(() => expect(canceled.close).toHaveBeenCalledOnce())
+        await userEvent.click(reopen)
+        const error = await screen.findByRole('alert')
+        expect(error).toHaveTextContent("The payment page couldn't open")
+
+        vi.useFakeTimers()
+        try {
+          release()
+          await vi.advanceTimersByTimeAsync(0)
+        } finally {
+          vi.useRealTimers()
+        }
+        expect(error).toBeVisible()
+        expect(create).toHaveBeenCalledTimes(2)
       })
 
       it('mints no session when the reopened tab is blocked', async () => {
         const { createCheckout } = await openCheckoutThenReopen({
           reopenTab: null,
-          reopened: async () => ({ checkout_url: reopenedUrl })
+          reopened: async () => ({ checkout_url: reopenedUrl }),
         })
 
         expect(
-          await screen.findByRole('heading', { name: "Checkout didn't open" })
+          await screen.findByRole('heading', { name: "Checkout didn't open" }),
         ).toBeInTheDocument()
         expect(createCheckout).toHaveBeenCalledOnce()
       })
@@ -1512,23 +1917,23 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           reopenTab: null,
           reopened: async () => {
             throw new WorkspaceApiError('Checkout down', 502)
-          }
+          },
         })
         open.mockReturnValueOnce(newCheckoutTab() as never)
 
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Open checkout' })
+          await screen.findByRole('button', { name: 'Open checkout' }),
         )
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-          "The payment page couldn't open. Nothing was charged. Try again."
+          "The payment page couldn't open. Nothing was charged. Try again.",
         )
         expect(
-          screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+          screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
         ).toBeInTheDocument()
 
         await userEvent.click(
-          screen.getAllByRole('button', { name: 'Close' })[0]
+          screen.getAllByRole('button', { name: 'Close' })[0],
         )
 
         expect(mockClearPendingTopup).not.toHaveBeenCalled()
@@ -1537,7 +1942,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       it('keeps the opened checkout pending when the dialog closes on a blocked reopen', async () => {
         await openCheckoutThenReopen({
           reopenTab: null,
-          reopened: async () => ({ checkout_url: reopenedUrl })
+          reopened: async () => ({ checkout_url: reopenedUrl }),
         })
         await screen.findByRole('heading', { name: "Checkout didn't open" })
 
@@ -1552,17 +1957,17 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           reopenTab: newCheckoutTab(),
           reopened: async () => {
             throw new WorkspaceApiError('Checkout down', 502)
-          }
+          },
         })
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-          "The payment page couldn't open. Nothing was charged. Try again."
+          "The payment page couldn't open. Nothing was charged. Try again.",
         )
         expect(
-          screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+          screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
         ).toBeInTheDocument()
         expect(
-          screen.getByRole('button', { name: 'Reopen checkout' })
+          screen.getByRole('button', { name: 'Reopen checkout' }),
         ).toBeEnabled()
       })
     })
@@ -1573,8 +1978,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       Object.assign(billing, {
         balance: computed(() => ({
           amountMicros: balanceMicros.value,
-          currency: 'usd'
-        }))
+          currency: 'usd',
+        })),
       })
       return () =>
         vi.mocked(billing.fetchBalance).mockImplementation(async () => {
@@ -1589,7 +1994,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       const creditTopup = balanceThatRisesOnFetch()
       await userEvent.click((await payAndGetRefused()).continueButton)
       await screen.findByRole('heading', {
-        name: 'Checkout opened in a new tab'
+        name: 'Checkout opened in a new tab',
       })
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
 
@@ -1598,8 +2003,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       await waitFor(() =>
         expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-          key: 'top-up-credits'
-        })
+          key: 'top-up-credits',
+        }),
       )
       expect(mockClearPendingTopup).not.toHaveBeenCalled()
     })
@@ -1614,8 +2019,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         balance: computed(() =>
           balanceMicros.value === null
             ? null
-            : { amountMicros: balanceMicros.value, currency: 'usd' }
-        )
+            : { amountMicros: balanceMicros.value, currency: 'usd' },
+        ),
       })
       const continueButton = (await payAndGetRefused()).continueButton
       vi.mocked(billing.fetchBalance).mockImplementation(async () => {
@@ -1623,7 +2028,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       })
       await userEvent.click(continueButton)
       await screen.findByRole('heading', {
-        name: 'Checkout opened in a new tab'
+        name: 'Checkout opened in a new tab',
       })
 
       vi.mocked(billing.fetchBalance).mockImplementation(async () => {
@@ -1633,14 +2038,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       await waitFor(() =>
         expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-          key: 'top-up-credits'
-        })
+          key: 'top-up-credits',
+        }),
       )
     })
 
     it.for([
       { control: 'the header close icon', index: 0 },
-      { control: 'the Close button', index: 1 }
+      { control: 'the Close button', index: 1 },
     ])(
       'keeps watching for the top-up after $control closes the hand-off',
       async ({ index }) => {
@@ -1651,11 +2056,11 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         const { unmount, continueButton } = await payAndGetRefused()
         await userEvent.click(continueButton)
         await screen.findByRole('heading', {
-          name: 'Checkout opened in a new tab'
+          name: 'Checkout opened in a new tab',
         })
 
         await userEvent.click(
-          screen.getAllByRole('button', { name: 'Close' })[index]
+          screen.getAllByRole('button', { name: 'Close' })[index],
         )
         unmount()
         const billing = mockBillingContext()
@@ -1666,7 +2071,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         expect(useDialogStore().closeDialog).toHaveBeenCalledOnce()
         expect(mockClearPendingTopup).not.toHaveBeenCalled()
         await waitFor(() => expect(billing.fetchStatus).toHaveBeenCalled())
-      }
+      },
     )
 
     it('abandons a checkout that resolves after the dialog was dismissed', async () => {
@@ -1675,7 +2080,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       vi.spyOn(billingApi, 'createTopupCheckout').mockReturnValue(
         new Promise((resolve) => {
           resolveCheckout = resolve
-        })
+        }),
       )
       const { tab } = stubCheckoutTab()
       const { unmount, continueButton } = await payAndGetRefused()
@@ -1690,21 +2095,42 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     })
 
+    it('closes the tab and stops retrying an unclassified hosted top-up', async () => {
+      refuseForNoPaymentMethod()
+      const checkout = vi
+        .spyOn(billingApi, 'createTopupCheckout')
+        .mockRejectedValue(
+          new WorkspaceApiError(
+            'refused',
+            400,
+            'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+          ),
+        )
+      const { tab } = stubCheckoutTab()
+      const { continueButton } = await payAndGetRefused()
+      await userEvent.click(continueButton)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(continueButton).toBeDisabled()
+      expect(checkout).toHaveBeenCalledOnce()
+      expect(tab.close).toHaveBeenCalledOnce()
+    })
+
     it('shows the sentence the server wrote when it refuses the checkout for now', async () => {
       refuseForNoPaymentMethod()
       vi.spyOn(billingApi, 'createTopupCheckout').mockRejectedValue(
         new WorkspaceApiError(
           'Credit purchases are paused right now. Try again later or contact support.',
           403,
-          'TOPUP_PURCHASES_PAUSED'
-        )
+          'TOPUP_PURCHASES_PAUSED',
+        ),
       )
       stubCheckoutTab()
 
       await userEvent.click((await payAndGetRefused()).continueButton)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Credit purchases are paused right now. Try again later or contact support.'
+        'Credit purchases are paused right now. Try again later or contact support.',
       )
     })
 
@@ -1718,35 +2144,35 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           'api_rejected',
           undefined,
           undefined,
-          { reason: 'above_max' }
-        )
+          { reason: 'above_max' },
+        ),
       )
       stubCheckoutTab()
 
       await userEvent.click((await payAndGetRefused()).continueButton)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        ABOVE_LIMIT_COPY
+        ABOVE_LIMIT_COPY,
       )
     })
 
     it('keeps the dialog open and explains a checkout that could not start', async () => {
       refuseForNoPaymentMethod()
       vi.spyOn(billingApi, 'createTopupCheckout').mockRejectedValue(
-        new WorkspaceApiError('Bad return url', 400, 'INVALID_RETURN_URL')
+        new WorkspaceApiError('Bad return url', 400, 'INVALID_RETURN_URL'),
       )
       const { tab } = stubCheckoutTab()
 
       await userEvent.click((await payAndGetRefused()).continueButton)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        "The payment page couldn't open. Nothing was charged. Try again."
+        "The payment page couldn't open. Nothing was charged. Try again.",
       )
       expect(useToast().error).not.toHaveBeenCalled()
       expect(tab.close).toHaveBeenCalledOnce()
       expect(mockStartPendingTopup).not.toHaveBeenCalled()
       expect(
-        screen.getByRole('button', { name: 'Continue to checkout' })
+        screen.getByRole('button', { name: 'Continue to checkout' }),
       ).toBeEnabled()
     })
 
@@ -1759,7 +2185,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       async function clickSetDefaultCard() {
         await userEvent.click(
-          screen.getByRole('button', { name: 'Set a default card' })
+          screen.getByRole('button', { name: 'Set a default card' }),
         )
       }
 
@@ -1776,11 +2202,11 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         expect(open).toHaveBeenCalledExactlyOnceWith('', '_blank')
         expect(getPortal).toHaveBeenCalledExactlyOnceWith(
           window.location.href,
-          'payment_method_update'
+          'payment_method_update',
         )
 
         vi.mocked(mockBillingContext().topup).mockResolvedValue(
-          topupResponse('completed')
+          topupResponse('completed'),
         )
         window.dispatchEvent(new Event('focus'))
 
@@ -1792,11 +2218,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
         await waitFor(() =>
           expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-            key: 'top-up-credits'
-          })
+            key: 'top-up-credits',
+          }),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(2)
-        expect(mockBillingContext().topup).toHaveBeenLastCalledWith(5000)
+        expect(mockBillingContext().topup).toHaveBeenLastCalledWith(
+          5000,
+          expect.any(AbortSignal),
+        )
         expect(listCards).not.toHaveBeenCalled()
       })
 
@@ -1820,7 +2249,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
             document.dispatchEvent(new Event('visibilitychange'))
             visibility.mockReturnValue('visible')
             document.dispatchEvent(new Event('visibilitychange'))
-          }
+          },
         ]
         for (const returnToTab of [...returns, ...returns]) {
           returnToTab()
@@ -1842,13 +2271,13 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
         window.dispatchEvent(new Event('focus'))
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Pay $50.00' })
+          await screen.findByRole('button', { name: 'Pay $50.00' }),
         )
 
         await waitFor(() =>
           expect(
-            screen.getByRole('button', { name: 'Set a default card' })
-          ).toBeEnabled()
+            screen.getByRole('button', { name: 'Set a default card' }),
+          ).toBeEnabled(),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(2)
         expect(useToast().error).not.toHaveBeenCalled()
@@ -1870,11 +2299,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
         await waitFor(() =>
           expect(
-            screen.getByRole('button', { name: 'Set a default card' })
-          ).toBeEnabled()
+            screen.getByRole('button', { name: 'Set a default card' }),
+          ).toBeEnabled(),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(1)
-        expect(mockBillingContext().topup).toHaveBeenCalledWith(5000)
+        expect(mockBillingContext().topup).toHaveBeenCalledWith(
+          5000,
+          expect.any(AbortSignal),
+        )
       })
 
       it('does not retry Pay after Back leaves confirmation', async () => {
@@ -1891,11 +2323,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
         await waitFor(() =>
           expect(
-            screen.getByRole('button', { name: 'Add credits' })
-          ).toBeEnabled()
+            screen.getByRole('button', { name: 'Add credits' }),
+          ).toBeEnabled(),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(1)
-        expect(mockBillingContext().topup).toHaveBeenCalledWith(5000)
+        expect(mockBillingContext().topup).toHaveBeenCalledWith(
+          5000,
+          expect.any(AbortSignal),
+        )
       })
 
       it.for([
@@ -1904,12 +2339,12 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           arrange: () =>
             vi
               .spyOn(billingApi, 'getPaymentPortalUrl')
-              .mockRejectedValue(new WorkspaceApiError('Portal down', 502))
+              .mockRejectedValue(new WorkspaceApiError('Portal down', 502)),
         },
         {
           failure: 'an empty portal URL',
-          arrange: () => portalOpensAt('')
-        }
+          arrange: () => portalOpensAt(''),
+        },
       ])(
         'closes the reserved tab and explains $failure without the server message',
         async ({ arrange }) => {
@@ -1923,34 +2358,34 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           await waitFor(() =>
             expect(useToast().error).toHaveBeenCalledWith(
               "Couldn't open card settings",
-              { description: 'An unknown error occurred' }
-            )
+              { description: 'An unknown error occurred' },
+            ),
           )
           expect(tab.close).toHaveBeenCalledOnce()
           expect(tab.location.href).toBe('')
           expect(
-            screen.getByRole('button', { name: 'Set a default card' })
+            screen.getByRole('button', { name: 'Set a default card' }),
           ).toBeEnabled()
-        }
+        },
       )
 
       function portalPending() {
         const settle = {
           resolve: (_value: { url: string }) => {},
-          reject: (_error: Error) => {}
+          reject: (_error: Error) => {},
         }
         vi.spyOn(billingApi, 'getPaymentPortalUrl').mockReturnValue(
           new Promise((resolve, reject) => {
             settle.resolve = resolve
             settle.reject = reject
-          })
+          }),
         )
         return settle
       }
 
       function competingTransitions() {
         return ['Back', 'Continue to checkout', 'Set a default card'].map(
-          (name) => screen.getByRole('button', { name })
+          (name) => screen.getByRole('button', { name }),
         )
       }
 
@@ -1959,14 +2394,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           outcome: 'opens',
           settle: (portal: ReturnType<typeof portalPending>) =>
             portal.resolve({ url: portalUrl }),
-          tabHref: portalUrl
+          tabHref: portalUrl,
         },
         {
           outcome: 'fails',
           settle: (portal: ReturnType<typeof portalPending>) =>
             portal.reject(new WorkspaceApiError('Portal down', 502)),
-          tabHref: ''
-        }
+          tabHref: '',
+        },
       ])(
         'locks Back and checkout while the portal request is pending and unlocks them once it $outcome',
         async ({ settle, tabHref }) => {
@@ -1989,7 +2424,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
             }
           })
           expect(tab.location.href).toBe(tabHref)
-        }
+        },
       )
 
       it('closes the reserved tab without opening the portal when the dialog unmounts mid-request', async () => {
@@ -2016,7 +2451,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         await clickSetDefaultCard()
 
         await userEvent.click(
-          await screen.findByRole('link', { name: 'Open payment page' })
+          await screen.findByRole('link', { name: 'Open payment page' }),
         )
         window.dispatchEvent(new Event('focus'))
 
@@ -2031,12 +2466,12 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           arrange: () =>
             vi
               .spyOn(billingApi, 'getPaymentPortalUrl')
-              .mockRejectedValue(new WorkspaceApiError('Portal down', 502))
+              .mockRejectedValue(new WorkspaceApiError('Portal down', 502)),
         },
         {
           failure: 'an empty portal URL',
-          arrange: () => portalOpensAt('')
-        }
+          arrange: () => portalOpensAt(''),
+        },
       ])(
         'explains $failure instead of linking when the portal tab is blocked',
         async ({ arrange }) => {
@@ -2050,16 +2485,16 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           await waitFor(() =>
             expect(useToast().error).toHaveBeenCalledWith(
               "Couldn't open card settings",
-              { description: 'An unknown error occurred' }
-            )
+              { description: 'An unknown error occurred' },
+            ),
           )
           expect(
-            screen.queryByRole('link', { name: 'Open payment page' })
+            screen.queryByRole('link', { name: 'Open payment page' }),
           ).not.toBeInTheDocument()
           expect(
-            screen.getByRole('button', { name: 'Set a default card' })
+            screen.getByRole('button', { name: 'Set a default card' }),
           ).toBeEnabled()
-        }
+        },
       )
     })
 
@@ -2068,8 +2503,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         new WorkspaceApiError(
           'Unpaid invoice',
           400,
-          'OUTSTANDING_PAYMENT_REQUIRED'
-        )
+          'OUTSTANDING_PAYMENT_REQUIRED',
+        ),
       )
 
       renderDialog()
@@ -2078,7 +2513,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       await waitFor(() => expect(useToast().error).toHaveBeenCalled())
       expect(
-        screen.queryByRole('button', { name: 'Continue to checkout' })
+        screen.queryByRole('button', { name: 'Continue to checkout' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -2098,7 +2533,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-action',
       status: 'pending',
-      actionUrl
+      actionUrl,
     })
 
     const { container } = renderDialog()
@@ -2107,12 +2542,12 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     expect(screen.queryByText('Select amount')).not.toBeInTheDocument()
     expect(container.innerHTML).not.toContain(actionUrl)
     await userEvent.click(
-      screen.getByRole('button', { name: 'Complete verification' })
+      screen.getByRole('button', { name: 'Complete verification' }),
     )
     expect(open).toHaveBeenCalledWith(
       actionUrl,
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
     open.mockRestore()
   })
@@ -2122,15 +2557,15 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       opId: 'op-deadline',
       status: 'pending',
       actionUrl: 'https://verify.example/token',
-      authenticationDeadline: '2026-10-30T15:40:00Z'
+      authenticationDeadline: '2026-10-30T15:40:00Z',
     })
 
     renderDialog()
 
     expect(
       screen.getByText(
-        'Your bank is waiting for you to confirm it. Verify it by October 30, 3:40 PM to finish this top-up.'
-      )
+        'Your bank is waiting for you to confirm it. Verify it by October 30, 3:40 PM to finish this top-up.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -2138,15 +2573,15 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-no-deadline',
       status: 'pending',
-      actionUrl: 'https://verify.example/token'
+      actionUrl: 'https://verify.example/token',
     })
 
     renderDialog()
 
     expect(
       screen.getByText(
-        'Your bank requires additional verification to complete this payment.'
-      )
+        'Your bank requires additional verification to complete this payment.',
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Verify by/)).not.toBeInTheDocument()
   })
@@ -2156,14 +2591,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-loading',
       status: 'pending',
-      actionUrl: null
+      actionUrl: null,
     })
 
     renderDialog()
 
     expect(screen.getByText('Verify your payment')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Complete verification' })
+      screen.getByRole('button', { name: 'Complete verification' }),
     ).toBeDisabled()
     expect(screen.queryByText('Select amount')).not.toBeInTheDocument()
   })
@@ -2177,29 +2612,29 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       opId: 'op-parked',
       status: 'pending',
       phase: 'awaiting_invoice_payment',
-      actionUrl: null
+      actionUrl: null,
     })
 
     renderDialog()
 
     expect(screen.getByText('Verify your payment')).toBeInTheDocument()
     expect(
-      screen.getByText(/bank needs to approve this payment/)
+      screen.getByText(/bank needs to approve this payment/),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/can't be started until this one completes/)
+      screen.getByText(/can't be started until this one completes/),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Complete verification' })
+      screen.queryByRole('button', { name: 'Complete verification' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Start over' })
+      screen.queryByRole('button', { name: 'Start over' }),
     ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'OK' }))
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'top-up-credits'
+      key: 'top-up-credits',
     })
     expect(useBillingOperationStore().dismissOperation).not.toHaveBeenCalled()
   })
@@ -2208,7 +2643,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
   // still open — after Start over on a failed challenge, or from a second tab.
   it('names the still-open purchase when the server refuses a replacement', async () => {
     vi.mocked(mockBillingContext().topup).mockRejectedValue(
-      new WorkspaceApiError('conflict', 409, 'SUBSCRIPTION_CHANGE_IN_PROGRESS')
+      new WorkspaceApiError('conflict', 409, 'SUBSCRIPTION_CHANGE_IN_PROGRESS'),
     )
 
     renderDialog()
@@ -2217,8 +2652,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
     await waitFor(() =>
       expect(useToast().error).toHaveBeenCalledWith('Purchase Failed', {
-        description: expect.stringContaining('credit purchase is still open')
-      })
+        description: expect.stringContaining('credit purchase is still open'),
+      }),
     )
   })
 
@@ -2232,8 +2667,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         'api_rejected',
         undefined,
         undefined,
-        { reason: 'above_max' }
-      )
+        { reason: 'above_max' },
+      ),
     },
     {
       name: 'the served-max check',
@@ -2244,9 +2679,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         'validation',
         undefined,
         undefined,
-        { reason: 'above_max' }
-      )
-    }
+        { reason: 'above_max' },
+      ),
+    },
   ])(
     'explains a purchase $name refuses above the workspace top-up limit',
     async ({ error }) => {
@@ -2258,10 +2693,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       await waitFor(() =>
         expect(useToast().error).toHaveBeenCalledWith('Purchase Failed', {
-          description: ABOVE_LIMIT_COPY
-        })
+          description: ABOVE_LIMIT_COPY,
+        }),
       )
-    }
+    },
   )
 
   it('keeps the server sentence for an amount refused below the minimum', async () => {
@@ -2269,8 +2704,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       new WorkspaceApiError(
         'Amount is below the minimum.',
         400,
-        'INVALID_AMOUNT'
-      )
+        'INVALID_AMOUNT',
+      ),
     )
 
     renderDialog()
@@ -2279,8 +2714,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
     await waitFor(() =>
       expect(useToast().error).toHaveBeenCalledWith('Purchase Failed', {
-        description: 'Failed to purchase credits: Amount is below the minimum.'
-      })
+        description: 'Failed to purchase credits: Amount is below the minimum.',
+      }),
     )
   })
 
@@ -2289,8 +2724,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       new WorkspaceApiError(
         'Too many top-ups in a short time. Try again later or contact support.',
         429,
-        'TOPUP_RATE_LIMITED'
-      )
+        'TOPUP_RATE_LIMITED',
+      ),
     )
 
     renderDialog()
@@ -2300,8 +2735,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     await waitFor(() =>
       expect(useToast().error).toHaveBeenCalledWith('Purchase Failed', {
         description:
-          'Too many top-ups in a short time. Try again later or contact support.'
-      })
+          'Too many top-ups in a short time. Try again later or contact support.',
+      }),
     )
   })
 
@@ -2310,7 +2745,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-loading',
       status: 'pending',
-      actionUrl: null
+      actionUrl: null,
     })
 
     renderDialog()
@@ -2329,13 +2764,13 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-action',
       status: 'pending',
-      actionUrl: 'https://verify.example/sensitive-token'
+      actionUrl: 'https://verify.example/sensitive-token',
     })
 
     renderDialog()
 
     expect(
-      screen.queryByRole('button', { name: 'Complete verification' })
+      screen.queryByRole('button', { name: 'Complete verification' }),
     ).not.toBeInTheDocument()
   })
 
@@ -2346,7 +2781,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-action',
       status: 'pending',
-      actionUrl: 'https://verify.example/sensitive-token'
+      actionUrl: 'https://verify.example/sensitive-token',
     })
 
     renderDialog()
@@ -2367,27 +2802,27 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       status: 'pending',
       actionUrl: null,
       authenticationState: 'failed_retryable',
-      errorMessage: 'Your bank rejected the verification.'
+      errorMessage: 'Your bank rejected the verification.',
     })
     await nextTick()
 
     expect(
-      screen.getByText('Your bank rejected the verification.')
+      screen.getByText('Your bank rejected the verification.'),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Complete verification' })
+      screen.queryByRole('button', { name: 'Complete verification' }),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     {
       rail: 'resolves at issue',
-      issue: () => Promise.resolve(topupResponse('pending'))
+      issue: () => Promise.resolve(topupResponse('pending')),
     },
     {
       rail: 'resolves only at settlement',
-      issue: () => new Promise<CreateTopupResponse>(() => {})
-    }
+      issue: () => new Promise<CreateTopupResponse>(() => {}),
+    },
   ])(
     'lets the customer start over after a failed challenge when the purchase $rail',
     async ({ issue }) => {
@@ -2403,7 +2838,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         status: 'pending',
         actionUrl: null,
         authenticationState: 'failed_retryable',
-        errorMessage: 'Your bank rejected the verification.'
+        errorMessage: 'Your bank rejected the verification.',
       })
       await nextTick()
 
@@ -2411,13 +2846,13 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await nextTick()
 
       expect(useBillingOperationStore().dismissOperation).toHaveBeenCalledWith(
-        'op-1'
+        'op-1',
       )
       expect(
-        screen.queryByText('Your bank rejected the verification.')
+        screen.queryByText('Your bank rejected the verification.'),
       ).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Add credits' })).toBeEnabled()
-    }
+    },
   )
 
   it('ignores a superseded purchase attempt that settles after Start over', async () => {
@@ -2428,7 +2863,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         () =>
           new Promise<CreateTopupResponse>((resolve) => {
             settleFirst = resolve
-          })
+          }),
       )
       .mockImplementation(() => new Promise<CreateTopupResponse>(() => {}))
 
@@ -2441,7 +2876,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       status: 'pending',
       actionUrl: null,
       authenticationState: 'failed_retryable',
-      errorMessage: 'Your bank rejected the verification.'
+      errorMessage: 'Your bank rejected the verification.',
     })
     await nextTick()
     await userEvent.click(screen.getByRole('button', { name: 'Start over' }))
@@ -2464,23 +2899,23 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     setTopupActionOperation({
       opId: 'op-reconcile',
       status: 'reconciliation_needed',
-      actionUrl: null
+      actionUrl: null,
     })
 
     renderDialog()
 
     expect(
-      screen.getByText(/Contact support and include this operation ID/)
+      screen.getByText(/Contact support and include this operation ID/),
     ).toBeInTheDocument()
     expect(screen.getByText('op-reconcile')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Add credits' })
+      screen.queryByRole('button', { name: 'Add credits' }),
     ).not.toBeInTheDocument()
   })
 
   it('locks pending payment actions and prevents duplicate top-ups', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
 
     renderDialog()
@@ -2495,8 +2930,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       'op-1',
       'topup',
       {
-        attemptStartedAt: expect.any(Number)
-      }
+        attemptStartedAt: expect.any(Number),
+      },
     )
 
     payButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -2506,10 +2941,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
   it('unlocks payment and reports an operation start failure', async () => {
     const error = new Error('Operation unavailable')
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
     vi.mocked(useBillingOperationStore().startOperation).mockRejectedValue(
-      error
+      error,
     )
 
     renderDialog()
@@ -2517,10 +2952,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Pay $50.00' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Pay $50.00' })).toBeEnabled(),
     )
     expect(useToast().error).toHaveBeenCalledWith('Purchase Failed', {
-      description: 'Failed to purchase credits: An unknown error occurred'
+      description: 'Failed to purchase credits: An unknown error occurred',
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'topup',
@@ -2528,14 +2963,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       outcome: 'failure',
       billing_op_id: 'op-1',
       failure_category: 'unknown',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
     expect(console.error).toHaveBeenCalledWith('Purchase failed')
   })
 
   it('refreshes both balance and status after a completed top-up', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('completed')
+      topupResponse('completed'),
     )
 
     renderDialog()
@@ -2550,7 +2985,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       stage: 'succeeded',
       outcome: 'success',
       billing_op_id: 'op-1',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'operation',
@@ -2559,7 +2994,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       operation_type: 'topup',
       billing_client: 'legacy',
       billing_op_id: 'op-1',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
     expect(mockClearPendingTopup).not.toHaveBeenCalled()
   })
@@ -2572,7 +3007,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     { outcome: 'completed', stages: ['intent', 'started', 'succeeded'] },
     { outcome: 'failed', stages: ['intent', 'started', 'failed'] },
     { outcome: 'no response', stages: ['intent', 'started', 'failed'] },
-    { outcome: 'rejected', stages: ['intent', 'started', 'failed'] }
+    { outcome: 'rejected', stages: ['intent', 'started', 'failed'] },
   ] as const)(
     'carries the opening surface onto every top-up event when the purchase is $outcome',
     async ({ outcome, stages }) => {
@@ -2591,17 +3026,17 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
             .mocked(useTelemetry()!.trackBillingEvent)
             .mock.calls.map(([event]) => event)
             .filter((event) => event.operation === 'topup')
-            .map((event) => [event.stage, event.payment_intent_source])
-        ).toEqual(stages.map((stage) => [stage, 'agent_paywall']))
+            .map((event) => [event.stage, event.payment_intent_source]),
+        ).toEqual(stages.map((stage) => [stage, 'agent_paywall'])),
       )
-    }
+    },
   )
 
   // A real payment usually settles on the poller, not synchronously, so this
   // hand-off is what carries the source onto the poller's own terminal events.
   it('hands the opening surface to the poller for a pending top-up', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
 
     renderDialog({ source: 'agent_paywall' })
@@ -2613,8 +3048,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       'topup',
       {
         attemptStartedAt: expect.any(Number),
-        paymentIntentSource: 'agent_paywall'
-      }
+        paymentIntentSource: 'agent_paywall',
+      },
     )
   })
 
@@ -2629,7 +3064,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         opId: 'op-parked',
         status: 'pending',
         phase: 'awaiting_invoice_payment',
-        actionUrl: null
+        actionUrl: null,
       })
 
       renderDialog()
@@ -2637,7 +3072,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
       expect(useDialogStore().closeDialog).toHaveBeenCalled()
       expect(mockClearPendingTopup).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('clears the pending top-up marker when the user closes the dialog', async () => {
@@ -2651,7 +3086,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
   it('opens Credits settings after a completed local top-up', async () => {
     mockDistributionTypes.isCloud = false
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('completed')
+      topupResponse('completed'),
     )
 
     renderDialog()
@@ -2663,13 +3098,13 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
   it('keeps completed top-up telemetry successful when refresh fails', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('completed')
+      topupResponse('completed'),
     )
     vi.mocked(mockBillingContext().fetchBalance).mockRejectedValueOnce(
-      new Error('balance unavailable')
+      new Error('balance unavailable'),
     )
     vi.mocked(mockBillingContext().fetchStatus).mockRejectedValueOnce(
-      new Error('status unavailable')
+      new Error('status unavailable'),
     )
 
     renderDialog()
@@ -2682,14 +3117,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       stage: 'succeeded',
       outcome: 'success',
       billing_op_id: 'op-1',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
     expect(useSettingsDialog().show).toHaveBeenCalledWith('workspace')
   })
 
   it('does not refresh balance or status for a pending top-up', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('pending')
+      topupResponse('pending'),
     )
 
     renderDialog()
@@ -2700,19 +3135,19 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       'op-1',
       'topup',
       {
-        attemptStartedAt: expect.any(Number)
-      }
+        attemptStartedAt: expect.any(Number),
+      },
     )
     expect(mockBillingContext().fetchBalance).not.toHaveBeenCalled()
     expect(mockBillingContext().fetchStatus).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-      expect.objectContaining({ stage: 'succeeded' })
+      expect.objectContaining({ stage: 'succeeded' }),
     )
   })
 
   it('does not refresh balance or status for a failed top-up', async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
-      topupResponse('failed')
+      topupResponse('failed'),
     )
 
     renderDialog()
@@ -2727,7 +3162,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       outcome: 'failure',
       billing_op_id: 'op-1',
       failure_category: 'provider_decline',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'operation',
@@ -2737,7 +3172,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       billing_client: 'legacy',
       billing_op_id: 'op-1',
       failure_category: 'provider_decline',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
   })
 
@@ -2755,8 +3190,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         stage: 'failed',
         outcome: 'failure',
         failure_category: 'api_rejected',
-        duration_ms: expect.any(Number)
-      })
+        duration_ms: expect.any(Number),
+      }),
     )
   })
 
@@ -2773,7 +3208,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
 
     expect(mockBillingContext().topup).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackApiCreditTopupButtonPurchaseClicked
+      useTelemetry()?.trackApiCreditTopupButtonPurchaseClicked,
     ).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
@@ -2791,10 +3226,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         result: {
           status: 'ok',
           operation: settledTopup('succeeded'),
-          creditsReconciled: true
+          creditsReconciled: true,
         },
         operationTerminal: { stage: 'succeeded', billing_op_id: 'op-1' },
-        topupTerminal: { stage: 'succeeded', billing_op_id: 'op-1' }
+        topupTerminal: { stage: 'succeeded', billing_op_id: 'op-1' },
       },
       {
         outcome: 'a purchase this tab stopped watching',
@@ -2802,117 +3237,117 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         operationTerminal: {
           stage: 'timeout',
           billing_op_id: 'op-1',
-          failure_category: 'poll_timeout'
+          failure_category: 'poll_timeout',
         },
         topupTerminal: {
           stage: 'failed',
           billing_op_id: 'op-1',
-          failure_category: 'poll_timeout'
-        }
+          failure_category: 'poll_timeout',
+        },
       },
       {
         outcome: 'a decline',
         result: {
           status: 'declined',
-          operation: failedTopup('insufficient_funds')
+          operation: failedTopup('insufficient_funds'),
         },
         operationTerminal: {
           stage: 'failed',
           billing_op_id: 'op-1',
           failure_category: 'provider_decline',
-          decline_reason: 'insufficient_funds'
+          decline_reason: 'insufficient_funds',
         },
         topupTerminal: {
           stage: 'failed',
           billing_op_id: 'op-1',
-          failure_category: 'provider_decline'
-        }
+          failure_category: 'provider_decline',
+        },
       },
       {
         outcome: 'a purchase support must reconcile',
         result: {
           status: 'unsettled',
-          operation: settledTopup('reconciliation_needed')
+          operation: settledTopup('reconciliation_needed'),
         },
         operationTerminal: {
           stage: 'failed',
           billing_op_id: 'op-1',
-          failure_category: 'reconciliation_needed'
+          failure_category: 'reconciliation_needed',
         },
         topupTerminal: {
           stage: 'failed',
           billing_op_id: 'op-1',
-          failure_category: 'reconciliation_needed'
-        }
+          failure_category: 'reconciliation_needed',
+        },
       },
       {
         outcome: 'a refusal that carries no HTTP status',
         result: {
           status: 'error',
           code: 'NO_PAYMENT_METHOD',
-          recoveryAction: 'replace_payment_method'
+          recoveryAction: 'replace_payment_method',
         },
         operationTerminal: {
           stage: 'failed',
-          failure_category: 'api_rejected'
+          failure_category: 'api_rejected',
         },
-        topupTerminal: { stage: 'failed', failure_category: 'api_rejected' }
+        topupTerminal: { stage: 'failed', failure_category: 'api_rejected' },
       },
       {
         outcome: 'a purchase the scope moved out from under',
         result: { status: 'error', code: 'SUPERSEDED' },
         operationTerminal: {
           stage: 'failed',
-          failure_category: 'stale_operation'
+          failure_category: 'stale_operation',
         },
-        topupTerminal: { stage: 'failed', failure_category: 'stale_operation' }
+        topupTerminal: { stage: 'failed', failure_category: 'stale_operation' },
       },
       {
         outcome: 'an amount the request contract refused',
         result: { status: 'error', code: 'INVALID_AMOUNT' },
         operationTerminal: { stage: 'failed', failure_category: 'validation' },
-        topupTerminal: { stage: 'failed', failure_category: 'validation' }
+        topupTerminal: { stage: 'failed', failure_category: 'validation' },
       },
       {
         outcome: 'a request that never reached the server',
         result: { status: 'error', code: 'REQUEST_FAILED' },
         operationTerminal: { stage: 'failed', failure_category: 'network' },
-        topupTerminal: { stage: 'failed', failure_category: 'network' }
-      }
+        topupTerminal: { stage: 'failed', failure_category: 'network' },
+      },
     ])(
       'reports $outcome as one terminal carrying what the SDK settled',
       async ({ result, operationTerminal, topupTerminal }) => {
         const harness = fakeBillingSdk()
         mockCreateBillingSdk.mockReturnValue(harness.sdk)
         vi.mocked(harness.sdk.topup.createTopupCheckout).mockResolvedValue(
-          result
+          result,
         )
         vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
 
         renderDialog()
         await clickAddCredits()
         await userEvent.click(
-          screen.getByRole('button', { name: 'Pay $50.00' })
+          screen.getByRole('button', { name: 'Pay $50.00' }),
         )
 
         await waitFor(() =>
           expect(billingEvents('operation')).toEqual([
             { stage: 'started', operation_type: 'topup' },
-            { operation_type: 'topup', ...operationTerminal }
-          ])
+            { operation_type: 'topup', ...operationTerminal },
+          ]),
         )
         expect(billingEvents('topup')).toEqual([
           { stage: 'intent' },
           { stage: 'started' },
-          topupTerminal
+          topupTerminal,
         ])
         expect(
           vi
             .mocked(useTelemetry()!.trackBillingEvent)
             .mock.calls.filter(([event]) => event.operation === 'operation')
-            .map(([event]) => event.billing_client)
+            .map(([event]) => event.billing_client),
         ).toEqual(['sdk', 'sdk'])
-      }
+      },
     )
 
     it('recovers a no-payment-method refusal through the SDK hosted checkout', async () => {
@@ -2922,11 +3357,11 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       vi.mocked(harness.sdk.topup.createTopupCheckout).mockResolvedValue({
         status: 'error',
         code: 'NO_PAYMENT_METHOD',
-        recoveryAction: 'replace_payment_method'
+        recoveryAction: 'replace_payment_method',
       })
       vi.mocked(harness.sdk.topup.createHostedTopupCheckout).mockResolvedValue({
         status: 'ok',
-        url: checkoutUrl
+        url: checkoutUrl,
       })
       vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
       const tab = { opener: window, location: { href: '' }, close: vi.fn() }
@@ -2936,14 +3371,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await clickAddCredits()
       await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Continue to checkout' })
+        await screen.findByRole('button', { name: 'Continue to checkout' }),
       )
 
       await waitFor(() => expect(tab.location.href).toBe(checkoutUrl))
       expect(harness.sdk.topup.createHostedTopupCheckout).toHaveBeenCalledWith({
         amountCents: 5000,
         returnUrl: window.location.href,
-        signal: expect.any(AbortSignal)
+        signal: expect.any(AbortSignal),
       })
     })
   })
@@ -2954,16 +3389,16 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         {
           amount_cents: 2500,
           created_at: '2026-10-20T00:00:00Z',
-          session_id: 'cs_bank'
-        }
+          session_id: 'cs_bank',
+        },
       ],
-      next_cursor: null
+      next_cursor: null,
     })
     vi.spyOn(billingApi, 'getTopupCheckout').mockResolvedValue({
       amount_cents: 2500,
       payment_amount_cents: paymentAmountCents,
       session_id: 'cs_bank',
-      state: 'payment_processing'
+      state: 'payment_processing',
     })
   }
 
@@ -2975,10 +3410,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       capabilities.autoTopUpEnabled = autoTopUpEnabledFact(true)
       capabilities.canManageAutoTopUp = canManageAutoTopUpFact(true)
       capabilities.autoTopUpSetup = computed(() => ({
-        state: 'ready' as const
+        state: 'ready' as const,
       }))
       vi.mocked(useBillingAutoTopUpCard).mockReturnValue(
-        autoTopUpCard(loadedAutoTopUp('off'))
+        autoTopUpCard(loadedAutoTopUp('off')),
       )
     })
 
@@ -2989,8 +3424,8 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(screen.getByText(AUTO_TOP_UP_PROMPT)).toBeInTheDocument()
       expect(
         setUp.compareDocumentPosition(
-          screen.getByRole('button', { name: 'Add credits' })
-        ) & Node.DOCUMENT_POSITION_FOLLOWING
+          screen.getByRole('button', { name: 'Add credits' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
 
@@ -3000,7 +3435,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await clickAddCredits()
 
       expect(
-        screen.getByRole('button', { name: 'Pay $50.00' })
+        screen.getByRole('button', { name: 'Pay $50.00' }),
       ).toBeInTheDocument()
       expect(screen.queryByText(AUTO_TOP_UP_PROMPT)).not.toBeInTheDocument()
     })
@@ -3038,11 +3473,11 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       const addCredits = screen.getByRole('button', { name: 'Add credits' })
       expect(
         preset.compareDocumentPosition(notice) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
       expect(
         notice.compareDocumentPosition(addCredits) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
 
@@ -3052,7 +3487,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       renderDialog()
 
       expect(await screen.findByRole('status')).toHaveTextContent(
-        'A payment is still processing'
+        'A payment is still processing',
       )
     })
 
@@ -3068,7 +3503,7 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     it('hides the notice when the checkout list cannot be read', async () => {
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
       vi.spyOn(billingApi, 'listTopupCheckouts').mockRejectedValue(
-        new WorkspaceApiError('unavailable', 503)
+        new WorkspaceApiError('unavailable', 503),
       )
       renderDialog()
 
@@ -3077,9 +3512,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           expect.any(WorkspaceApiError),
           {
             errorType: 'failure_reading_topup_checkout',
-            surface: 'billing'
-          }
-        )
+            surface: 'billing',
+          },
+        ),
       )
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Add credits' })).toBeEnabled()

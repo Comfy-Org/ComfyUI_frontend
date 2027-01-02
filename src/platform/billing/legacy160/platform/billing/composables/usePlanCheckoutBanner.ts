@@ -1,13 +1,13 @@
 import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDocumentVisibility } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { isCloud } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { planCheckoutBannerFor } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planCheckoutBanner'
 import type { PlanCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planCheckoutBanner'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 export function usePlanCheckoutBanner() {
@@ -52,7 +52,7 @@ export function usePlanCheckoutBanner() {
       if (!currentRefreshIs(refreshId, launchedGeneration)) return
       reportError(error, {
         errorType: 'plan_checkout_banner_read_failed',
-        surface: 'billing'
+        surface: 'billing',
       })
     }
   }
@@ -61,7 +61,7 @@ export function usePlanCheckoutBanner() {
     if (!banner.value) return
     dismissed.value = new Set([
       ...dismissed.value,
-      `${banner.value.opId}:${banner.value.kind}`
+      `${banner.value.opId}:${banner.value.kind}`,
     ])
   }
 
@@ -73,7 +73,7 @@ export function usePlanCheckoutBanner() {
       operation.value = null
       dismissed.value = new Set()
       void refresh()
-    }
+    },
   )
   watch(useDocumentVisibility(), (visibility) => {
     if (visibility === 'visible') void refresh()

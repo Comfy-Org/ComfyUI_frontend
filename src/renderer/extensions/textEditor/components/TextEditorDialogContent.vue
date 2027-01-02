@@ -14,17 +14,16 @@
 </template>
 
 <script setup lang="ts">
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { TextareaHTMLAttributes } from 'vue'
 import { nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 const {
   readText,
   label,
   readOnly,
   onEdit,
-  attributes = () => ({})
+  attributes = () => ({}),
 } = defineProps<{
   readText: () => string
   label: string
@@ -51,7 +50,7 @@ watch(
       end: element.selectionEnd,
       direction: element.selectionDirection ?? undefined,
       scrollTop: element.scrollTop,
-      selectedThrough: element.value.slice(0, element.selectionEnd)
+      selectedThrough: element.value.slice(0, element.selectionEnd),
     }
     await nextTick()
     const start = Math.min(view.start, text.length)
@@ -59,10 +58,10 @@ watch(
     element.setSelectionRange(
       start,
       isSelectionIntact ? view.end : start,
-      view.direction
+      view.direction,
     )
     element.scrollTop = view.scrollTop
-  }
+  },
 )
 
 onMounted(() => {

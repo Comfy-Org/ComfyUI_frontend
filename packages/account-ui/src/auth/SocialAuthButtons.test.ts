@@ -6,7 +6,7 @@ import SocialAuthButtons from './SocialAuthButtons.vue'
 
 const props = {
   googleLabel: 'Continue with Google',
-  githubLabel: 'Continue with GitHub'
+  githubLabel: 'Continue with GitHub',
 }
 
 describe('SocialAuthButtons', () => {
@@ -14,13 +14,13 @@ describe('SocialAuthButtons', () => {
     const { emitted } = render(SocialAuthButtons, { props })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Continue with Google' }),
     )
 
     expect(emitted('google')).toHaveLength(1)
     expect(
       emitted('github'),
-      'a click must not cross-fire the other provider'
+      'a click must not cross-fire the other provider',
     ).toBeUndefined()
   })
 
@@ -28,7 +28,7 @@ describe('SocialAuthButtons', () => {
     const { emitted } = render(SocialAuthButtons, { props })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Continue with GitHub' })
+      screen.getByRole('button', { name: 'Continue with GitHub' }),
     )
 
     expect(emitted('github')).toHaveLength(1)
@@ -37,11 +37,11 @@ describe('SocialAuthButtons', () => {
 
   it('emits nothing while disabled', async () => {
     const { emitted } = render(SocialAuthButtons, {
-      props: { ...props, disabled: true }
+      props: { ...props, disabled: true },
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Continue with Google' }),
     )
 
     expect(emitted('google')).toBeUndefined()

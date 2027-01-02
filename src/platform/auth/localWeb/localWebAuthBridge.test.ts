@@ -1,5 +1,5 @@
 import { codeChallengeS256 } from '@comfyorg/account-core/oauthPkce'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import type {
@@ -7,14 +7,14 @@ import type {
   LocalWebAuthBridge,
   LocalWebAuthEnvironment,
   LocalWebMessage,
-  LocalWebPopup
+  LocalWebPopup,
 } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createLocalWebAuthBridge } from '@/platform/auth/localWeb/localWebAuthBridge'
 import type { LocalWebTokenStore } from '@/platform/auth/localWeb/localWebTokenStore'
 import {
   LOCAL_WEB_TOKENS_KEY,
   createMemoryTokenStore,
-  createStorageTokenStore
+  createStorageTokenStore,
 } from '@/platform/auth/localWeb/localWebTokenStore'
 
 const ISSUER = 'https://cloud.example.test'
@@ -36,7 +36,7 @@ function accessToken(claims: Record<string, unknown>): string {
 const WS1_TOKEN = accessToken({
   sub: 'user-1',
   email: 'a@example.com',
-  workspace_id: 'ws-1'
+  workspace_id: 'ws-1',
 })
 
 function tokenResponse(access: string, refresh: string, expiresIn = 3600) {
@@ -46,9 +46,9 @@ function tokenResponse(access: string, refresh: string, expiresIn = 3600) {
       expires_in: expiresIn,
       refresh_token: refresh,
       scope: 'comfy-cloud:user:read',
-      token_type: 'Bearer'
+      token_type: 'Bearer',
     }),
-    { status: 200 }
+    { status: 200 },
   )
 }
 
@@ -62,7 +62,7 @@ function memoryStorage() {
     items,
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
-    removeItem: (key: string) => void items.delete(key)
+    removeItem: (key: string) => void items.delete(key),
   }
 }
 
@@ -70,11 +70,11 @@ function setup(
   pageUrl = 'http://127.0.0.1:8188/?workflow=a',
   {
     tokens = createMemoryTokenStore(),
-    withRefreshLock = <T>(task: () => Promise<T>) => task()
+    withRefreshLock = <T>(task: () => Promise<T>) => task(),
   }: {
     tokens?: LocalWebTokenStore
     withRefreshLock?: LocalWebAuthEnvironment['withRefreshLock']
-  } = {}
+  } = {},
 ) {
   const page = { url: pageUrl }
   const storage = memoryStorage()
@@ -84,7 +84,7 @@ function setup(
     close() {
       popup.closed = true
     },
-    location: { href: 'about:blank' }
+    location: { href: 'about:blank' },
   }
   const messages = new Set<(message: LocalWebMessage) => void>()
   const post = (message: LocalWebMessage) =>
@@ -105,9 +105,9 @@ function setup(
     tokens,
     withRefreshLock,
     fetchImpl: vi.fn<typeof fetch>(async () =>
-      tokenResponse(WS1_TOKEN, 'refresh-1')
+      tokenResponse(WS1_TOKEN, 'refresh-1'),
     ),
-    now: () => clock.now
+    now: () => clock.now,
   } satisfies LocalWebAuthEnvironment
   const bridge = createLocalWebAuthBridge(env)
   const states: DesktopHostAuthState[] = []
@@ -133,27 +133,27 @@ async function authorized(env: PopupEnv): Promise<void> {
 }
 
 function holdTokenRequests(
-  env: Pick<ReturnType<typeof setup>['env'], 'fetchImpl'>
+  env: Pick<ReturnType<typeof setup>['env'], 'fetchImpl'>,
 ) {
   const held = { answer: (_response: Response) => {} }
   env.fetchImpl.mockImplementation((url) =>
     String(url) === `${ISSUER}/oauth/revoke`
       ? Promise.resolve(new Response(null))
-      : new Promise((resolve) => (held.answer = resolve))
+      : new Promise((resolve) => (held.answer = resolve)),
   )
   return held
 }
 
 function tokenRequests(
-  env: Pick<ReturnType<typeof setup>['env'], 'fetchImpl'>
+  env: Pick<ReturnType<typeof setup>['env'], 'fetchImpl'>,
 ) {
   return env.fetchImpl.mock.calls.filter(
-    ([url]) => String(url) === `${ISSUER}/oauth/token`
+    ([url]) => String(url) === `${ISSUER}/oauth/token`,
   )
 }
 
 function revokedTokens(
-  env: Pick<ReturnType<typeof setup>['env'], 'fetchImpl'>
+  env: Pick<ReturnType<typeof setup>['env'], 'fetchImpl'>,
 ): string[] {
   return env.fetchImpl.mock.calls
     .filter(([url]) => String(url) === `${ISSUER}/oauth/revoke`)
@@ -168,10 +168,10 @@ async function signedIn(expiresIn = 3600) {
   const harness = setup('http://127.0.0.1:8188/?code=code-1&state=state-1')
   harness.storage.setItem(
     PENDING_KEY,
-    JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+    JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
   )
   harness.env.fetchImpl.mockResolvedValueOnce(
-    tokenResponse(WS1_TOKEN, 'refresh-1', expiresIn)
+    tokenResponse(WS1_TOKEN, 'refresh-1', expiresIn),
   )
   await harness.bridge.completeSignIn()
   harness.env.fetchImpl.mockClear()
@@ -196,7 +196,7 @@ describe('requestSignIn', () => {
     expect(url.searchParams.get('state')).toBe(pending.state)
     expect(pending.state).toMatch(/~http%3A%2F%2F127\.0\.0\.1%3A8188$/)
     expect(url.searchParams.get('code_challenge')).toBe(
-      await codeChallengeS256(pending.verifier)
+      await codeChallengeS256(pending.verifier),
     )
   })
 
@@ -211,18 +211,18 @@ describe('requestSignIn', () => {
       source: popup,
       data: {
         type: 'comfy-local-web-sign-in',
-        search: `?code=code-1&state=${encodeURIComponent(state)}`
-      }
+        search: `?code=code-1&state=${encodeURIComponent(state)}`,
+      },
     })
 
     await expect(signingIn).resolves.toMatchObject({
       status: 'signed_in',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     expect(formOf(env.fetchImpl.mock.calls[0][1])).toMatchObject({
       grant_type: 'authorization_code',
       code: 'code-1',
-      redirect_uri: CALLBACK_URI
+      redirect_uri: CALLBACK_URI,
     })
   })
 
@@ -237,8 +237,8 @@ describe('requestSignIn', () => {
         source: tab.popup,
         data: {
           type: 'comfy-local-web-sign-in',
-          search: `?code=${code}&state=${encodeURIComponent(state)}`
-        }
+          search: `?code=${code}&state=${encodeURIComponent(state)}`,
+        },
       }
     }
     const firstSigningIn = first.bridge.requestSignIn()
@@ -254,10 +254,10 @@ describe('requestSignIn', () => {
     first.post(firstCallback)
 
     await expect(firstSigningIn).resolves.toMatchObject({
-      status: 'signed_in'
+      status: 'signed_in',
     })
     await expect(secondSigningIn).resolves.toMatchObject({
-      status: 'signed_in'
+      status: 'signed_in',
     })
     expect(first.env.fetchImpl).toHaveBeenCalledOnce()
     expect(formOf(first.env.fetchImpl.mock.calls[0][1]).code).toBe('code-1')
@@ -297,7 +297,7 @@ describe('requestSignIn', () => {
     expect(popup.location.href).toBe('about:blank')
     expect(env.reportSignInFailure).toHaveBeenCalledWith({
       kind: 'failed',
-      reason: 'storage-unavailable'
+      reason: 'storage-unavailable',
     })
   })
 
@@ -307,7 +307,7 @@ describe('requestSignIn', () => {
       accessToken: WS1_TOKEN,
       refreshToken: 'refresh-1',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
     const fromButton = bridge.requestSignIn()
     const fromSwitch = bridge.switchWorkspace?.('ws-2')
@@ -319,13 +319,13 @@ describe('requestSignIn', () => {
       source: popup,
       data: {
         type: 'comfy-local-web-sign-in',
-        search: `?code=code-1&state=${encodeURIComponent(state)}`
-      }
+        search: `?code=code-1&state=${encodeURIComponent(state)}`,
+      },
     })
 
     const [buttonState, switchState] = await Promise.all([
       fromButton,
-      fromSwitch
+      fromSwitch,
     ])
     expect(buttonState).toEqual(switchState)
     expect(env.openPopup).toHaveBeenCalledOnce()
@@ -335,7 +335,7 @@ describe('requestSignIn', () => {
 
   it.for([
     { case: 'another origin', origin: 'https://evil.example.test', own: true },
-    { case: 'another window', origin: ISSUER, own: false }
+    { case: 'another window', origin: ISSUER, own: false },
   ])('ignores a callback message from $case', async ({ origin, own }) => {
     vi.useFakeTimers()
     const { bridge, env, storage, popup, post } = setup()
@@ -348,8 +348,8 @@ describe('requestSignIn', () => {
       source: own ? popup : {},
       data: {
         type: 'comfy-local-web-sign-in',
-        search: `?code=x&state=${state}`
-      }
+        search: `?code=x&state=${state}`,
+      },
     })
     popup.closed = true
     await vi.advanceTimersByTimeAsync(1_000)
@@ -378,11 +378,11 @@ describe('requestSignIn', () => {
     env.openPopup.mockReturnValueOnce(null)
 
     await expect(bridge.requestSignIn()).resolves.toEqual({
-      status: 'signed_out'
+      status: 'signed_out',
     })
     expect(env.reportSignInFailure).toHaveBeenCalledWith({
       kind: 'failed',
-      reason: 'popup-blocked'
+      reason: 'popup-blocked',
     })
   })
 
@@ -398,13 +398,13 @@ describe('requestSignIn', () => {
       source: popup,
       data: {
         type: 'comfy-local-web-sign-in',
-        search: `?code=code-1&state=${encodeURIComponent(state)}`
-      }
+        search: `?code=code-1&state=${encodeURIComponent(state)}`,
+      },
     })
 
     await expect(signingIn).resolves.toEqual({ status: 'signed_out' })
     expect(env.reportSignInFailure).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'failed' })
+      expect.objectContaining({ kind: 'failed' }),
     )
   })
 
@@ -415,7 +415,7 @@ describe('requestSignIn', () => {
     }
 
     await expect(bridge.requestSignIn()).resolves.toEqual({
-      status: 'signed_out'
+      status: 'signed_out',
     })
     expect(authorizeUrlOf(env)).toBeUndefined()
   })
@@ -424,15 +424,15 @@ describe('requestSignIn', () => {
 describe('completeSignIn', () => {
   it('exchanges the code, strips the redirect params, and signs in', async () => {
     const { bridge, env, page, storage, states } = setup(
-      'http://127.0.0.1:8188/?workflow=a&code=code-1&state=state-1&iss=x'
+      'http://127.0.0.1:8188/?workflow=a&code=code-1&state=state-1&iss=x',
     )
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
     )
 
     await expect(bridge.completeSignIn()).resolves.toEqual({
-      kind: 'signed_in'
+      kind: 'signed_in',
     })
 
     expect(page.url).toBe('http://127.0.0.1:8188/?workflow=a')
@@ -441,13 +441,13 @@ describe('completeSignIn', () => {
       code: 'code-1',
       code_verifier: 'verifier-1',
       redirect_uri: 'http://127.0.0.1:8188/',
-      client_id: 'comfy-local-web'
+      client_id: 'comfy-local-web',
     })
     const expected = {
       status: 'signed_in',
       userId: 'user-1',
       email: 'a@example.com',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     }
     expect(states).toEqual([expected])
     await expect(bridge.getState()).resolves.toEqual(expected)
@@ -458,7 +458,7 @@ describe('completeSignIn', () => {
     const { bridge, env, page, storage } = setup()
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
     )
 
     await expect(bridge.completeSignIn()).resolves.toEqual({ kind: 'none' })
@@ -467,11 +467,11 @@ describe('completeSignIn', () => {
 
     page.url = 'http://127.0.0.1:8188/?code=code-1&state=state-1'
     await expect(bridge.completeSignIn()).resolves.toEqual({
-      kind: 'signed_in'
+      kind: 'signed_in',
     })
     expect(formOf(env.fetchImpl.mock.calls[0][1])).toMatchObject({
       code: 'code-1',
-      code_verifier: 'verifier-1'
+      code_verifier: 'verifier-1',
     })
   })
 
@@ -481,21 +481,21 @@ describe('completeSignIn', () => {
       query: 'code=code-1&state=forged',
       pending: { verifier: 'verifier-1', state: 'state-1' },
       respond: null,
-      expected: { kind: 'failed', reason: 'state-mismatch' }
+      expected: { kind: 'failed', reason: 'state-mismatch' },
     },
     {
       name: 'a code with no pending sign-in',
       query: 'code=code-1&state=state-1',
       pending: null,
       respond: null,
-      expected: { kind: 'failed', reason: 'state-mismatch' }
+      expected: { kind: 'failed', reason: 'state-mismatch' },
     },
     {
       name: 'a denied consent',
       query: 'error=access_denied&state=state-1',
       pending: { verifier: 'verifier-1', state: 'state-1' },
       respond: null,
-      expected: { kind: 'failed', reason: 'denied', error: 'access_denied' }
+      expected: { kind: 'failed', reason: 'denied', error: 'access_denied' },
     },
     {
       name: 'a rejected code',
@@ -505,28 +505,28 @@ describe('completeSignIn', () => {
       expected: {
         kind: 'failed',
         reason: 'invalid_grant',
-        error: 'invalid_grant'
-      }
+        error: 'invalid_grant',
+      },
     },
     {
       name: 'an unreachable token endpoint',
       query: 'code=code-1&state=state-1',
       pending: { verifier: 'verifier-1', state: 'state-1' },
       respond: () => new Response('', { status: 502 }),
-      expected: { kind: 'failed', reason: 'unavailable' }
+      expected: { kind: 'failed', reason: 'unavailable' },
     },
     {
       name: 'an access token with no account',
       query: 'code=code-1&state=state-1',
       pending: { verifier: 'verifier-1', state: 'state-1' },
       respond: () => tokenResponse('not-a-jwt', 'refresh-1'),
-      expected: { kind: 'failed', reason: 'invalid-token' }
-    }
+      expected: { kind: 'failed', reason: 'invalid-token' },
+    },
   ])(
     'stays signed out after $name',
     async ({ query, pending, respond, expected }) => {
       const { bridge, env, page, storage, states } = setup(
-        `http://127.0.0.1:8188/?${query}`
+        `http://127.0.0.1:8188/?${query}`,
       )
       if (pending) storage.setItem(PENDING_KEY, JSON.stringify(pending))
       if (respond) env.fetchImpl.mockImplementationOnce(async () => respond())
@@ -536,25 +536,25 @@ describe('completeSignIn', () => {
       expect(page.url).toBe('http://127.0.0.1:8188/')
       expect(states).toEqual([])
       await expect(bridge.getState()).resolves.toEqual({
-        status: 'signed_out'
+        status: 'signed_out',
       })
-    }
+    },
   )
 
   it('reports a sign-in it could not persist and stays signed out', async () => {
     const tokens = { ...createMemoryTokenStore(), write: () => false }
     const { bridge, storage, states } = setup(
       'http://127.0.0.1:8188/?code=code-1&state=state-1',
-      { tokens }
+      { tokens },
     )
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
     )
 
     await expect(bridge.completeSignIn()).resolves.toEqual({
       kind: 'failed',
-      reason: 'storage-unavailable'
+      reason: 'storage-unavailable',
     })
     expect(states).toEqual([])
     await expect(bridge.getState()).resolves.toEqual({ status: 'signed_out' })
@@ -562,11 +562,11 @@ describe('completeSignIn', () => {
 
   it('never exchanges a code whose state did not match', async () => {
     const { bridge, env, storage } = setup(
-      'http://127.0.0.1:8188/?code=code-1&state=forged'
+      'http://127.0.0.1:8188/?code=code-1&state=forged',
     )
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
     )
 
     await bridge.completeSignIn()
@@ -578,16 +578,16 @@ describe('completeSignIn', () => {
 describe('getWorkspaceToken', () => {
   it.for([
     { workspaceId: 'ws-1', expected: WS1_TOKEN },
-    { workspaceId: 'ws-2', expected: null }
+    { workspaceId: 'ws-2', expected: null },
   ])(
     'releases the access token only for its own workspace ($workspaceId)',
     async ({ workspaceId, expected }) => {
       const { bridge } = await signedIn()
 
       await expect(bridge.getWorkspaceToken(workspaceId)).resolves.toBe(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it('has nothing to release while signed out', async () => {
@@ -601,19 +601,19 @@ describe('getWorkspaceToken', () => {
     const { bridge, env } = await signedIn(30)
     const renewed = accessToken({ sub: 'user-1', workspace_id: 'ws-1', n: 2 })
     env.fetchImpl.mockImplementation(async () =>
-      tokenResponse(renewed, 'refresh-2')
+      tokenResponse(renewed, 'refresh-2'),
     )
 
     const tokens = await Promise.all([
       bridge.getWorkspaceToken('ws-1'),
-      bridge.getWorkspaceToken('ws-1')
+      bridge.getWorkspaceToken('ws-1'),
     ])
 
     expect(tokens).toEqual([renewed, renewed])
     expect(env.fetchImpl).toHaveBeenCalledOnce()
     expect(formOf(env.fetchImpl.mock.calls[0][1])).toMatchObject({
       grant_type: 'refresh_token',
-      refresh_token: 'refresh-1'
+      refresh_token: 'refresh-1',
     })
   })
 
@@ -621,21 +621,21 @@ describe('getWorkspaceToken', () => {
     const { bridge, env, states } = await signedIn(30)
     const renewed = accessToken({ sub: 'user-1', workspace_id: 'ws-1', n: 2 })
     env.fetchImpl.mockImplementation(
-      async () => new Response(null, { status: 503 })
+      async () => new Response(null, { status: 503 }),
     )
 
     await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBeNull()
     expect(states).toEqual([])
 
     env.fetchImpl.mockImplementation(async () =>
-      tokenResponse(renewed, 'refresh-2')
+      tokenResponse(renewed, 'refresh-2'),
     )
     await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBe(renewed)
 
     expect(states.at(-1)).toMatchObject({
       status: 'signed_in',
       userId: 'user-1',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
   })
 
@@ -669,19 +669,19 @@ describe('getWorkspaceToken', () => {
       const { bridge, env, states } = await signedIn(30)
       const renewed = accessToken({ sub: 'user-1', workspace_id: 'ws-1', n: 2 })
       env.fetchImpl.mockImplementation(
-        async () => new Response(null, { status: 503 })
+        async () => new Response(null, { status: 503 }),
       )
       await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBeNull()
 
       env.fetchImpl.mockImplementation(async () =>
-        tokenResponse(renewed, 'refresh-2')
+        tokenResponse(renewed, 'refresh-2'),
       )
       await vi.advanceTimersByTimeAsync(5_000)
 
       expect(states.at(-1)).toMatchObject({
         status: 'signed_in',
         userId: 'user-1',
-        workspaceId: 'ws-1'
+        workspaceId: 'ws-1',
       })
     })
 
@@ -689,7 +689,7 @@ describe('getWorkspaceToken', () => {
       const { bridge, env } = await signedIn(30)
       const signInRequests = env.fetchImpl.mock.calls.length
       env.fetchImpl.mockImplementation(
-        async () => new Response(null, { status: 503 })
+        async () => new Response(null, { status: 503 }),
       )
       await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBeNull()
 
@@ -703,31 +703,31 @@ describe('getWorkspaceToken', () => {
       const signInRequests = env.fetchImpl.mock.calls.length
       const renewed = accessToken({ sub: 'user-1', workspace_id: 'ws-1', n: 2 })
       env.fetchImpl.mockImplementation(
-        async () => new Response(null, { status: 503 })
+        async () => new Response(null, { status: 503 }),
       )
       await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBeNull()
       await vi.advanceTimersByTimeAsync(15_000)
 
       env.fetchImpl.mockImplementation(async () =>
-        tokenResponse(renewed, 'refresh-2', 30)
+        tokenResponse(renewed, 'refresh-2', 30),
       )
       await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBe(renewed)
 
       env.fetchImpl.mockImplementation(
-        async () => new Response(null, { status: 503 })
+        async () => new Response(null, { status: 503 }),
       )
       await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBeNull()
       await vi.advanceTimersByTimeAsync(60 * 60_000)
 
       expect(env.fetchImpl.mock.calls.length - signInRequests).toBe(
-        1 + 2 + 1 + 1 + 8
+        1 + 2 + 1 + 1 + 8,
       )
     })
 
     it('stops retrying once the refresh token turns out to be dead', async () => {
       const { bridge, env, states } = await signedIn(30)
       env.fetchImpl.mockImplementation(
-        async () => new Response(null, { status: 503 })
+        async () => new Response(null, { status: 503 }),
       )
       await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBeNull()
 
@@ -761,7 +761,7 @@ describe('signOut', () => {
       const revoked = revokedTokens(env)
       expect(revoked).toHaveLength(2)
       expect(revoked).toEqual(
-        expect.arrayContaining(['refresh-1', 'refresh-ws2'])
+        expect.arrayContaining(['refresh-1', 'refresh-ws2']),
       )
     })
   })
@@ -781,7 +781,7 @@ describe('signOut', () => {
     env.fetchImpl.mockImplementation(async (url) =>
       String(url) === `${ISSUER}/oauth/revoke`
         ? new Response(null)
-        : oauthError('invalid_grant')
+        : oauthError('invalid_grant'),
     )
 
     await expect(bridge.getWorkspaceToken('ws-2')).resolves.toBeNull()
@@ -806,7 +806,7 @@ describe('signOut', () => {
 const WS2_TOKEN = accessToken({
   sub: 'user-1',
   email: 'a@example.com',
-  workspace_id: 'ws-2'
+  workspace_id: 'ws-2',
 })
 
 async function signedInToBothWorkspaces(ws1ExpiresIn = 3600) {
@@ -814,10 +814,10 @@ async function signedInToBothWorkspaces(ws1ExpiresIn = 3600) {
   harness.page.url = 'http://127.0.0.1:8188/?code=code-2&state=state-2'
   harness.storage.setItem(
     PENDING_KEY,
-    JSON.stringify({ verifier: 'verifier-2', state: 'state-2' })
+    JSON.stringify({ verifier: 'verifier-2', state: 'state-2' }),
   )
   harness.env.fetchImpl.mockResolvedValueOnce(
-    tokenResponse(WS2_TOKEN, 'refresh-ws2')
+    tokenResponse(WS2_TOKEN, 'refresh-ws2'),
   )
   await harness.bridge.completeSignIn()
   harness.env.fetchImpl.mockClear()
@@ -831,7 +831,7 @@ describe('switchWorkspace', () => {
 
     await expect(bridge.switchWorkspace?.('ws-1')).resolves.toMatchObject({
       status: 'signed_in',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     expect(authorizeUrlOf(env)).toBeUndefined()
   })
@@ -850,7 +850,7 @@ describe('switchWorkspace', () => {
 
     await expect(bridge.switchWorkspace?.('ws-1')).resolves.toMatchObject({
       status: 'signed_in',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     expect(states.at(-1)).toMatchObject({ workspaceId: 'ws-1' })
     await expect(bridge.getWorkspaceToken('ws-1')).resolves.toBe(WS1_TOKEN)
@@ -864,11 +864,11 @@ describe('switchWorkspace', () => {
     env.fetchImpl.mockResolvedValueOnce(tokenResponse(WS1_TOKEN, 'refresh-3'))
 
     await expect(bridge.switchWorkspace?.('ws-1')).resolves.toMatchObject({
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     expect(formOf(env.fetchImpl.mock.calls[0][1])).toMatchObject({
       grant_type: 'refresh_token',
-      refresh_token: 'refresh-1'
+      refresh_token: 'refresh-1',
     })
     expect(authorizeUrlOf(env)).toBeUndefined()
   })
@@ -879,7 +879,7 @@ describe('switchWorkspace', () => {
       accessToken: WS1_TOKEN,
       refreshToken: 'refresh-1',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
 
     void bridge.switchWorkspace?.('ws-2')
@@ -890,28 +890,28 @@ describe('switchWorkspace', () => {
 
   it('stays signed out when sign-out lands while a switch is refreshing', async () => {
     const harness = setup('http://127.0.0.1:8188/?code=code-1&state=state-1', {
-      withRefreshLock: handOverLock()
+      withRefreshLock: handOverLock(),
     })
     const { bridge, env, tokens, clock, storage, page } = harness
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
     )
     env.fetchImpl.mockResolvedValueOnce(
-      tokenResponse(WS1_TOKEN, 'refresh-1', 30)
+      tokenResponse(WS1_TOKEN, 'refresh-1', 30),
     )
     await bridge.completeSignIn()
     page.url = 'http://127.0.0.1:8188/?code=code-2&state=state-2'
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-2', state: 'state-2' })
+      JSON.stringify({ verifier: 'verifier-2', state: 'state-2' }),
     )
     env.fetchImpl.mockResolvedValueOnce(tokenResponse(WS2_TOKEN, 'refresh-ws2'))
     await bridge.completeSignIn()
     clock.now += 60_000
     let answer: (response: Response) => void = () => {}
     env.fetchImpl.mockImplementation(
-      () => new Promise((resolve) => (answer = resolve))
+      () => new Promise((resolve) => (answer = resolve)),
     )
 
     const switching = bridge.switchWorkspace?.('ws-1')
@@ -932,7 +932,7 @@ describe('switchWorkspace', () => {
 
     await expect(bridge.switchWorkspace?.('ws-1')).resolves.toMatchObject({
       status: 'signed_in',
-      workspaceId: 'ws-2'
+      workspaceId: 'ws-2',
     })
     expect(authorizeUrlOf(env)).toBeUndefined()
   })
@@ -943,7 +943,7 @@ describe('switchWorkspace', () => {
       accessToken: accessToken({ sub: 'user-2', workspace_id: 'ws-2' }),
       refreshToken: 'refresh-other',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
 
     void bridge.switchWorkspace?.('ws-2')
@@ -958,13 +958,13 @@ describe('switchWorkspace', () => {
     page.url = 'http://127.0.0.1:8188/?code=code-3&state=state-3'
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-3', state: 'state-3' })
+      JSON.stringify({ verifier: 'verifier-3', state: 'state-3' }),
     )
     env.fetchImpl.mockResolvedValueOnce(
       tokenResponse(
         accessToken({ sub: 'user-2', workspace_id: 'ws-9' }),
-        'refresh-user-2'
-      )
+        'refresh-user-2',
+      ),
     )
 
     await bridge.completeSignIn()
@@ -973,12 +973,12 @@ describe('switchWorkspace', () => {
     expect(tokens.readWorkspace('ws-2')).toBeUndefined()
     await expect(bridge.getState()).resolves.toMatchObject({
       userId: 'user-2',
-      workspaceId: 'ws-9'
+      workspaceId: 'ws-9',
     })
     await vi.waitFor(() =>
       expect(revokedTokens(env)).toEqual(
-        expect.arrayContaining(['refresh-1', 'refresh-ws2'])
-      )
+        expect.arrayContaining(['refresh-1', 'refresh-ws2']),
+      ),
     )
     expect(revokedTokens(env)).not.toContain('refresh-user-2')
   })
@@ -990,7 +990,7 @@ describe('switchWorkspace', () => {
       accessToken: WS1_TOKEN,
       refreshToken: 'refresh-1',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
 
     const switching = bridge.switchWorkspace?.('ws-2')
@@ -1010,7 +1010,7 @@ describe('switchWorkspace', () => {
     }
 
     await expect(bridge.switchWorkspace?.('ws-1')).resolves.toMatchObject({
-      workspaceId: 'ws-2'
+      workspaceId: 'ws-2',
     })
     expect(states).toEqual([])
     expect(authorizeUrlOf(env)).toBeUndefined()
@@ -1028,8 +1028,8 @@ describe('switchWorkspace', () => {
       source: popup,
       data: {
         type: 'comfy-local-web-sign-in',
-        search: `?code=code-2&state=${encodeURIComponent(state)}`
-      }
+        search: `?code=code-2&state=${encodeURIComponent(state)}`,
+      },
     })
 
     await expect(switching).resolves.toEqual({ status: 'signed_out' })
@@ -1048,8 +1048,8 @@ describe('switchWorkspace', () => {
       source: popup,
       data: {
         type: 'comfy-local-web-sign-in',
-        search: `?code=code-2&state=${encodeURIComponent(state)}`
-      }
+        search: `?code=code-2&state=${encodeURIComponent(state)}`,
+      },
     })
     await vi.waitFor(() => expect(env.fetchImpl).toHaveBeenCalledOnce())
 
@@ -1067,7 +1067,7 @@ describe('switchWorkspace', () => {
       close() {
         popup.closed = true
       },
-      location: { href: 'about:blank' }
+      location: { href: 'about:blank' },
     }
     return popup
   }
@@ -1075,12 +1075,12 @@ describe('switchWorkspace', () => {
   it.for([
     {
       case: 'a switch consent popup is open',
-      start: (bridge: LocalWebAuthBridge) => bridge.switchWorkspace?.('ws-2')
+      start: (bridge: LocalWebAuthBridge) => bridge.switchWorkspace?.('ws-2'),
     },
     {
       case: 'a sign-in is still preparing its request',
-      start: (bridge: LocalWebAuthBridge) => bridge.requestSignIn()
-    }
+      start: (bridge: LocalWebAuthBridge) => bridge.requestSignIn(),
+    },
   ])(
     'gives a sign-in after sign-out its own popup when $case',
     async ({ start }) => {
@@ -1092,7 +1092,7 @@ describe('switchWorkspace', () => {
       await bridge.signOut()
       const signingIn = bridge.requestSignIn()
       await vi.waitFor(() =>
-        expect(second.location.href).toContain('/oauth/authorize')
+        expect(second.location.href).toContain('/oauth/authorize'),
       )
       const { state } = JSON.parse(storage.getItem(PENDING_KEY) ?? '')
       post({
@@ -1100,15 +1100,15 @@ describe('switchWorkspace', () => {
         source: second,
         data: {
           type: 'comfy-local-web-sign-in',
-          search: `?code=code-3&state=${encodeURIComponent(state)}`
-        }
+          search: `?code=code-3&state=${encodeURIComponent(state)}`,
+        },
       })
 
       expect(popup.closed).toBe(true)
       await expect(canceled).resolves.toEqual({ status: 'signed_out' })
       await expect(signingIn).resolves.toMatchObject({ status: 'signed_in' })
       expect(env.reportSignInFailure).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('forgets a kept workspace whose refresh is refused and asks for consent on the next click', async () => {
@@ -1118,7 +1118,7 @@ describe('switchWorkspace', () => {
 
     await expect(bridge.switchWorkspace?.('ws-1')).resolves.toMatchObject({
       status: 'signed_in',
-      workspaceId: 'ws-2'
+      workspaceId: 'ws-2',
     })
     expect(env.openPopup).not.toHaveBeenCalled()
     expect(tokens.readWorkspace('ws-1')).toBeUndefined()
@@ -1133,7 +1133,7 @@ describe('switchWorkspace', () => {
     clock.now += 60_000
     let answer: (response: Response) => void = () => {}
     env.fetchImpl.mockImplementationOnce(
-      () => new Promise((resolve) => (answer = resolve))
+      () => new Promise((resolve) => (answer = resolve)),
     )
     const switching = bridge.switchWorkspace?.('ws-1')
     await vi.waitFor(() => expect(env.fetchImpl).toHaveBeenCalledOnce())
@@ -1141,7 +1141,7 @@ describe('switchWorkspace', () => {
       accessToken: WS1_TOKEN,
       refreshToken: 'refresh-newer',
       expiresAt: clock.now + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     }
     tokens.writeWorkspace('ws-1', renewed)
 
@@ -1169,7 +1169,7 @@ function handOverLock(): LocalWebAuthEnvironment['withRefreshLock'] {
     const run = tail.then(task)
     tail = run.catch(() => undefined)
     return run.then(
-      (value) => new Promise<T>((resolve) => setTimeout(() => resolve(value)))
+      (value) => new Promise<T>((resolve) => setTimeout(() => resolve(value))),
     )
   }
 }
@@ -1195,14 +1195,14 @@ describe('across tabs sharing stored tokens', () => {
     const open = () =>
       setup(undefined, {
         tokens: createStorageTokenStore(shared, events),
-        withRefreshLock
+        withRefreshLock,
       })
     const first = open()
     first.tokens.write({
       accessToken: WS1_TOKEN,
       refreshToken: 'refresh-1',
       expiresAt: NOW + 30_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
     return { first, second: open(), events }
   }
@@ -1214,20 +1214,20 @@ describe('across tabs sharing stored tokens', () => {
       accessToken: WS2_TOKEN,
       refreshToken: 'refresh-ws2',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
 
     await expect(first.bridge.switchWorkspace?.('ws-2')).resolves.toMatchObject(
-      { workspaceId: 'ws-2' }
+      { workspaceId: 'ws-2' },
     )
     events.dispatchEvent(storageEvent(null))
 
     await expect(second.bridge.getState()).resolves.toMatchObject({
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     second.clock.now = NOW - 120_000
     await expect(second.bridge.getWorkspaceToken('ws-1')).resolves.toBe(
-      WS1_TOKEN
+      WS1_TOKEN,
     )
   })
 
@@ -1237,20 +1237,20 @@ describe('across tabs sharing stored tokens', () => {
     first.page.url = 'http://127.0.0.1:8188/?code=code-2&state=state-2'
     first.storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-2', state: 'state-2' })
+      JSON.stringify({ verifier: 'verifier-2', state: 'state-2' }),
     )
     first.env.fetchImpl.mockResolvedValueOnce(
-      tokenResponse(WS2_TOKEN, 'refresh-ws2')
+      tokenResponse(WS2_TOKEN, 'refresh-ws2'),
     )
 
     await first.bridge.completeSignIn()
     events.dispatchEvent(storageEvent(null))
 
     await expect(first.bridge.getState()).resolves.toMatchObject({
-      workspaceId: 'ws-2'
+      workspaceId: 'ws-2',
     })
     await expect(second.bridge.getState()).resolves.toMatchObject({
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
   })
 
@@ -1258,11 +1258,11 @@ describe('across tabs sharing stored tokens', () => {
     const { second } = tabs()
 
     await expect(second.bridge.getState()).resolves.toMatchObject({
-      status: 'signed_in'
+      status: 'signed_in',
     })
     second.clock.now = NOW - 120_000
     await expect(second.bridge.getWorkspaceToken('ws-1')).resolves.toBe(
-      WS1_TOKEN
+      WS1_TOKEN,
     )
     expect(second.env.fetchImpl).not.toHaveBeenCalled()
   })
@@ -1271,15 +1271,15 @@ describe('across tabs sharing stored tokens', () => {
     const { first, second } = tabs()
     const renewed = accessToken({ sub: 'user-1', workspace_id: 'ws-1', n: 2 })
     first.env.fetchImpl.mockImplementation(async () =>
-      tokenResponse(renewed, 'refresh-2')
+      tokenResponse(renewed, 'refresh-2'),
     )
     second.env.fetchImpl.mockImplementation(async () =>
-      oauthError('invalid_grant')
+      oauthError('invalid_grant'),
     )
 
     const tokens = await Promise.all([
       first.bridge.getWorkspaceToken('ws-1'),
-      second.bridge.getWorkspaceToken('ws-1')
+      second.bridge.getWorkspaceToken('ws-1'),
     ])
 
     expect(tokens).toEqual([renewed, renewed])
@@ -1292,7 +1292,7 @@ describe('across tabs sharing stored tokens', () => {
     const { first, second } = tabs()
     let answer: (response: Response) => void = () => {}
     first.env.fetchImpl.mockImplementation(
-      () => new Promise((resolve) => (answer = resolve))
+      () => new Promise((resolve) => (answer = resolve)),
     )
     const refresh = first.bridge.getWorkspaceToken('ws-1')
     await vi.waitFor(() => expect(first.env.fetchImpl).toHaveBeenCalledOnce())
@@ -1314,7 +1314,7 @@ describe('across tabs sharing stored tokens', () => {
     const open = () =>
       setup(undefined, {
         tokens: createStorageTokenStore(shared, events),
-        withRefreshLock
+        withRefreshLock,
       })
     const switching = open()
     const signingOut = open()
@@ -1322,7 +1322,7 @@ describe('across tabs sharing stored tokens', () => {
       accessToken: WS1_TOKEN,
       refreshToken: 'refresh-1',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
 
     const switched = switching.bridge.switchWorkspace?.('ws-2')
@@ -1340,7 +1340,7 @@ describe('across tabs sharing stored tokens', () => {
       accessToken: WS2_TOKEN,
       refreshToken: 'refresh-ws2',
       expiresAt: NOW + 3_600_000,
-      scope: 'comfy-cloud:user:read'
+      scope: 'comfy-cloud:user:read',
     })
 
     await expect(bridge.getState()).resolves.toEqual({ status: 'signed_out' })
@@ -1351,17 +1351,17 @@ describe('across tabs sharing stored tokens', () => {
     const memory = createMemoryTokenStore()
     const { bridge, env, storage } = setup(
       'http://127.0.0.1:8188/?code=code-1&state=state-1',
-      { tokens: { ...memory, writeWorkspace: () => false } }
+      { tokens: { ...memory, writeWorkspace: () => false } },
     )
     storage.setItem(
       PENDING_KEY,
-      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' })
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1' }),
     )
     env.fetchImpl.mockResolvedValueOnce(tokenResponse(WS1_TOKEN, 'refresh-1'))
 
     await expect(bridge.completeSignIn()).resolves.toEqual({
       kind: 'failed',
-      reason: 'storage-unavailable'
+      reason: 'storage-unavailable',
     })
     expect(memory.read()).toBeUndefined()
   })
@@ -1369,11 +1369,11 @@ describe('across tabs sharing stored tokens', () => {
   it('signs this tab out when another tab forgets the workspace it is on', async () => {
     const { first, second, events } = tabs()
     await expect(second.bridge.getState()).resolves.toMatchObject({
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     first.storage.setItem(TAB_WORKSPACE_KEY, 'ws-2')
     const kept = first.tokens.readWorkspace('ws-1')
-    if (!kept) throw new Error('ws-1 tokens were not kept')
+    assert.exists(kept, 'ws-1 tokens were not kept')
 
     first.tokens.forgetWorkspace('ws-1', kept)
     events.dispatchEvent(storageEvent('Comfy.LocalWebSignIn.WorkspaceTokens'))
@@ -1386,7 +1386,7 @@ describe('across tabs sharing stored tokens', () => {
 
     await first.bridge.signOut()
     events.dispatchEvent(
-      Object.assign(new Event('storage'), { key: LOCAL_WEB_TOKENS_KEY })
+      Object.assign(new Event('storage'), { key: LOCAL_WEB_TOKENS_KEY }),
     )
 
     expect(second.states).toEqual([{ status: 'signed_out' }])

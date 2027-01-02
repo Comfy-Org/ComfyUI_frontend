@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 const TEST_FIXTURE_PATH_MARKERS = [
   'browser_tests/fixtures/',
   '/__fixtures__/',
-  'ui-mock-assets'
+  'ui-mock-assets',
 ] as const
 
 /**
@@ -29,14 +29,15 @@ const TEXT_ASSET_EXTENSIONS = new Set([
   '.html',
   '.json',
   '.css',
-  '.map'
+  '.map',
 ])
 /** Sourcemaps carry the gate's own source, which would count as a second gate. */
 const EXECUTABLE_ASSET_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.html'])
 
 const GATE_BODIES = {
   nonCloud: /^return\s*(?:false|!1)\s*;?$/,
-  cloud: /^return\s*!useDeploymentPickStore\(\)\.bootDeployment\s*;?$/
+  cloud:
+    /^return\s*!useDeploymentPickStore\(\)\.bootDeployment\s*&&\s*!isSignedOutPreview\(\)\s*&&\s*useFeatureFlags\(\)\.flags\.assetsEnabled\s*;?$/,
 } as const
 
 function artifactFiles(directory: string): string[] {
@@ -88,7 +89,7 @@ function assetApiGates(chunks: ReadonlyArray<string>): string {
       `Expected one widget asset-picker gate in the build, found ${gates.length}. ` +
         'The gate is located by its declared name, which survives minification ' +
         'only while rolldown output.keepNames is set: check that flag, and ' +
-        'that the gate was not renamed, inlined, or duplicated across chunks.'
+        'that the gate was not renamed, inlined, or duplicated across chunks.',
     )
   }
 
@@ -97,7 +98,7 @@ function assetApiGates(chunks: ReadonlyArray<string>): string {
 
 export function assertWidgetAssetPickerGate(
   chunks: ReadonlyArray<string>,
-  distribution: string
+  distribution: string,
 ): void {
   if (!DISTRIBUTIONS.includes(distribution as (typeof DISTRIBUTIONS)[number])) {
     throw new Error(`Unsupported distribution: ${distribution}`)
@@ -109,7 +110,7 @@ export function assertWidgetAssetPickerGate(
 
   if (!expected.test(body)) {
     throw new Error(
-      `Built widget asset-picker gate is invalid for ${distribution}:\n${gate.trim()}`
+      `Built widget asset-picker gate is invalid for ${distribution}:\n${gate.trim()}`,
     )
   }
 }
@@ -117,7 +118,7 @@ export function assertWidgetAssetPickerGate(
 export function assertBuildProvenance(
   manifest: string,
   expectedCommit: string,
-  expectedDistribution: string
+  expectedDistribution: string,
 ): void {
   const parsed: unknown = JSON.parse(manifest)
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -126,12 +127,12 @@ export function assertBuildProvenance(
   const build = parsed as Record<string, unknown>
   if (build.commit !== expectedCommit) {
     throw new Error(
-      `Build does not contain expected frontend commit ${expectedCommit}, found ${String(build.commit)}`
+      `Build does not contain expected frontend commit ${expectedCommit}, found ${String(build.commit)}`,
     )
   }
   if (build.distribution !== expectedDistribution) {
     throw new Error(
-      `Build distribution is ${String(build.distribution)}, expected ${expectedDistribution}`
+      `Build distribution is ${String(build.distribution)}, expected ${expectedDistribution}`,
     )
   }
 }
@@ -146,7 +147,7 @@ function sourcemapSources(mapSource: string): string[] {
       Array.isArray((parsed as { sources?: unknown }).sources)
     ) {
       return (parsed as { sources: unknown[] }).sources.filter(
-        (source): source is string => typeof source === 'string'
+        (source): source is string => typeof source === 'string',
       )
     }
   } catch {
@@ -158,7 +159,7 @@ function sourcemapSources(mapSource: string): string[] {
 
 export function assertNoTestFixtures(
   chunks: ReadonlyArray<string>,
-  sourcemapSourcePaths: ReadonlyArray<string> = []
+  sourcemapSourcePaths: ReadonlyArray<string> = [],
 ): void {
   for (const marker of TEST_FIXTURE_PATH_MARKERS) {
     if (sourcemapSourcePaths.some((source) => source.includes(marker))) {
@@ -167,7 +168,7 @@ export function assertNoTestFixtures(
   }
   if (chunks.some((chunk) => chunk.includes(TEST_FIXTURE_SENTINEL))) {
     throw new Error(
-      `Build contains test fixture marker: ${TEST_FIXTURE_SENTINEL}`
+      `Build contains test fixture marker: ${TEST_FIXTURE_SENTINEL}`,
     )
   }
 }
@@ -189,7 +190,7 @@ export function checkAssetsFlagArtifact(directory = 'dist'): void {
   assertBuildProvenance(
     readFileSync(join(directory, 'build-manifest.json'), 'utf8'),
     expectedCommit,
-    expectedDistribution
+    expectedDistribution,
   )
 
   const textAssets = artifactFiles(directory)
@@ -199,7 +200,7 @@ export function checkAssetsFlagArtifact(directory = 'dist'): void {
     throw new Error(
       'No sourcemap in the artifact. Every fixture marker except the ' +
         'sentinel is a module path, which survives only in a .map, so this ' +
-        'scan would silently cover almost nothing. Build with sourcemaps.'
+        'scan would silently cover almost nothing. Build with sourcemaps.',
     )
   }
   const chunks = textAssets.map(({ source }) => source)

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { debounce } from 'es-toolkit/compat'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -13,25 +13,25 @@ import PackEnableToggle from './PackEnableToggle.vue'
 
 vi.mock(import('es-toolkit/compat'), { spy: true })
 vi.mocked(debounce).mockImplementation((fn) =>
-  Object.assign(fn, { cancel: vi.fn(), flush: vi.fn() })
+  Object.assign(fn, { cancel: vi.fn(), flush: vi.fn() }),
 )
 
 const {
   acknowledgmentState,
   mockMarkConflictsAsSeen,
   mockShowImportFailedDialog,
-  mockShowNodeConflictDialog
+  mockShowNodeConflictDialog,
 } = vi.hoisted(() => ({
   acknowledgmentState: {
     value: {
       modal_dismissed: false,
       red_dot_dismissed: false,
-      warning_banner_dismissed: false
-    }
+      warning_banner_dismissed: false,
+    },
   },
   mockMarkConflictsAsSeen: vi.fn(),
   mockShowImportFailedDialog: vi.fn(),
-  mockShowNodeConflictDialog: vi.fn()
+  mockShowNodeConflictDialog: vi.fn(),
 }))
 
 vi.mock<unknown>(
@@ -40,9 +40,9 @@ vi.mock<unknown>(
   () => ({
     useConflictAcknowledgment: () => ({
       acknowledgmentState,
-      markConflictsAsSeen: mockMarkConflictsAsSeen
-    })
-  })
+      markConflictsAsSeen: mockMarkConflictsAsSeen,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -50,17 +50,17 @@ vi.mock<unknown>(
 
   () => ({
     useImportFailedDetection: () => ({
-      showImportFailedDialog: mockShowImportFailedDialog
-    })
-  })
+      showImportFailedDialog: mockShowImportFailedDialog,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/composables/dialogs/useNodeConflictDialog'),
 
   () => ({
-    useNodeConflictDialog: () => ({ show: mockShowNodeConflictDialog })
-  })
+    useNodeConflictDialog: () => ({ show: mockShowNodeConflictDialog }),
+  }),
 )
 
 const mockNodePack = {
@@ -68,8 +68,8 @@ const mockNodePack = {
   name: 'Test Pack',
   latest_version: {
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 let mockGetConflictsForPackageByID: ReturnType<
@@ -83,11 +83,11 @@ describe('PackEnableToggle', () => {
 
   beforeEach(() => {
     vi.mocked(debounce).mockImplementation((fn) =>
-      Object.assign(fn, { cancel: vi.fn(), flush: vi.fn() })
+      Object.assign(fn, { cancel: vi.fn(), flush: vi.fn() }),
     )
     mockGetConflictsForPackageByID = vi.fn()
     Object.assign(useConflictDetectionStore(), {
-      getConflictsForPackageByID: mockGetConflictsForPackageByID
+      getConflictsForPackageByID: mockGetConflictsForPackageByID,
     })
     vi.mocked(useComfyManagerStore().enablePack)
       .mockReset()
@@ -101,7 +101,7 @@ describe('PackEnableToggle', () => {
 
   function renderComponent({
     props = {},
-    installedPacks = {}
+    installedPacks = {},
   }: {
     props?: Record<string, unknown>
     installedPacks?: ReturnType<typeof useComfyManagerStore>['installedPacks']
@@ -109,7 +109,7 @@ describe('PackEnableToggle', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
 
     useComfyManagerStore().installedPacks = installedPacks
@@ -117,11 +117,11 @@ describe('PackEnableToggle', () => {
     return render(PackEnableToggle, {
       props: {
         nodePack: mockNodePack,
-        ...props
+        ...props,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
   }
 
@@ -130,7 +130,7 @@ describe('PackEnableToggle', () => {
     renderComponent()
 
     expect(
-      screen.getByRole('switch', { name: 'Enable or disable pack' })
+      screen.getByRole('switch', { name: 'Enable or disable pack' }),
     ).toBeInTheDocument()
   })
 
@@ -139,7 +139,7 @@ describe('PackEnableToggle', () => {
     renderComponent()
 
     expect(useComfyManagerStore().isPackEnabled).toHaveBeenCalledWith(
-      mockNodePack.id
+      mockNodePack.id,
     )
   })
 
@@ -166,8 +166,8 @@ describe('PackEnableToggle', () => {
     expect(useComfyManagerStore().enablePack).toHaveBeenCalledWith(
       expect.objectContaining({
         id: mockNodePack.id,
-        version: mockNodePack.latest_version.version
-      })
+        version: mockNodePack.latest_version.version,
+      }),
     )
   })
 
@@ -180,8 +180,8 @@ describe('PackEnableToggle', () => {
     expect(useComfyManagerStore().disablePack).toHaveBeenCalledWith(
       expect.objectContaining({
         id: mockNodePack.id,
-        version: mockNodePack.latest_version.version
-      })
+        version: mockNodePack.latest_version.version,
+      }),
     )
   })
 
@@ -214,10 +214,10 @@ describe('PackEnableToggle', () => {
         {
           type: 'comfyui_version',
           current_value: '1.0.0',
-          required_value: '2.0.0'
-        }
+          required_value: '2.0.0',
+        },
       ],
-      is_compatible: false
+      is_compatible: false,
     })
     vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
     renderComponent()
@@ -244,10 +244,10 @@ describe('PackEnableToggle', () => {
           {
             type: 'import_failed',
             current_value: 'installed',
-            required_value: 'error message'
-          }
+            required_value: 'error message',
+          },
         ],
-        is_compatible: false
+        is_compatible: false,
       })
       vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
       renderComponent()
@@ -255,7 +255,7 @@ describe('PackEnableToggle', () => {
       const warningButton = screen.getByRole('button', { name: warningLabel })
       await user.hover(warningButton)
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-        warningLabel
+        warningLabel,
       )
       await user.click(warningButton)
 
@@ -268,7 +268,7 @@ describe('PackEnableToggle', () => {
       renderComponent()
 
       expect(
-        screen.queryByRole('button', { name: warningLabel })
+        screen.queryByRole('button', { name: warningLabel }),
       ).not.toBeInTheDocument()
     })
   })

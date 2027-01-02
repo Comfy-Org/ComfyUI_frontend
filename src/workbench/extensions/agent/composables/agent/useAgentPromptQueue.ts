@@ -1,6 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 
+import { paymentRefusalReporting } from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { PromptQueueItem } from '@/workbench/extensions/agent/stores/agent/promptQueueState'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
@@ -10,41 +11,52 @@ type QueueSendResult =
   | void
   | boolean
   | 'deferred'
-  | Promise<void | boolean | 'deferred'>
+  | 'withdrawn'
+  | Promise<void | boolean | 'deferred' | 'withdrawn'>
 
 export function useAgentPromptQueue(options: {
   isBusy: () => boolean
   submitDraft: (
     text: string,
     attachments: ComposerAttachment[],
-    references?: WorkflowReference[]
+    references?: WorkflowReference[],
   ) => QueueSendResult
   sendItem: (item: PromptQueueItem) => QueueSendResult
   deferCapture: () => void
 }) {
   const queue = useAgentPromptQueueStore()
   let pumping = false
-  let pumpingId: string | null = null
   let pumpRequested = false
+
+  type SettledSend =
+    | { kind: 'deferred'; id: string }
+    | { kind: 'withdrawn'; id: string }
 
   async function settleStartedSend(
     id: string,
-    submitted: QueueSendResult
-  ): Promise<string | null> {
-    let sent: void | boolean | 'deferred'
+    submitted: QueueSendResult,
+  ): Promise<SettledSend | null> {
+    let sent: void | boolean | 'deferred' | 'withdrawn'
     try {
       sent = await submitted
     } catch (error) {
       queue.finish(id)
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_send_message_failed'
-      })
+      reportError(
+        error,
+        paymentRefusalReporting(error) ?? {
+          surface: 'agent',
+          errorType: 'agent_send_message_failed',
+        },
+      )
       return null
     }
     if (sent === 'deferred') {
       queue.release(id)
-      return id
+      return { kind: 'deferred', id }
+    }
+    if (sent === 'withdrawn') {
+      queue.withdraw(id)
+      return { kind: 'withdrawn', id }
     }
     if (sent === false) {
       const wasActive = queue.runningId === id
@@ -67,40 +79,50 @@ export function useAgentPromptQueue(options: {
     const next = currentNextItem()
     if (!next) return
     pumping = true
-    pumpingId = next.id
     queue.begin(next.id)
-    let deferredId: string | null = null
+    queue.markDispatching(next.id, true)
+    let settled: SettledSend | null = null
     try {
-      deferredId = await settleStartedSend(next.id, options.sendItem(next))
+      settled = await settleStartedSend(next.id, options.sendItem(next))
     } finally {
-      pumpingId = null
+      queue.markDispatching(next.id, false)
       pumping = false
     }
     if (pumpRequested) {
       pumpRequested = false
-      if (deferredId === null) await settleActiveAndPump()
-      else if (currentNextItem()?.id !== deferredId) await pump()
+      const declinedInThisChat =
+        settled?.kind === 'withdrawn' && queue.hasItem(settled.id)
+      if (declinedInThisChat) return
+      if (settled === null) await settleActiveAndPump()
+      else if (
+        settled.kind === 'deferred' &&
+        currentNextItem()?.id !== settled.id
+      )
+        await pump()
+      else if (settled.kind === 'withdrawn') await pump()
     }
   }
 
   async function settleActiveAndPump(): Promise<void> {
     if (options.isBusy()) return
-    if (queue.runningId && queue.runningId !== pumpingId)
+    if (queue.runningId && !queue.isDispatching(queue.runningId))
       queue.finish(queue.runningId)
     await pump()
   }
+
+  queue.onDispatchFailed(() => void pump())
 
   watch(
     () => queue.editingId,
     (editingId, previous) => {
       if (previous !== null && editingId === null) void pump()
-    }
+    },
   )
 
   function handleComposerSend(
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[] = []
+    references: WorkflowReference[] = [],
   ): void {
     if (queue.editingId) {
       queue.submitEdit(text, attachments, references)
@@ -116,7 +138,7 @@ export function useAgentPromptQueue(options: {
       queue.begin(item.id)
       void settleStartedSend(
         item.id,
-        options.submitDraft(text, attachments, references)
+        options.submitDraft(text, attachments, references),
       )
       return
     }

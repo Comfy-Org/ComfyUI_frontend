@@ -8,7 +8,7 @@ export interface ContentEntry extends Size2D {
 export interface ContentStore {
   register(
     canvas: HTMLCanvasElement,
-    opts?: { id?: string; uploadedUrl?: string }
+    opts?: { id?: string; uploadedUrl?: string },
   ): string
   get(id: string): ContentEntry | undefined
   has(id: string): boolean

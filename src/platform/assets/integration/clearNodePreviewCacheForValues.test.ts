@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-
 import {
   clearNodePreviewCacheForValues,
   createDeletedValueMatcher,
-  findNodesReferencingValues
+  findNodesReferencingValues,
 } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
 
 type MockWidget = { name: string; value: unknown }
@@ -31,13 +30,13 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 7,
       widgets: [{ name: 'image', value: 'foo.png' }],
       imgs: [{ src: 'blob:stale' }],
-      graph: { setDirtyCanvas: setDirty }
+      graph: { setDirtyCanvas: setDirty },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([node]),
       new Set(['foo.png']),
-      remove
+      remove,
     )
 
     expect(node.imgs).toBeUndefined()
@@ -52,13 +51,13 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 8,
       widgets: [{ name: 'image', value: 'unrelated.png' }],
       imgs: [{ src: 'blob:keep' }],
-      graph: { setDirtyCanvas: setDirty }
+      graph: { setDirtyCanvas: setDirty },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([node]),
       new Set(['foo.png']),
-      remove
+      remove,
     )
 
     expect(node.imgs).toEqual([{ src: 'blob:keep' }])
@@ -73,7 +72,7 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 9,
       widgets: [{ name: 'image', value: 'foo.png' }],
       imgs: [{ src: 'blob:keep' }],
-      graph: { setDirtyCanvas: setDirty }
+      graph: { setDirtyCanvas: setDirty },
     }
 
     clearNodePreviewCacheForValues(makeGraph([node]), new Set(), remove)
@@ -89,13 +88,13 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 12,
       widgets: [{ name: 'image', value: 'foo.png [output]' }],
       imgs: [{ src: 'blob:stale' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([node]),
       new Set(['foo.png [output]']),
-      remove
+      remove,
     )
 
     expect(node.imgs).toBeUndefined()
@@ -108,13 +107,13 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 13,
       widgets: [{ name: 'image', value: 'sub/foo.png [output]' }],
       imgs: [{ src: 'blob:stale' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([node]),
       new Set(['sub/foo.png [output]']),
-      remove
+      remove,
     )
 
     expect(node.imgs).toBeUndefined()
@@ -127,19 +126,19 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 1,
       widgets: [{ name: 'image', value: 'foo.png' }],
       imgs: [{ src: 'blob:input' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
     const outputNode: MockNode = {
       id: 2,
       widgets: [{ name: 'image', value: 'foo.png [output]' }],
       imgs: [{ src: 'blob:output' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([inputNode, outputNode]),
       new Set(['foo.png']),
-      remove
+      remove,
     )
 
     expect(inputNode.imgs).toBeUndefined()
@@ -154,13 +153,13 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 15,
       widgets: [{ name: 'video', value: 'clip.mp4' }],
       videoContainer: { foo: 'bar' },
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([node]),
       new Set(['clip.mp4']),
-      remove
+      remove,
     )
 
     expect(node.videoContainer).toBeUndefined()
@@ -173,16 +172,16 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 10,
       widgets: [
         { name: 'seed', value: 42 },
-        { name: 'video', value: 'clip.mp4' }
+        { name: 'video', value: 'clip.mp4' },
       ],
       imgs: [{ src: 'blob:videostale' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearNodePreviewCacheForValues(
       makeGraph([node]),
       new Set(['clip.mp4']),
-      remove
+      remove,
     )
 
     expect(node.imgs).toBeUndefined()
@@ -194,20 +193,20 @@ describe('FE-230 clearNodePreviewCacheForValues', () => {
       id: 100,
       widgets: [{ name: 'image', value: 'nested.png [output]' }],
       imgs: [{ src: 'blob:nested' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
     const wrapper: MockNode = {
       id: 50,
       widgets: [],
       isSubgraphNode: () => true,
-      subgraph: { nodes: [inner] }
+      subgraph: { nodes: [inner] },
     }
     const remove = vi.fn()
 
     clearNodePreviewCacheForValues(
       makeGraph([wrapper]),
       new Set(['nested.png [output]']),
-      remove
+      remove,
     )
 
     expect(inner.imgs).toBeUndefined()
@@ -219,18 +218,18 @@ describe('FE-230 findNodesReferencingValues', () => {
   it('skips subgraph wrapper nodes (only their interior nodes match)', () => {
     const inner: MockNode = {
       id: 100,
-      widgets: [{ name: 'image', value: 'foo.png' }]
+      widgets: [{ name: 'image', value: 'foo.png' }],
     }
     const wrapper: MockNode = {
       id: 50,
       widgets: [{ name: 'image', value: 'foo.png' }],
       isSubgraphNode: () => true,
-      subgraph: { nodes: [inner] }
+      subgraph: { nodes: [inner] },
     }
 
     const matches = findNodesReferencingValues(
       makeGraph([wrapper]),
-      new Set(['foo.png'])
+      new Set(['foo.png']),
     )
 
     expect(matches).toEqual([inner])
@@ -256,14 +255,14 @@ describe('createDeletedValueMatcher', () => {
     ['a.png [temp] [temp]', 'a.png [temp]', false],
     ['a.png [temp] [temp]', 'a.png [temp][TEMP]', true],
     ['[input]', '', false],
-    ['[temp]', '', false]
+    ['[temp]', '', false],
   ] as const)(
     'deleting %j matches %j: %s',
     ([deletedValue, widgetValue, expected]) => {
       const isDeleted = createDeletedValueMatcher(new Set([deletedValue]))
 
       expect(isDeleted(widgetValue)).toBe(expected)
-    }
+    },
   )
 
   it('rejects a deleted name followed by a long whitespace run', () => {

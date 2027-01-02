@@ -1,24 +1,23 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import type { BrowserContext, CDPSession, Page } from '@playwright/test'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
 import { PerformanceHelper } from '@e2e/fixtures/helpers/PerformanceHelper'
+import type { BrowserContext, CDPSession, Page } from '@playwright/test'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 async function createInitializedHarness() {
   const send = vi.fn(async () => ({ metrics: [] }))
   const detach = vi.fn(async () => {})
   const cdp = fromPartial<CDPSession>({ send, detach })
   const context = fromPartial<BrowserContext>({
-    newCDPSession: vi.fn(async () => cdp)
+    newCDPSession: vi.fn(async () => cdp),
   })
   const page = fromPartial<Page>({
     context: () => context,
     evaluate: vi.fn(async (callback: () => unknown) => callback()),
-    isClosed: () => false
+    isClosed: () => false,
   })
   window.__perfLongtaskState = {
     observer: fromPartial<PerformanceObserver>({ takeRecords: () => [] }),
-    tbtMs: 0
+    tbtMs: 0,
   }
   const helper = new PerformanceHelper(page)
   await helper.init()
@@ -72,7 +71,7 @@ describe('PerformanceHelper', () => {
     void timedOutStart.catch(() => {})
     await vi.advanceTimersByTimeAsync(1_000)
     await expect(timedOutStart).rejects.toThrow(
-      'Timed out waiting for the initial animation frame'
+      'Timed out waiting for the initial animation frame',
     )
 
     await helper.startMeasuring()

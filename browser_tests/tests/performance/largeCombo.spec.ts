@@ -1,7 +1,7 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   largeLoraComboTest as test,
-  loraCombo
+  loraCombo,
 } from '@e2e/fixtures/largeLoraComboFixture'
 import { recordMeasurement } from '@e2e/fixtures/utils/perfReporter'
 

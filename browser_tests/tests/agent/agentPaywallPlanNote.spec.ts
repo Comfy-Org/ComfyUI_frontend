@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import {
   AGENT_NO_FUNDS_ERROR,
-  NEVER_SUBSCRIBED_BILLING_STATUS
+  NEVER_SUBSCRIBED_BILLING_STATUS,
 } from '@e2e/fixtures/data/agent/agentPaywallPlanNote'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 agentTest.describe(
   'Agent paywall for an account without a plan',
@@ -18,12 +17,12 @@ agentTest.describe(
   () => {
     agentTest.beforeEach(async ({ page, agentPanel }) => {
       await page.route('**/api/billing/status', (route) =>
-        route.fulfill(jsonRoute(NEVER_SUBSCRIBED_BILLING_STATUS))
+        route.fulfill(jsonRoute(NEVER_SUBSCRIBED_BILLING_STATUS)),
       )
       await page.route('**/api/agent/threads/*/messages', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ ...jsonRoute(AGENT_NO_FUNDS_ERROR), status: 402 })
-          : route.fallback()
+          : route.fallback(),
       )
       await page.reload()
       await waitForCloudApp(page)
@@ -46,20 +45,20 @@ agentTest.describe(
         await expect(card).toBeVisible()
         await expect(
           card.getByRole('button', {
-            name: enMessages.agent.paywall.addCredits
-          })
+            name: enMessages.agent.paywall.addCredits,
+          }),
         ).toBeVisible()
         await expect(
           card.getByRole('button', {
             name: enMessages.agent.paywall.subscribe,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
         await expect(card.getByTestId('agent-paywall-plan-note')).toHaveText(
-          enMessages.credits.topUp.planRequiredSubscribe
+          enMessages.credits.topUp.planRequiredSubscribe,
         )
         await expectElementScreenshot(card, 'agent-paywall-plan-note.png')
-      }
+      },
     )
-  }
+  },
 )

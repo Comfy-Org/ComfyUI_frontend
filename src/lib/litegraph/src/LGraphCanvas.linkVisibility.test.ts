@@ -1,33 +1,42 @@
+import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { i18n, loadLocale } from '@/i18n'
-import type {
-  CanvasPointerEvent,
-  LGraphCanvas
-} from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
+import {
+  nameFieldValue,
+  submitNameField,
+} from '@/core/graph/namedOutputs/nameField'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import {
   clearLinkBadgeHitAreas,
   collapseLinkBadgeStacks,
   drawHiddenLinkBadges,
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
-  queryLinkBadgeHitAtPoint
+  queryLinkBadgeHitAtPoint,
 } from '@/lib/litegraph/src/canvas/linkBadges'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import type {
+  CanvasPointerEvent,
+  IContextMenuValue,
+  LGraphCanvas,
+} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
-import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
+import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 function createLinkedNodes(graph: LGraph): LLink {
   const source = new LGraphNode('Source')
@@ -49,11 +58,23 @@ function createFixture() {
       measureText: vi.fn().mockReturnValue({ width: 50 }),
       getTransform: vi
         .fn()
-        .mockReturnValue({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
-    })
+        .mockReturnValue({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    }),
   )
   const link = createLinkedNodes(graph)
   return { graph, canvas, link }
+}
+
+type ShowMenu = NonNullable<typeof graphMenuHooks.showMenu>
+
+function addNodeItemOf(showMenu: ReturnType<typeof vi.fn<ShowMenu>>) {
+  const [values] = showMenu.mock.calls[0]
+  const item = values.find(
+    (value): value is IContextMenuValue =>
+      typeof value === 'object' && value?.content === 'Add Node',
+  )
+  assert(item)
+  return item
 }
 
 describe('LGraphCanvas link visibility interactions', () => {
@@ -69,19 +90,19 @@ describe('LGraphCanvas link visibility interactions', () => {
     expect(menu.mock.calls[0][0]).toEqual([
       { content: 'Hide Link', value: 'Hide Link' },
       null,
-      'Add Node',
+      expect.objectContaining({ content: 'Add Node', has_submenu: true }),
       'Add Reroute',
       null,
       'Delete',
-      null
+      null,
     ])
     void menu.mock.calls[0][1]?.callback?.({
       content: 'Hide Link',
-      value: 'Hide Link'
+      value: 'Hide Link',
     })
     expect(
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
-        ?.hidden
+        ?.hidden,
     ).toBe(true)
 
     canvas.showLinkMenu(link, event)
@@ -90,18 +111,18 @@ describe('LGraphCanvas link visibility interactions', () => {
       { content: 'Rename', value: 'Rename' },
       { content: 'Show Link', value: 'Show Link' },
       null,
-      'Add Node',
+      expect.objectContaining({ content: 'Add Node', has_submenu: true }),
       null,
       'Delete',
-      null
+      null,
     ])
     void menu.mock.calls[1][1]?.callback?.({
       content: 'Show Link',
-      value: 'Show Link'
+      value: 'Show Link',
     })
     expect(
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
-        ?.hidden
+        ?.hidden,
     ).toBeFalsy()
   })
 
@@ -116,6 +137,9 @@ describe('LGraphCanvas link visibility interactions', () => {
       otherTarget.addInput('in', 'MODEL')
       graph.add(otherTarget)
       const sibling = createTestLink(graph, source, 0, otherTarget, 0)
+      setSlotMenuSource(canvas, (slotGraph, target) =>
+        getSlotLinkCanvasMenu(canvas, slotGraph, target, vi.fn()),
+      )
       const menu = vi
         .spyOn(LiteGraph, 'ContextMenu')
         .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
@@ -123,7 +147,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         [link.id, sibling.id].filter(
           (id) =>
             useLinkPresentationStore().getPresentation(graphScopeOf(graph), id)
-              ?.hidden
+              ?.hidden,
         )
       return { graph, canvas, source, target, link, sibling, menu, hiddenIds }
     }
@@ -133,16 +157,64 @@ describe('LGraphCanvas link visibility interactions', () => {
       node: LGraphNode,
       menu: ReturnType<typeof vi.spyOn<typeof LiteGraph, 'ContextMenu'>>,
       slot: IFoundSlot,
-      content: string
+      content: string,
     ) {
       vi.spyOn(node, 'getSlotInPosition').mockReturnValue(slot)
       canvas.processContextMenu(node, event)
       const item = menu.mock.lastCall?.[0].find(
-        (option) => typeof option === 'object' && option?.content === content
+        (option) => typeof option === 'object' && option?.content === content,
       )
       assert(typeof item === 'object' && item)
       void item.callback?.call(fromPartial({}))
     }
+
+    it('keeps the original slot entries above the link entries', () => {
+      const { canvas, source, menu } = createFanOut()
+      vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        output: source.outputs[0],
+        link_pos: [0, 0],
+      })
+
+      canvas.processContextMenu(source, event)
+
+      expect(
+        menu.mock.lastCall?.[0].map((option) =>
+          typeof option === 'object' && option ? option.content : option,
+        ),
+      ).toEqual([
+        'Disconnect Links',
+        'Rename Slot',
+        null,
+        'Go to a linked node',
+        'Hide Links',
+        'Name Output',
+        'Connect to Input',
+        'Make Setter',
+        'Remove Name',
+      ])
+    })
+
+    it('opens on the link entries without a separator when the slot has no original entries', () => {
+      const { graph, canvas, menu } = createFanOut()
+      const lone = new LGraphNode('Lone target')
+      lone.addInput('in', 'MODEL')
+      lone.inputs[0].nameLocked = true
+      graph.add(lone)
+      vi.spyOn(lone, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        input: lone.inputs[0],
+        link_pos: [0, 0],
+      })
+
+      canvas.processContextMenu(lone, event)
+
+      expect(
+        menu.mock.lastCall?.[0].map((option) =>
+          typeof option === 'object' && option ? option.content : option,
+        ),
+      ).toEqual(['Connect to Named Output'])
+    })
 
     it('hides every link leaving an output slot', () => {
       const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
@@ -152,7 +224,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         source,
         menu,
         { slot: 0, output: source.outputs[0], link_pos: [0, 0] },
-        'Hide Links'
+        'Hide Links',
       )
 
       expect(hiddenIds()).toEqual([link.id, sibling.id])
@@ -166,7 +238,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         target,
         menu,
         { slot: 0, input: target.inputs[0], link_pos: [0, 0] },
-        'Hide Link'
+        'Hide Link',
       )
 
       expect(hiddenIds()).toEqual([link.id])
@@ -177,7 +249,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
         slot: 0,
         output: source.outputs[0],
-        link_pos: [0, 0]
+        link_pos: [0, 0],
       })
       canvas.processContextMenu(source, event)
       const late = new LGraphNode('Late target')
@@ -187,7 +259,7 @@ describe('LGraphCanvas link visibility interactions', () => {
 
       const item = menu.mock.lastCall?.[0].find(
         (option) =>
-          typeof option === 'object' && option?.content === 'Hide Links'
+          typeof option === 'object' && option?.content === 'Hide Links',
       )
       assert(typeof item === 'object' && item)
       void item.callback?.call(fromPartial({}))
@@ -195,8 +267,8 @@ describe('LGraphCanvas link visibility interactions', () => {
       expect(
         useLinkPresentationStore().getPresentation(
           graphScopeOf(graph),
-          lateLink.id
-        )?.hidden
+          lateLink.id,
+        )?.hidden,
       ).toBe(true)
     })
 
@@ -205,14 +277,14 @@ describe('LGraphCanvas link visibility interactions', () => {
       const slot: IFoundSlot = {
         slot: 0,
         input: target.inputs[0],
-        link_pos: [0, 0]
+        link_pos: [0, 0],
       }
       clickSlotMenuItem(canvas, target, menu, slot, 'Hide Link')
 
       canvas.processContextMenu(target, event)
 
       expect(menu.mock.lastCall?.[0]).not.toContainEqual(
-        expect.objectContaining({ content: 'Hide Link' })
+        expect.objectContaining({ content: 'Hide Link' }),
       )
     })
   })
@@ -228,58 +300,112 @@ describe('LGraphCanvas link visibility interactions', () => {
       link.origin_id,
       0,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     graph.addFloatingLink(floating)
 
     canvas.showLinkMenu(floating, event)
 
     expect(menu.mock.calls[0][0]).toEqual([
-      'Add Node',
+      expect.objectContaining({ content: 'Add Node', has_submenu: true }),
       'Add Reroute',
       null,
       'Delete',
-      null
+      null,
     ])
   })
 
-  it('opens the localized seeded rename prompt from the hidden-link menu', async () => {
+  it('opens the name field seeded with the link name from the hidden-link menu and renames it', () => {
     const { graph, canvas, link } = createFixture()
     const menu = vi
       .spyOn(LiteGraph, 'ContextMenu')
       .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
     useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
       hidden: true,
-      label: 'Checkpoint'
+      label: 'Checkpoint',
     })
-    const prompt = vi
-      .spyOn(canvas, 'prompt')
-      .mockReturnValue(document.createElement('div'))
-    const originalLocale = i18n.global.locale.value
 
-    await loadLocale('fr')
-    i18n.global.locale.value = 'fr'
-    try {
-      canvas.showLinkMenu(link, event)
-      void menu.mock.calls[0][1]?.callback?.({
-        content: 'Renommer',
-        value: 'Rename'
+    canvas.showLinkMenu(link, event)
+    void menu.mock.calls[0][1]?.callback?.({
+      content: 'Rename',
+      value: 'Rename',
+    })
+
+    const target = useNameFieldStore().target
+    assert.exists(target)
+    expect(nameFieldValue(graph, target)).toBe('Checkpoint')
+    submitNameField(canvas, graph, target, 'Backbone')
+    expect(
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+        ?.label,
+    ).toBe('Backbone')
+  })
+
+  it.for(['canvas', 'link'] as const)(
+    'shows the %s menu through the app hook with a declarative Add Node item',
+    (target) => {
+      const { canvas, link } = createFixture()
+      const showMenu = vi.fn<ShowMenu>(() => true)
+      graphMenuHooks.showMenu = showMenu
+      onTestFinished(() => {
+        graphMenuHooks.showMenu = undefined
       })
+      const nativeMenu = vi.spyOn(LiteGraph, 'ContextMenu')
+      vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
 
-      expect(prompt).toHaveBeenCalledWith(
-        'Renommer',
-        'Checkpoint',
-        expect.any(Function),
-        event
+      if (target === 'link') canvas.showLinkMenu(link, event)
+      else canvas.processContextMenu(undefined, event)
+
+      expect(nativeMenu).not.toHaveBeenCalled()
+      const addNode = addNodeItemOf(showMenu)
+      expect(addNode).toMatchObject({ content: 'Add Node', has_submenu: true })
+      expect(getAddNodeMenuContext(addNode)?.connectsNewNode).toBe(
+        target === 'link',
       )
-      prompt.mock.calls[0][2]('Backbone')
-      expect(
-        useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
-          ?.label
-      ).toBe('Backbone')
-    } finally {
-      i18n.global.locale.value = originalLocale
+    },
+  )
+
+  it('falls back to the native menu when the app cannot show it', () => {
+    const { canvas } = createFixture()
+    graphMenuHooks.showMenu = vi.fn(() => false)
+    onTestFinished(() => {
+      graphMenuHooks.showMenu = undefined
+    })
+    const nativeMenu = vi
+      .spyOn(LiteGraph, 'ContextMenu')
+      .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+    vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
+
+    canvas.processContextMenu(undefined, event)
+
+    expect(nativeMenu).toHaveBeenCalledOnce()
+  })
+
+  it('connects a node added from the link menu to the link origin', () => {
+    const { graph, canvas, link } = createFixture()
+    class Added extends LGraphNode {
+      constructor() {
+        super('Added')
+        this.addInput('in', 'MODEL')
+        this.addOutput('out', 'MODEL')
+      }
     }
+    LiteGraph.registerNodeType('test/Added', Added)
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types['test/Added']
+    })
+    const showMenu = vi.fn<ShowMenu>(() => true)
+    graphMenuHooks.showMenu = showMenu
+    onTestFinished(() => {
+      graphMenuHooks.showMenu = undefined
+    })
+
+    canvas.showLinkMenu(link, event)
+    getAddNodeMenuContext(addNodeItemOf(showMenu))?.addNode('test/Added')
+
+    const added = graph.nodes.find((node) => node.type === 'test/Added')
+    assert(added)
+    expect(graph.getLink(added.inputs[0].link)?.origin_id).toBe(link.origin_id)
   })
 
   it('routes a right-click on a visible centre marker to the link menu', () => {
@@ -303,7 +429,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
     vi.spyOn(layoutStore, 'queryLinkSegmentAtPoint').mockReturnValue({
       linkId: link.id,
-      rerouteId: null
+      rerouteId: null,
     })
     const showLinkMenu = vi.spyOn(canvas, 'showLinkMenu').mockReturnValue(false)
     const menu = vi
@@ -320,7 +446,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     { name: 'left', button: 0, buttons: 1, alreadyHidden: false },
     { name: 'right', button: 2, buttons: 2, alreadyHidden: false },
     { name: 'left', button: 0, buttons: 1, alreadyHidden: true },
-    { name: 'right', button: 2, buttons: 2, alreadyHidden: true }
+    { name: 'right', button: 2, buttons: 2, alreadyHidden: true },
   ] as const)(
     'hides all links through a shared segment with $name click (hidden sibling: $alreadyHidden)',
     ({ button, buttons, alreadyHidden }) => {
@@ -329,7 +455,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       assert.exists(source)
       const targets = [
         new LGraphNode('Sibling'),
-        new LGraphNode('Other branch')
+        new LGraphNode('Other branch'),
       ]
       const [sibling, otherBranch] = targets.map((target) => {
         target.addInput('in', 'MODEL')
@@ -348,13 +474,13 @@ describe('LGraphCanvas link visibility interactions', () => {
       vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
       vi.spyOn(layoutStore, 'queryLinkSegmentAtPoint').mockReturnValue({
         linkId: link.id,
-        rerouteId: shared.id
+        rerouteId: shared.id,
       })
       const store = useLinkPresentationStore()
       const scope = graphScopeOf(graph)
       store.patch(scope, link.id, {
         hidden: alreadyHidden,
-        label: 'Keep label'
+        label: 'Keep label',
       })
       const before = graph.serialize()
       const beforeChange = vi.spyOn(canvas, 'emitBeforeChange')
@@ -371,8 +497,8 @@ describe('LGraphCanvas link visibility interactions', () => {
           isPrimary: true,
           pointerId: 1,
           clientX: 400,
-          clientY: 300
-        })
+          clientY: 300,
+        }),
       )
       canvas.processMouseUp(
         new PointerEvent('pointerup', {
@@ -381,19 +507,19 @@ describe('LGraphCanvas link visibility interactions', () => {
           isPrimary: true,
           pointerId: 1,
           clientX: 400,
-          clientY: 300
-        })
+          clientY: 300,
+        }),
       )
 
       const hide = menu.mock.calls[0][0].find(
-        (option) => typeof option === 'object' && option?.value === 'Hide Link'
+        (option) => typeof option === 'object' && option?.value === 'Hide Link',
       )
       assert.exists(hide)
       void menu.mock.calls[0][1]?.callback?.(hide)
 
       expect(store.getPresentation(scope, link.id)).toEqual({
         hidden: true,
-        label: 'Keep label'
+        label: 'Keep label',
       })
       expect(store.getPresentation(scope, sibling.id)?.hidden).toBe(true)
       expect(store.getPresentation(scope, otherBranch.id)?.hidden).toBeFalsy()
@@ -401,10 +527,10 @@ describe('LGraphCanvas link visibility interactions', () => {
       expect(afterChange).toHaveBeenCalledTimes(1)
       graph.configure(before)
       expect(store.getPresentation(scope, link.id)?.hidden === true).toBe(
-        alreadyHidden
+        alreadyHidden,
       )
       expect(store.getPresentation(scope, sibling.id)?.hidden).toBeFalsy()
-    }
+    },
   )
 
   it('hides only the terminal branch and keeps shared floating links visible', () => {
@@ -425,7 +551,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       0,
       UNASSIGNED_NODE_ID,
       -1,
-      reroute.id
+      reroute.id,
     )
     graph.addFloatingLink(floating)
     const menu = vi
@@ -452,16 +578,16 @@ describe('LGraphCanvas link visibility interactions', () => {
   it('deletes the selected visible link and preserves its hidden shared-reroute sibling', () => {
     const { graph, canvas, link } = createFixture()
     const source = graph.getNodeById(link.origin_id)
-    if (!source) throw new Error('Missing source node')
+    assert.exists(source, 'Missing source node')
     const target = new LGraphNode('Other target')
     target.addInput('in', 'MODEL')
     graph.add(target)
     const visibleLink = createTestLink(graph, source, 0, target, 0)
     useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
-      hidden: true
+      hidden: true,
     })
     const reroute = graph.createReroute([-100, -100], link)
-    if (!reroute) throw new Error('Missing shared reroute')
+    assert.exists(reroute, 'Missing shared reroute')
     visibleLink.parentId = reroute.id
     reroute._pos = [10, 20]
     canvas.linkMarkerShape = LinkMarkerShape.Circle
@@ -485,7 +611,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       const { graph, canvas, link } = createFixture()
       canvas.selectOnly = selectOnly
       useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
-        hidden: true
+        hidden: true,
       })
       layoutHiddenLinkBadges(canvas, canvas.ctx, [
         {
@@ -493,13 +619,10 @@ describe('LGraphCanvas link visibility interactions', () => {
           presentation: { hidden: true },
           startPos: [400, 300],
           endPos: [700, 300],
-          color: '#89A'
-        }
+          color: '#89A',
+        },
       ])
       drawHiddenLinkBadges(canvas.ctx, canvas, [0, 0, 800, 600])
-      const prompt = vi
-        .spyOn(canvas, 'prompt')
-        .mockReturnValue(document.createElement('div'))
       onTestFinished(() => canvas.pointer.reset())
 
       for (const timeStamp of [100, 200]) {
@@ -509,7 +632,7 @@ describe('LGraphCanvas link visibility interactions', () => {
           isPrimary: true,
           pointerId: 1,
           clientX: 420,
-          clientY: 300
+          clientY: 300,
         })
         const up = new PointerEvent('pointerup', {
           button: 0,
@@ -517,7 +640,7 @@ describe('LGraphCanvas link visibility interactions', () => {
           isPrimary: true,
           pointerId: 1,
           clientX: 420,
-          clientY: 300
+          clientY: 300,
         })
         vi.spyOn(down, 'timeStamp', 'get').mockReturnValue(timeStamp)
         vi.spyOn(up, 'timeStamp', 'get').mockReturnValue(timeStamp + 20)
@@ -525,8 +648,12 @@ describe('LGraphCanvas link visibility interactions', () => {
         canvas.processMouseUp(up)
       }
 
-      expect(prompt).toHaveBeenCalledTimes(selectOnly ? 0 : 1)
-    }
+      expect(useNameFieldStore().target).toEqual(
+        selectOnly
+          ? null
+          : { kind: 'links', linkIds: [link.id], releasesSocket: true },
+      )
+    },
   )
 
   it.for(['layout', 'path'])(
@@ -537,10 +664,10 @@ describe('LGraphCanvas link visibility interactions', () => {
       link.path = fromPartial<Path2D>({})
       vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
       vi.spyOn(layoutStore, 'queryLinkSegmentAtPoint').mockReturnValue(
-        hitSource === 'layout' ? { linkId: link.id, rerouteId: null } : null
+        hitSource === 'layout' ? { linkId: link.id, rerouteId: null } : null,
       )
       vi.spyOn(canvas.ctx, 'isPointInStroke').mockReturnValue(
-        hitSource === 'path'
+        hitSource === 'path',
       )
       const drag = vi.spyOn(canvas.linkConnector, 'dragFromLinkSegment')
       const lineWidth = canvas.ctx.lineWidth
@@ -552,13 +679,13 @@ describe('LGraphCanvas link visibility interactions', () => {
           clientX: 400,
           clientY: 300,
           shiftKey: true,
-          isPrimary: false
-        })
+          isPrimary: false,
+        }),
       )
 
       expect(drag).toHaveBeenCalledWith(graph, link)
       expect(canvas.ctx.lineWidth).toBe(lineWidth)
-    }
+    },
   )
 
   it('inserts a reroute when Alt-clicking a rendered curve', () => {
@@ -567,7 +694,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
     vi.spyOn(layoutStore, 'queryLinkSegmentAtPoint').mockReturnValue({
       linkId: link.id,
-      rerouteId: null
+      rerouteId: null,
     })
 
     onTestFinished(() => canvas.pointer.reset())
@@ -577,8 +704,8 @@ describe('LGraphCanvas link visibility interactions', () => {
         clientX: 400,
         clientY: 300,
         altKey: true,
-        isPrimary: false
-      })
+        isPrimary: false,
+      }),
     )
 
     expect(graph.reroutes.size).toBe(1)
@@ -597,7 +724,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
     vi.spyOn(layoutStore, 'queryLinkSegmentAtPoint').mockReturnValue({
       linkId: laterLink.id,
-      rerouteId: null
+      rerouteId: null,
     })
     const createReroute = vi.spyOn(graph, 'createReroute')
     const showLinkMenu = vi.spyOn(canvas, 'showLinkMenu').mockReturnValue(false)
@@ -606,7 +733,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       clientX: 400,
       clientY: 300,
       altKey: true,
-      isPrimary: false
+      isPrimary: false,
     })
 
     onTestFinished(() => canvas.pointer.reset())
@@ -619,7 +746,7 @@ describe('LGraphCanvas link visibility interactions', () => {
 
   describe('stacked hidden link badges', () => {
     function createStackFixture(
-      labels: readonly (string | undefined)[] = [undefined, undefined]
+      labels: readonly (string | undefined)[] = [undefined, undefined],
     ) {
       vi.useFakeTimers()
       const { graph, canvas, link } = createFixture()
@@ -639,7 +766,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       const scope = graphScopeOf(graph)
       const store = useLinkPresentationStore()
       links.forEach((hidden, index) =>
-        store.patch(scope, hidden.id, { hidden: true, label: labels[index] })
+        store.patch(scope, hidden.id, { hidden: true, label: labels[index] }),
       )
       const labelOf = (hidden: LLink) =>
         store.getPresentation(scope, hidden.id)?.label
@@ -652,39 +779,53 @@ describe('LGraphCanvas link visibility interactions', () => {
             presentation: { hidden: true, label: labelOf(hidden) },
             startPos: [400, 300],
             endPos: [700, 300 + index * 100],
-            color: '#89A'
-          }))
+            color: '#89A',
+          })),
         )
       relayout()
       drawHiddenLinkBadges(canvas.ctx, canvas, [0, 0, 800, 600])
       onTestFinished(() => canvas.pointer.reset())
-      const prompt = vi
-        .spyOn(canvas, 'prompt')
-        .mockReturnValue(document.createElement('div'))
-      const submitPrompt = (value: string) => {
-        prompt.mock.calls[0][2](value)
+      const nameField = () => useNameFieldStore().target
+      const fieldValue = () => {
+        const target = nameField()
+        assert.exists(target)
+        return nameFieldValue(graph, target)
+      }
+      const submitName = (value: string) => {
+        const target = nameField()
+        assert.exists(target)
+        submitNameField(canvas, graph, target, value)
         relayout()
       }
-      return { graph, canvas, links, relayout, prompt, submitPrompt, labelOf }
+      return {
+        graph,
+        canvas,
+        links,
+        relayout,
+        nameField,
+        fieldValue,
+        submitName,
+        labelOf,
+      }
     }
 
     function singleClickAt(
       canvas: LGraphCanvas,
       clientX: number,
-      clientY: number
+      clientY: number,
     ) {
       const init = { isPrimary: true, pointerId: 1, clientX, clientY }
       canvas.processMouseDown(
-        new PointerEvent('pointerdown', { ...init, button: 0, buttons: 1 })
+        new PointerEvent('pointerdown', { ...init, button: 0, buttons: 1 }),
       )
       canvas.processMouseUp(
-        new PointerEvent('pointerup', { ...init, button: 0, buttons: 0 })
+        new PointerEvent('pointerup', { ...init, button: 0, buttons: 0 }),
       )
       vi.advanceTimersByTime(300)
     }
 
     it('waits to expand and cancels expansion throughout a held double click', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 300, 100)
       vi.advanceTimersByTime(79)
@@ -696,7 +837,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       relayout()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
       release()
-      expect(prompt).toHaveBeenCalledOnce()
+      expect(nameField()).not.toBeNull()
       vi.advanceTimersByTime(600)
       relayout()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
@@ -722,21 +863,21 @@ describe('LGraphCanvas link visibility interactions', () => {
       {
         name: 'Escape',
         dismiss: (canvas) =>
-          canvas.processKey(new KeyboardEvent('keydown', { key: 'Escape' }))
+          canvas.processKey(new KeyboardEvent('keydown', { key: 'Escape' })),
       },
       {
         name: 'an empty-canvas click',
-        dismiss: (canvas) => pressAt(canvas, 100, 100, 200)
+        dismiss: (canvas) => pressAt(canvas, 100, 100, 200),
       },
       {
         name: 'graph replacement',
         dismiss: (canvas, graph) => {
           canvas.setGraph(new LGraph())
           canvas.setGraph(graph)
-        }
+        },
       },
       { name: 'canvas clear', dismiss: (canvas) => canvas.clear() },
-      { name: 'event unbinding', dismiss: (canvas) => canvas.unbindEvents() }
+      { name: 'event unbinding', dismiss: (canvas) => canvas.unbindEvents() },
     ] satisfies {
       name: string
       dismiss: (canvas: LGraphCanvas, graph: LGraph) => void
@@ -757,7 +898,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         undefined,
         undefined,
         'other',
-        'other'
+        'other',
       ])
 
       pressAt(canvas, 420, 300, 100)
@@ -772,10 +913,10 @@ describe('LGraphCanvas link visibility interactions', () => {
       assert.exists(second)
 
       expect(queryLinkBadgeAtPoint(canvas, ...first.output.tip)).toBe(
-        links[0].id
+        links[0].id,
       )
       expect(queryLinkBadgeAtPoint(canvas, ...second.output.tip)).toBe(
-        links[2].id
+        links[2].id,
       )
     })
 
@@ -784,7 +925,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         undefined,
         undefined,
         'other',
-        'other'
+        'other',
       ])
 
       pressAt(canvas, 420, 300, 100)
@@ -798,7 +939,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       assert.exists(second)
 
       expect(queryLinkBadgeAtPoint(canvas, ...second.output.tip)).toBe(
-        links[2].id
+        links[2].id,
       )
     })
 
@@ -813,24 +954,24 @@ describe('LGraphCanvas link visibility interactions', () => {
           ...init,
           buttons: 1,
           clientX: 100,
-          clientY: 100
-        })
+          clientY: 100,
+        }),
       )
       canvas.processMouseMove(
         new PointerEvent('pointermove', {
           ...init,
           buttons: 1,
           clientX: 160,
-          clientY: 160
-        })
+          clientY: 160,
+        }),
       )
       canvas.processMouseUp(
         new PointerEvent('pointerup', {
           ...init,
           buttons: 0,
           clientX: 160,
-          clientY: 160
-        })
+          clientY: 160,
+        }),
       )
       relayout()
 
@@ -845,16 +986,16 @@ describe('LGraphCanvas link visibility interactions', () => {
           ...init,
           buttons: 1,
           clientX: 420,
-          clientY: 310
-        })
+          clientY: 310,
+        }),
       )
       canvas.processMouseUp(
         new PointerEvent('pointerup', {
           ...init,
           buttons: 0,
           clientX: 420,
-          clientY: 315
-        })
+          clientY: 315,
+        }),
       )
       vi.advanceTimersByTime(300)
       relayout()
@@ -866,18 +1007,18 @@ describe('LGraphCanvas link visibility interactions', () => {
       canvas: LGraphCanvas,
       clientX: number,
       clientY: number,
-      timeStamp: number
+      timeStamp: number,
     ) {
       const init = { isPrimary: true, pointerId: 1, clientX, clientY }
       const down = new PointerEvent('pointerdown', {
         ...init,
         button: 0,
-        buttons: 1
+        buttons: 1,
       })
       const up = new PointerEvent('pointerup', {
         ...init,
         button: 0,
-        buttons: 0
+        buttons: 0,
       })
       vi.spyOn(down, 'timeStamp', 'get').mockReturnValue(timeStamp)
       vi.spyOn(up, 'timeStamp', 'get').mockReturnValue(timeStamp + 20)
@@ -888,7 +1029,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     function doubleClickAt(
       canvas: LGraphCanvas,
       clientX: number,
-      clientY: number
+      clientY: number,
     ) {
       pressAt(canvas, clientX, clientY, 100)
       pressAt(canvas, clientX, clientY, 200)
@@ -900,53 +1041,48 @@ describe('LGraphCanvas link visibility interactions', () => {
     }
 
     it('keeps the stack collapsed while renaming it in one batch', () => {
-      const { canvas, links, relayout, prompt, submitPrompt, labelOf } =
+      const { canvas, links, relayout, fieldValue, submitName, labelOf } =
         createStackFixture([undefined, undefined, 'untouched'])
 
       pressAt(canvas, 420, 300, 100)
       relayout()
       pressAt(canvas, 420, 300, 200)
 
-      expect(prompt).toHaveBeenCalledWith(
-        'Rename',
-        '',
-        expect.any(Function),
-        expect.anything()
-      )
+      expect(fieldValue()).toBe('')
       vi.advanceTimersByTime(600)
       relayout()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBe(links[2].id)
-      submitPrompt('render_size')
+      submitName('render_size')
 
       expect(links.map(labelOf)).toEqual([
         'render_size',
         'render_size',
-        'untouched'
+        'untouched',
       ])
       expect(stackedLinkIdsAt(canvas, 420, 300)).toEqual(
-        links.slice(0, 2).map(({ id }) => id)
+        links.slice(0, 2).map(({ id }) => id),
       )
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBe(links[2].id)
     })
 
     it('renames the whole stack when the double click lands on its layer edge', () => {
-      const { canvas, links, relayout, submitPrompt, labelOf } =
+      const { canvas, links, relayout, submitName, labelOf } =
         createStackFixture([undefined, undefined, undefined])
 
       pressAt(canvas, 420, 313, 100)
       relayout()
       pressAt(canvas, 420, 313, 200)
-      submitPrompt('edge')
+      submitName('edge')
 
       expect(links.map(labelOf)).toEqual(['edge', 'edge', 'edge'])
       expect(queryLinkBadgeAtPoint(canvas, 420, 335)).toBeUndefined()
     })
 
     it('does not retarget a second click beside the head back to the stack', () => {
-      const { canvas, relayout, prompt } = createStackFixture([
+      const { canvas, relayout, nameField } = createStackFixture([
         undefined,
         undefined,
-        undefined
+        undefined,
       ])
       pressAt(canvas, 420, 300, 100)
       vi.advanceTimersByTime(300)
@@ -957,37 +1093,37 @@ describe('LGraphCanvas link visibility interactions', () => {
       pressAt(canvas, 420, 284, 600)
       relayout()
 
-      expect(prompt).not.toHaveBeenCalled()
+      expect(nameField()).toBeNull()
       expect(queryLinkBadgeAtPoint(canvas, 420, 335)).toBeUndefined()
     })
 
-    it('opens no rename prompt when the canvas turns read-only between the two clicks', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+    it('opens no name field when the canvas turns read-only between the two clicks', () => {
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 300, 100)
       relayout()
       canvas.read_only = true
       pressAt(canvas, 420, 300, 200)
 
-      expect(prompt).not.toHaveBeenCalled()
+      expect(nameField()).toBeNull()
     })
 
     function holdPressAt(
       canvas: LGraphCanvas,
       clientX: number,
       clientY: number,
-      timeStamp: number
+      timeStamp: number,
     ) {
       const init = { isPrimary: true, pointerId: 1, clientX, clientY }
       const down = new PointerEvent('pointerdown', {
         ...init,
         button: 0,
-        buttons: 1
+        buttons: 1,
       })
       const up = new PointerEvent('pointerup', {
         ...init,
         button: 0,
-        buttons: 0
+        buttons: 0,
       })
       vi.spyOn(down, 'timeStamp', 'get').mockReturnValue(timeStamp)
       vi.spyOn(up, 'timeStamp', 'get').mockReturnValue(timeStamp + 20)
@@ -995,8 +1131,8 @@ describe('LGraphCanvas link visibility interactions', () => {
       return () => canvas.processMouseUp(up)
     }
 
-    it('opens no rename prompt when the canvas turns read-only during the second press', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+    it('opens no name field when the canvas turns read-only during the second press', () => {
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 300, 100)
       relayout()
@@ -1004,22 +1140,22 @@ describe('LGraphCanvas link visibility interactions', () => {
       canvas.read_only = true
       release()
 
-      expect(prompt).not.toHaveBeenCalled()
+      expect(nameField()).toBeNull()
     })
 
-    it('opens no rename prompt when the canvas turns read-only during a double click whose first click missed', () => {
-      const { canvas, prompt } = createStackFixture()
+    it('opens no name field when the canvas turns read-only during a double click whose first click missed', () => {
+      const { canvas, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 280, 100)
       const release = holdPressAt(canvas, 420, 295, 200)
       canvas.read_only = true
       release()
 
-      expect(prompt).not.toHaveBeenCalled()
+      expect(nameField()).toBeNull()
     })
 
     it('collapses without cancelling Rename when Escape is pressed during the second press', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 300, 100)
       relayout()
@@ -1028,12 +1164,12 @@ describe('LGraphCanvas link visibility interactions', () => {
       release()
       relayout()
 
-      expect(prompt).toHaveBeenCalledOnce()
+      expect(nameField()).not.toBeNull()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
     })
 
     it('renames the whole stack after Escape during a second press on its stable edge', () => {
-      const { canvas, links, relayout, submitPrompt, labelOf } =
+      const { canvas, links, relayout, submitName, labelOf } =
         createStackFixture([undefined, undefined, undefined])
 
       pressAt(canvas, 420, 313, 100)
@@ -1041,7 +1177,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       const release = holdPressAt(canvas, 420, 313, 200)
       canvas.processKey(new KeyboardEvent('keydown', { key: 'Escape' }))
       release()
-      submitPrompt('edge')
+      submitName('edge')
 
       expect(links.map(labelOf)).toEqual(['edge', 'edge', 'edge'])
       expect(queryLinkBadgeAtPoint(canvas, 420, 335)).toBeUndefined()
@@ -1062,7 +1198,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         ...init,
         buttons: 1,
         clientX: 420,
-        clientY: 284
+        clientY: 284,
       })
       vi.spyOn(down, 'timeStamp', 'get').mockReturnValue(100 + gap)
       canvas.processMouseDown(down)
@@ -1071,8 +1207,8 @@ describe('LGraphCanvas link visibility interactions', () => {
           ...init,
           buttons: 1,
           clientX: 460,
-          clientY: 244
-        })
+          clientY: 244,
+        }),
       )
       expect(canvas.dragging_rectangle).not.toBeNull()
       const draggingCanvas = canvas.dragging_canvas
@@ -1081,8 +1217,8 @@ describe('LGraphCanvas link visibility interactions', () => {
           ...init,
           buttons: 0,
           clientX: 460,
-          clientY: 244
-        })
+          clientY: 244,
+        }),
       )
       return { draggingCanvas, offset: [...canvas.ds.offset] }
     }
@@ -1092,12 +1228,12 @@ describe('LGraphCanvas link visibility interactions', () => {
 
       expect(outsideDoubleClickWindow.draggingCanvas).toBe(false)
       expect(dragFromBesideStackAfterClickingIt(100)).toEqual(
-        outsideDoubleClickWindow
+        outsideDoubleClickWindow,
       )
     })
 
     it('does not expose a member as the second target during pending expansion', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 309, 100)
       vi.advanceTimersByTime(100)
@@ -1106,12 +1242,12 @@ describe('LGraphCanvas link visibility interactions', () => {
       vi.advanceTimersByTime(600)
       relayout()
 
-      expect(prompt).not.toHaveBeenCalled()
+      expect(nameField()).toBeNull()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
     })
 
     it('keeps the first click collapse when an expanded stack is double clicked and renamed', () => {
-      const { canvas, links, relayout, prompt, submitPrompt } =
+      const { canvas, links, relayout, nameField, submitName } =
         createStackFixture()
       pressAt(canvas, 420, 300, 100)
       vi.advanceTimersByTime(300)
@@ -1122,23 +1258,23 @@ describe('LGraphCanvas link visibility interactions', () => {
       pressAt(canvas, 420, 300, 600)
       relayout()
 
-      expect(prompt).toHaveBeenCalledOnce()
+      expect(nameField()).not.toBeNull()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
 
-      submitPrompt('render_size')
+      submitName('render_size')
 
       expect(stackedLinkIdsAt(canvas, 420, 300)).toEqual(
-        links.map(({ id }) => id)
+        links.map(({ id }) => id),
       )
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
     })
 
     it('collapses only the renamed stack when its menu Rename clears the name', () => {
-      const { canvas, links, relayout, submitPrompt } = createStackFixture([
+      const { canvas, links, relayout, submitName } = createStackFixture([
         'batch',
         'batch',
         'other',
-        'other'
+        'other',
       ])
       const menu = vi
         .spyOn(LiteGraph, 'ContextMenu')
@@ -1151,58 +1287,58 @@ describe('LGraphCanvas link visibility interactions', () => {
 
       canvas.processContextMenu(
         undefined,
-        fromPartial<CanvasPointerEvent>({ canvasX: 420, canvasY: 300 })
+        fromPartial<CanvasPointerEvent>({ canvasX: 420, canvasY: 300 }),
       )
       void menu.mock.calls[0][1]?.callback?.({
         content: 'Rename',
-        value: 'Rename'
+        value: 'Rename',
       })
-      submitPrompt('')
+      submitName('')
 
       expect(stackedLinkIdsAt(canvas, 420, 300)).toEqual(
-        links.slice(0, 2).map(({ id }) => id)
+        links.slice(0, 2).map(({ id }) => id),
       )
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
       expect(queryLinkBadgeAtPoint(canvas, 420, 350)).toBe(links[2].id)
     })
 
     it('leaves a stack collapsed when the first click of a double click missed it', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 280, 100)
       pressAt(canvas, 420, 295, 200)
       relayout()
 
-      expect(prompt).toHaveBeenCalledOnce()
+      expect(nameField()).not.toBeNull()
       expect(queryLinkBadgeAtPoint(canvas, 420, 322)).toBeUndefined()
     })
 
     it('leaves a stack collapsed when Escape collapsed it between two fast clicks', () => {
-      const { canvas, relayout, prompt } = createStackFixture()
+      const { canvas, relayout, nameField } = createStackFixture()
 
       pressAt(canvas, 420, 300, 100)
       canvas.processKey(new KeyboardEvent('keydown', { key: 'Escape' }))
       pressAt(canvas, 420, 300, 200)
       relayout()
 
-      expect(prompt).toHaveBeenCalledOnce()
+      expect(nameField()).not.toBeNull()
       expect(queryLinkBadgeAtPoint(canvas, 420, 322)).toBeUndefined()
     })
 
     it.for([
       { source: undefined, destination: 'batch', submitted: ' batch ' },
-      { source: 'batch', destination: undefined, submitted: '' }
+      { source: 'batch', destination: undefined, submitted: '' },
     ])(
       'collapses a merge from $source into an expanded $destination stack',
       ({ source, destination, submitted }) => {
-        const { canvas, links, relayout, prompt, submitPrompt } =
+        const { canvas, links, relayout, fieldValue, submitName } =
           createStackFixture([
             source,
             source,
             destination,
             destination,
             'other',
-            'other'
+            'other',
           ])
         const other = relayout().get(links[4].id)
         assert.exists(other)
@@ -1214,50 +1350,50 @@ describe('LGraphCanvas link visibility interactions', () => {
         assert.exists(original)
 
         doubleClickAt(canvas, ...original.output.tip)
-        expect(prompt.mock.calls[0][1]).toBe(source ?? '')
-        submitPrompt(submitted)
+        expect(fieldValue()).toBe(source ?? '')
+        submitName(submitted)
 
         const merged = relayout().get(links[0].id)
         const unrelated = relayout().get(links[4].id)
         assert.exists(merged)
         assert.exists(unrelated)
         expect(stackedLinkIdsAt(canvas, ...merged.output.tip)).toEqual(
-          links.slice(0, 4).map(({ id }) => id)
+          links.slice(0, 4).map(({ id }) => id),
         )
         expect(queryLinkBadgeAtPoint(canvas, ...unrelated.output.tip)).toBe(
-          links[4].id
+          links[4].id,
         )
-      }
+      },
     )
 
     it('returns every link to the unlabelled stack when a stack name is cleared', () => {
-      const { canvas, links, prompt, submitPrompt, labelOf } =
+      const { canvas, links, fieldValue, submitName, labelOf } =
         createStackFixture(['batch', 'batch', undefined])
 
       doubleClickAt(canvas, 420, 322)
-      expect(prompt.mock.calls[0][1]).toBe('batch')
-      submitPrompt('')
+      expect(fieldValue()).toBe('batch')
+      submitName('')
 
       expect(links.map(labelOf)).toEqual([undefined, undefined, undefined])
       expect(stackedLinkIdsAt(canvas, 420, 300)).toEqual(
-        links.map(({ id }) => id)
+        links.map(({ id }) => id),
       )
     })
 
     it('renames only one link when its expanded label is double clicked', () => {
-      const { canvas, links, relayout, submitPrompt, labelOf } =
+      const { canvas, links, relayout, submitName, labelOf } =
         createStackFixture()
       singleClickAt(canvas, 420, 300)
       relayout()
 
       doubleClickAt(canvas, 420, 325)
-      submitPrompt('solo')
+      submitName('solo')
 
       expect(links.map(labelOf)).toEqual(['solo', undefined])
     })
 
     it('renames the whole stack from the Rename item of its context menu', () => {
-      const { canvas, links, relayout, prompt, submitPrompt, labelOf } =
+      const { canvas, links, relayout, fieldValue, submitName, labelOf } =
         createStackFixture()
       pressAt(canvas, 420, 300, 100)
       const menu = vi
@@ -1265,7 +1401,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
       const rightClick = fromPartial<CanvasPointerEvent>({
         canvasX: 420,
-        canvasY: 300
+        canvasY: 300,
       })
 
       canvas.processContextMenu(undefined, rightClick)
@@ -1273,19 +1409,14 @@ describe('LGraphCanvas link visibility interactions', () => {
       const [items, options] = menu.mock.calls[0]
       expect(items).toEqual([
         { content: 'Rename', value: 'Rename' },
-        { content: 'Show Links', value: 'Show Links' }
+        { content: 'Show Links', value: 'Show Links' },
       ])
       void options?.callback?.({ content: 'Rename', value: 'Rename' })
-      expect(prompt).toHaveBeenCalledWith(
-        'Rename',
-        '',
-        expect.any(Function),
-        rightClick
-      )
+      expect(fieldValue()).toBe('')
       vi.advanceTimersByTime(600)
       relayout()
       expect(queryLinkBadgeAtPoint(canvas, 420, 325)).toBeUndefined()
-      submitPrompt('render_size')
+      submitName('render_size')
 
       expect(links.map(labelOf)).toEqual(['render_size', 'render_size'])
     })
@@ -1299,12 +1430,12 @@ describe('LGraphCanvas link visibility interactions', () => {
         links.filter(
           ({ id }) =>
             useLinkPresentationStore().getPresentation(graphScopeOf(graph), id)
-              ?.hidden
+              ?.hidden,
         )
 
       canvas.processContextMenu(
         undefined,
-        fromPartial<CanvasPointerEvent>({ canvasX: 420, canvasY: 300 })
+        fromPartial<CanvasPointerEvent>({ canvasX: 420, canvasY: 300 }),
       )
       const callback = menu.mock.calls[0][1]?.callback
 

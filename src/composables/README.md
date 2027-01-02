@@ -316,7 +316,7 @@ import { useAsyncState } from '@vueuse/core'
 
 const { state, isReady, isLoading } = useAsyncState(
   fetch('https://api.example.com/data').then((r) => r.json()),
-  { data: [] }
+  { data: [] },
 )
 ```
 
@@ -377,7 +377,7 @@ export function useExample(options = {}) {
   return {
     state,
     derivedValue,
-    doSomething
+    doSomething,
   }
 }
 ```
@@ -398,7 +398,7 @@ export function useState() {
 
   return {
     count,
-    increment
+    increment,
   }
 }
 ```
@@ -437,7 +437,7 @@ export function useFetchData(url) {
     state: data,
     isLoading,
     error,
-    execute: refresh
+    execute: refresh,
   } = useAsyncState(
     async () => {
       const response = await fetch(url)
@@ -445,7 +445,7 @@ export function useFetchData(url) {
       return response.json()
     },
     null,
-    { immediate: true }
+    { immediate: true },
   )
 
   return { data, isLoading, error, refresh }

@@ -20,7 +20,7 @@ const UNIT_BASELINE_TRACEFILE = 'temp/coverage-baseline/lcov.info'
 const CONTEXT = {
   prUrl: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/7',
   prNumber: '7',
-  author: 'someone'
+  author: 'someone',
 }
 
 function lcov(entries: [file: string, lf: number, lh: number][]): string {
@@ -32,12 +32,12 @@ function lcov(entries: [file: string, lf: number, lh: number][]): string {
 function sourceEntries(
   count: number,
   lf: number,
-  lh: number
+  lh: number,
 ): [string, number, number][] {
   return Array.from({ length: count }, (_, i) => [
     `src/components/Component${i}.vue`,
     lf,
-    lh
+    lh,
   ])
 }
 
@@ -50,7 +50,7 @@ function coverage(percentage: number) {
   return {
     percentage,
     totalLines: 1000,
-    coveredLines: Math.round(percentage * 10)
+    coveredLines: Math.round(percentage * 10),
   }
 }
 
@@ -71,7 +71,7 @@ function notifyFixture() {
     writeCoverage(
       directory: string,
       percentage: number,
-      metadata?: CoverageMetadata
+      metadata?: CoverageMetadata,
     ) {
       write(`${directory}/coverage.lcov`, tracefile(percentage))
       if (metadata) {
@@ -87,19 +87,19 @@ function notifyFixture() {
           `--pr-number=${CONTEXT.prNumber}`,
           `--author=${CONTEXT.author}`,
           `--unit-span-from=${unitSpan.from ?? ''}`,
-          `--unit-span-to=${unitSpan.to ?? ''}`
+          `--unit-span-to=${unitSpan.to ?? ''}`,
         ],
-        { cwd: root, encoding: 'utf8' }
+        { cwd: root, encoding: 'utf8' },
       )
       return {
         status: result.status,
         stdout: result.stdout.trim(),
-        stderr: result.stderr
+        stderr: result.stderr,
       }
     },
     [Symbol.dispose]() {
       rmSync(root, { recursive: true, force: true })
-    }
+    },
   }
 }
 
@@ -110,7 +110,7 @@ describe('parseLcovContent', () => {
     expect(result).toEqual({
       percentage: 70,
       totalLines: 1200,
-      coveredLines: 840
+      coveredLines: 840,
     })
   })
 
@@ -119,8 +119,8 @@ describe('parseLcovContent', () => {
       lcov([
         ...sourceEntries(120, 10, 5),
         ['localhost-8188/assets/index-a1b2c3.js', 1000, 1000],
-        ['js.stripe.com/dahlia/stripe.js', 500, 500]
-      ])
+        ['js.stripe.com/dahlia/stripe.js', 500, 500],
+      ]),
     )
 
     expect(result?.totalLines).toBe(1200)
@@ -131,7 +131,7 @@ describe('parseLcovContent', () => {
   // scripts behind, which are fully covered and would report as 100%.
   it('returns null when too few project files are present', () => {
     expect(
-      parseLcovContent(lcov([['js.stripe.com/dahlia/stripe.js', 500, 500]]))
+      parseLcovContent(lcov([['js.stripe.com/dahlia/stripe.js', 500, 500]])),
     ).toBeNull()
 
     expect(parseLcovContent(lcov(sourceEntries(99, 10, 10)))).toBeNull()
@@ -148,12 +148,12 @@ describe('buildPayload', () => {
     const payload = buildPayload(
       NO_DATA,
       { current: coverage(63.5), baseline: coverage(67.2) },
-      CONTEXT
+      CONTEXT,
     )
 
     expect(payload?.text).toBe('Coverage decreased')
     expect(payload?.blocks[0]?.text.text).toContain(
-      '*E2E:*  67.2% → 63.5%  (-3.7%)'
+      '*E2E:*  67.2% → 63.5%  (-3.7%)',
     )
   })
 
@@ -161,12 +161,12 @@ describe('buildPayload', () => {
     const payload = buildPayload(
       NO_DATA,
       { current: coverage(67.2), baseline: coverage(63.5) },
-      CONTEXT
+      CONTEXT,
     )
 
     expect(payload?.text).toBe('Coverage improved!')
     expect(payload?.blocks[0]?.text.text).toContain(
-      '*E2E:*  63.5% → 67.2%  (+3.7%)'
+      '*E2E:*  63.5% → 67.2%  (+3.7%)',
     )
   })
 
@@ -174,7 +174,7 @@ describe('buildPayload', () => {
     const payload = buildPayload(
       { current: coverage(71), baseline: coverage(70) },
       { current: coverage(63), baseline: coverage(67) },
-      CONTEXT
+      CONTEXT,
     )
 
     expect(payload?.text).toBe('Coverage changed')
@@ -187,14 +187,14 @@ describe('buildPayload', () => {
       buildPayload(
         { current: coverage(70.01), baseline: coverage(70) },
         NO_DATA,
-        CONTEXT
-      )
+        CONTEXT,
+      ),
     ).toBeNull()
   })
 
   it('returns null when a metric has no baseline to compare against', () => {
     expect(
-      buildPayload(NO_DATA, { current: coverage(67), baseline: null }, CONTEXT)
+      buildPayload(NO_DATA, { current: coverage(67), baseline: null }, CONTEXT),
     ).toBeNull()
   })
 
@@ -202,7 +202,7 @@ describe('buildPayload', () => {
     const payload = buildPayload(
       NO_DATA,
       { current: coverage(64), baseline: coverage(67) },
-      CONTEXT
+      CONTEXT,
     )
 
     expect(payload?.blocks).toHaveLength(1)
@@ -212,11 +212,11 @@ describe('buildPayload', () => {
     const payload = buildPayload(
       NO_DATA,
       { current: coverage(67), baseline: coverage(64) },
-      CONTEXT
+      CONTEXT,
     )
 
     expect(payload?.blocks[1]?.text.text).toContain(
-      'MILESTONE: E2E test coverage hit 65%!'
+      'MILESTONE: E2E test coverage hit 65%!',
     )
   })
 })
@@ -248,7 +248,7 @@ describe('unverified shard merges', () => {
 
   // Absence must not read as "whole": otherwise narrowing the uploaded
   // artifact back to coverage.lcov alone would quietly restore the old
-  // behaviour of publishing non-comparable numbers.
+  // behavior of publishing non-comparable numbers.
   it('withholds E2E when the artifact carries no shard metadata', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64)
@@ -293,17 +293,17 @@ describe('comparison span', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64, {
       complete: true,
-      sourceSha: 'abc1234def5678'
+      sourceSha: 'abc1234def5678',
     })
     fixture.writeCoverage(E2E, 67, {
       complete: true,
-      sourceSha: '9876543fedcba0'
+      sourceSha: '9876543fedcba0',
     })
 
     const result = fixture.run()
 
     expect(result.stdout).toContain(
-      'E2E coverage compared against `abc1234` (last whole merge) through `9876543`'
+      'E2E coverage compared against `abc1234` (last whole merge) through `9876543`',
     )
     expect(result.stdout).toContain('may cover several merges')
   })
@@ -317,7 +317,7 @@ describe('comparison span', () => {
     fixture.writeCoverage(E2E_BASELINE, 64)
     fixture.writeCoverage(E2E, 67, {
       complete: true,
-      sourceSha: '9876543fedcba0'
+      sourceSha: '9876543fedcba0',
     })
 
     const result = fixture.run()
@@ -330,11 +330,11 @@ describe('comparison span', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64, {
       complete: false,
-      sourceSha: 'abc1234def5678'
+      sourceSha: 'abc1234def5678',
     })
     fixture.writeCoverage(E2E, 67, {
       complete: true,
-      sourceSha: '9876543fedcba0'
+      sourceSha: '9876543fedcba0',
     })
 
     const result = fixture.run()
@@ -348,7 +348,7 @@ describe('comparison span', () => {
     fixture.writeCoverage(E2E_BASELINE, 64, { complete: true })
     fixture.writeCoverage(E2E, 67, {
       complete: true,
-      sourceSha: '9876543fedcba0'
+      sourceSha: '9876543fedcba0',
     })
 
     const result = fixture.run()
@@ -368,7 +368,7 @@ describe('comparison span', () => {
     const result = fixture.run({ from: 'aaaaaaabbbbbb', to: 'cccccccdddddd' })
 
     expect(result.stdout).toContain(
-      'Unit coverage compared against `aaaaaaa` (last measured merge) through `ccccccc`'
+      'Unit coverage compared against `aaaaaaa` (last measured merge) through `ccccccc`',
     )
     expect(result.stdout).toContain('may cover several merges')
   })

@@ -1,18 +1,11 @@
 <script setup lang="ts">
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import { useElementHover, useFocusWithin } from '@vueuse/core'
 import { onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import type { MediaKind } from '@comfyorg/assets-core/media'
-
 import AssetThumbnail from './AssetThumbnail.vue'
-
-import {
-  inlineReferenceChipClass,
-  inlineReferenceRemoveAnchorClass,
-  inlineReferenceRemoveBadgeClass,
-  inlineReferenceRemoveButtonClass
-} from './inlineReferenceChipStyles'
+import { inlineReferenceChipClass } from './inlineReferenceChipStyles'
+import InlineReferenceRemoveButton from './InlineReferenceRemoveButton.vue'
 
 const { name, previewUrl, mediaKind, removeLabel } = defineProps<{
   name: string
@@ -26,7 +19,7 @@ const hovered = useElementHover(chip)
 const { focused } = useFocusWithin(chip)
 watch(
   () => hovered.value || focused.value,
-  (active) => emit('highlight', active)
+  (active) => emit('highlight', active),
 )
 onBeforeUnmount(() => emit('highlight', false))
 </script>
@@ -46,19 +39,9 @@ onBeforeUnmount(() => emit('highlight', false))
       class="size-4 shrink-0"
     />
     <span class="max-w-56 min-w-0 truncate">{{ name }}</span>
-    <span :class="inlineReferenceRemoveAnchorClass">
-      <Button
-        type="button"
-        variant="textonly"
-        size="icon-sm"
-        :aria-label="removeLabel"
-        :class="inlineReferenceRemoveButtonClass"
-        @click.stop="emit('remove')"
-      >
-        <span :class="inlineReferenceRemoveBadgeClass">
-          <i aria-hidden="true" class="icon-[lucide--x] size-2" />
-        </span>
-      </Button>
-    </span>
+    <InlineReferenceRemoveButton
+      :label="removeLabel"
+      @remove="emit('remove')"
+    />
   </span>
 </template>

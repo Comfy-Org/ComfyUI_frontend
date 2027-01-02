@@ -36,21 +36,21 @@ if (sizeStatus === 'ready' && hasSizeData) {
     const sizeReport = execFileSync(
       'pnpm',
       ['exec', 'tsx', 'tools/ci/src/size-report.ts'],
-      { encoding: 'utf-8' }
+      { encoding: 'utf-8' },
     ).trimEnd()
     lines.push(sizeReport)
   } catch {
     lines.push(
       bundleStatusLine(
-        '⚠️ Failed to render report — check the CI workflow logs'
-      )
+        '⚠️ Failed to render report — check the CI workflow logs',
+      ),
     )
   }
 } else if (sizeStatus === 'failed') {
   lines.push(
     bundleStatusLine(
-      '⚠️ Size data collection failed — check the CI workflow logs'
-    )
+      '⚠️ Size data collection failed — check the CI workflow logs',
+    ),
   )
 } else if (sizeStatus !== 'ready' && sizeStatus !== 'skip') {
   lines.push(bundleStatusLine('⏳ Size data collection in progress…'))
@@ -63,12 +63,12 @@ if (perfStatus === 'ready' && existsSync('test-results/perf-metrics.json')) {
     const perfReport = execFileSync(
       'pnpm',
       ['exec', 'tsx', 'tools/ci/src/perf-report.ts'],
-      { encoding: 'utf-8' }
+      { encoding: 'utf-8' },
     ).trimEnd()
     lines.push(perfReport)
   } catch {
     lines.push(
-      perfStatusLine('⚠️ Failed to render report — check the CI workflow logs')
+      perfStatusLine('⚠️ Failed to render report — check the CI workflow logs'),
     )
   }
 } else if (
@@ -76,7 +76,7 @@ if (perfStatus === 'ready' && existsSync('test-results/perf-metrics.json')) {
   (perfStatus === 'ready' && !existsSync('test-results/perf-metrics.json'))
 ) {
   lines.push(
-    perfStatusLine('⚠️ Performance tests failed — check the CI workflow logs')
+    perfStatusLine('⚠️ Performance tests failed — check the CI workflow logs'),
   )
 } else if (perfStatus !== 'skip') {
   lines.push(perfStatusLine('⏳ Performance tests in progress…'))
@@ -90,9 +90,9 @@ if (coverageStatus === 'ready' && existsSync('temp/coverage/coverage.lcov')) {
         'exec',
         'tsx',
         'tools/ci/src/coverage-report.ts',
-        'temp/coverage/coverage.lcov'
+        'temp/coverage/coverage.lcov',
       ],
-      { encoding: 'utf-8' }
+      { encoding: 'utf-8' },
     ).trimEnd()
     lines.push('')
     lines.push(coverageReport)
@@ -100,16 +100,16 @@ if (coverageStatus === 'ready' && existsSync('temp/coverage/coverage.lcov')) {
     lines.push('')
     lines.push(
       coverageStatusLine(
-        '⚠️ Failed to render report — check the CI workflow logs'
-      )
+        '⚠️ Failed to render report — check the CI workflow logs',
+      ),
     )
   }
 } else if (coverageStatus === 'failed') {
   lines.push('')
   lines.push(
     coverageStatusLine(
-      '⚠️ Coverage collection failed — check the CI workflow logs'
-    )
+      '⚠️ Coverage collection failed — check the CI workflow logs',
+    ),
   )
 }
 

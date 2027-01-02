@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import {
   templateDownloadAgentContext,
-  withModelSources
+  withModelSources,
 } from './templateDownloadAgent'
 
 describe('templateDownloadAgentContext', () => {
   it('names the one failed model on the chip', () => {
     expect(
       templateDownloadAgentContext('MiniMax H3', 'Model downloads', [
-        { id: 'model:vae', name: 'vae.safetensors', reason: 'error' }
-      ])
+        { id: 'model:vae', name: 'vae.safetensors', reason: 'error' },
+      ]),
     ).toEqual({
       entryPoint: 'download_failure',
       label: 'vae.safetensors',
@@ -19,9 +19,9 @@ describe('templateDownloadAgentContext', () => {
         {
           category: 'download_failure',
           message:
-            'Downloading vae.safetensors for the template "MiniMax H3" failed.'
-        }
-      ]
+            'Downloading vae.safetensors for the template "MiniMax H3" failed.',
+        },
+      ],
     })
   })
 
@@ -31,15 +31,15 @@ describe('templateDownloadAgentContext', () => {
       'Model downloads',
       [
         { id: 'model:a', name: 'a.safetensors', reason: 'error' },
-        { id: 'model:b', name: 'b.safetensors', reason: 'cancelled' }
-      ]
+        { id: 'model:b', name: 'b.safetensors', reason: 'cancelled' },
+      ],
     )
 
     expect(context.label).toBe('Model downloads')
     expect(context.count).toBe(2)
     expect(context.problems.map((problem) => problem.message)).toEqual([
       'Downloading a.safetensors for the template "MiniMax H3" failed.',
-      'Downloading b.safetensors for the template "MiniMax H3" was cancelled.'
+      'Downloading b.safetensors for the template "MiniMax H3" was cancelled.',
     ])
   })
 
@@ -53,13 +53,13 @@ describe('templateDownloadAgentContext', () => {
           name: 'vae.safetensors',
           reason: 'error',
           url: 'https://huggingface.co/org/repo/resolve/main/vae.safetensors',
-          directory: 'vae'
-        }
-      ]
+          directory: 'vae',
+        },
+      ],
     ).problems
 
     expect(problem.details).toBe(
-      'URL: https://huggingface.co/org/repo/resolve/main/vae.safetensors\nFolder: vae'
+      'URL: https://huggingface.co/org/repo/resolve/main/vae.safetensors\nFolder: vae',
     )
   })
 })
@@ -72,26 +72,26 @@ describe('withModelSources', () => {
           {
             id: 'model:loras/x.safetensors',
             name: 'x.safetensors',
-            reason: 'error'
-          }
+            reason: 'error',
+          },
         ],
         [
           { id: 'model:vae/x.safetensors', url: 'https://a', directory: 'vae' },
           {
             id: 'model:loras/x.safetensors',
             url: 'https://b',
-            directory: 'loras'
-          }
-        ]
-      )
+            directory: 'loras',
+          },
+        ],
+      ),
     ).toEqual([
       {
         id: 'model:loras/x.safetensors',
         name: 'x.safetensors',
         reason: 'error',
         url: 'https://b',
-        directory: 'loras'
-      }
+        directory: 'loras',
+      },
     ])
   })
 

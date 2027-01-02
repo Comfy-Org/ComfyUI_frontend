@@ -5,19 +5,19 @@ const zKeyCombo = z.object({
   ctrl: z.boolean().optional(),
   alt: z.boolean().optional(),
   shift: z.boolean().optional(),
-  meta: z.boolean().optional()
+  meta: z.boolean().optional(),
 })
 
-const zKeybinding = z.object({
+export const zKeybinding = z.object({
   commandId: z.string(),
   combo: zKeyCombo,
-  targetElementId: z.string().optional()
+  targetElementId: z.string().optional(),
 })
 
 export const zKeybindingPreset = z.object({
   name: z.string().trim().min(1, 'Preset name cannot be empty'),
   newBindings: z.array(zKeybinding),
-  unsetBindings: z.array(zKeybinding)
+  unsetBindings: z.array(zKeybinding),
 })
 
 export type KeyCombo = z.infer<typeof zKeyCombo>

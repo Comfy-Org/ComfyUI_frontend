@@ -1,45 +1,63 @@
-import { computed } from 'vue'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useApp } from '@/scripts/appInstance'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type {
   AgentNodeAsk,
-  NodeAskInputMethod
+  NodeAskInputMethod,
 } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import { captureNodeReference } from '@/workbench/extensions/agent/utils/captureNodeReference'
 
-/**
- * Sends a question about canvas nodes to the current chat in the agent panel,
- * opening the panel after consent when it is closed.
- */
 export function useAskAgentAboutNodes() {
+  const { t } = useI18n()
   const panelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()
   const { withConsent } = useAgentConsent()
 
   const canAskAgent = computed(() => panelStore.enabled)
 
+  function captureTargets(nodes: readonly LGraphNode[]) {
+    const viewedGraph = useApp().canvasOrUndefined?.graph ?? null
+    const hostPath =
+      viewedGraph?.isRootGraph === false
+        ? useSubgraphNavigationStore().currentHostPath
+        : []
+    return nodes.map((node) =>
+      captureNodeReference({
+        node,
+        locatorId: workflowStore.nodeToNodeLocatorId(node),
+        viewedGraph,
+        hostPath,
+      }),
+    )
+  }
+
   async function askAgentAboutNodes(
     text: string,
     nodes: readonly LGraphNode[],
-    inputMethod: NodeAskInputMethod = 'selection_toolbox'
+    inputMethod: NodeAskInputMethod = 'selection_toolbox',
   ): Promise<void> {
     const question = text.trim()
     if (!panelStore.enabled || !question || !nodes.length) return
     const activeWorkflow = workflowStore.activeWorkflow
+    const references = captureTargets(nodes)
+    if (references.some((node) => node === undefined)) {
+      useToast().warning(t('agent.unknownNodeInstance'))
+      return
+    }
     const request: AgentNodeAsk = {
       text: question,
-      nodes: nodes.map((node) => ({
-        id: String(node.id),
-        locatorId: workflowStore.nodeToNodeLocatorId(node),
-        title: node.title || node.type
-      })),
+      nodes: references.filter((node) => node !== undefined),
       workflowPath: activeWorkflow?.path,
       workflowInstanceId: activeWorkflow?.instanceId,
-      inputMethod
+      inputMethod,
     }
 
     const send = (): void => {
@@ -67,7 +85,7 @@ export function useAskAgentAboutNodes() {
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_load_failure'
+        errorType: 'agent_consent_setting_load_failure',
       })
     }
   }

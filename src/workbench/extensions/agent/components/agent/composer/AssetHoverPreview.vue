@@ -1,17 +1,18 @@
 <script setup lang="ts">
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import Button from '@comfyorg/design-system/button/Button'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useElementHover, useEventListener } from '@vueuse/core'
 import { PopoverAnchor, PopoverRoot } from 'reka-ui'
 import { computed, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import type { ComponentInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-import type { MediaKind } from '@comfyorg/assets-core/media'
-import AssetMediaPreview from './AssetMediaPreview.vue'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { AssetPreviewMode } from '@/workbench/extensions/agent/types/assetPreview'
+
+import AssetMediaPreview from './AssetMediaPreview.vue'
 
 const { name, previewUrl, mediaUrl, mediaKind } = defineProps<{
   name: string
@@ -22,13 +23,13 @@ const { name, previewUrl, mediaUrl, mediaKind } = defineProps<{
 const { t } = useI18n()
 const kind = computed(() => mediaKind ?? getMediaTypeFromFilename(name))
 const playableKind = computed(() =>
-  kind.value === 'video' || kind.value === 'audio' ? kind.value : undefined
+  kind.value === 'video' || kind.value === 'audio' ? kind.value : undefined,
 )
 const player =
   useTemplateRef<ComponentInstance<typeof AssetMediaPreview>>('player')
 const mode = defineModel<AssetPreviewMode>('mode', { default: 'closed' })
 const open = computed(
-  () => mode.value === 'hover' || mode.value === 'interactive'
+  () => mode.value === 'hover' || mode.value === 'interactive',
 )
 const contentId = useId()
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
@@ -36,11 +37,11 @@ const content = useTemplateRef<HTMLDivElement>('content')
 const triggerPointerInside = useElementHover(trigger)
 const triggerHovered = useElementHover(trigger, {
   delayEnter: 250,
-  delayLeave: 150
+  delayLeave: 150,
 })
 const contentHovered = useElementHover(content, {
   delayLeave: 150,
-  triggerOnRemoval: true
+  triggerOnRemoval: true,
 })
 
 watch(
@@ -51,11 +52,11 @@ watch(
       closed: onTrigger && pointerInside,
       hover: true,
       interactive: false,
-      dismissed: !hovering && !pointerInside
+      dismissed: !hovering && !pointerInside,
     }
     if (acceptsHoverUpdate[mode.value])
       mode.value = hovering ? 'hover' : 'closed'
-  }
+  },
 )
 onBeforeUnmount(() => {
   mode.value = 'closed'
@@ -112,18 +113,20 @@ useEventListener(document, 'keydown', dismissOnEscape, { capture: true })
 <template>
   <PopoverRoot :open @update:open="onOpenChange">
     <PopoverAnchor as-child>
-      <button
-        ref="trigger"
-        type="button"
-        :aria-label="t('agent.previewAsset', { name })"
-        aria-haspopup="dialog"
-        :aria-expanded="open"
-        :aria-controls="open ? contentId : undefined"
-        class="relative flex size-full cursor-pointer items-center justify-center overflow-hidden rounded-md hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-        @click="activate"
-      >
-        <slot />
-      </button>
+      <Button as-child variant="textonly" size="unset">
+        <button
+          ref="trigger"
+          type="button"
+          :aria-label="t('agent.previewAsset', { name })"
+          aria-haspopup="dialog"
+          :aria-expanded="open"
+          :aria-controls="open ? contentId : undefined"
+          class="size-full overflow-hidden"
+          @click="activate"
+        >
+          <slot />
+        </button>
+      </Button>
     </PopoverAnchor>
     <PopoverContent
       :id="contentId"
@@ -134,8 +137,8 @@ useEventListener(document, 'keydown', dismissOnEscape, { capture: true })
       :collision-padding="16"
       :class="
         cn(
-          'max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border-border/50 bg-secondary p-0',
-          playableKind === 'audio' ? 'w-86' : 'w-80'
+          'max-w-[calc(100vw-2rem)] overflow-hidden p-0',
+          playableKind === 'audio' ? 'w-86' : 'w-80',
         )
       "
       @open-auto-focus="onOpenAutoFocus"

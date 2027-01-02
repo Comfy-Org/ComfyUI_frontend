@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { alert, box, displayWidth, fail, info, pass, warn } from './logger'
 
 describe('displayWidth', () => {
@@ -39,7 +40,7 @@ describe('output helpers', () => {
     expect(lines[2]).toContain('Checkpoints')
 
     // Asserted by marker rather than by leading character: picocolors emits
-    // escapes only when the run has colour, so the first character differs
+    // escapes only when the run has color, so the first character differs
     // between a local terminal and CI.
     expect(lines[0]).toContain('✅')
     expect(lines[1]).toContain('❌')
@@ -85,7 +86,7 @@ describe('alert', () => {
     const bordered = lines.filter((l) => l.includes('┃'))
     expect(bordered.length).toBeGreaterThan(1)
     expect(lines.some((l) => l.includes('Backend is not multi-user'))).toBe(
-      true
+      true,
     )
     expect(lines.some((l) => l.includes('fix it like this'))).toBe(true)
   })

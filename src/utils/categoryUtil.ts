@@ -44,7 +44,7 @@ export const getCategoryIcon = (categoryId: string): string => {
     // Fallbacks for common patterns
     upscaling: 'icon-[lucide--maximize-2]',
     controlnet: 'icon-[lucide--sliders-horizontal]',
-    'area-composition': 'icon-[lucide--layout-grid]'
+    'area-composition': 'icon-[lucide--layout-grid]',
   }
 
   // Return mapped icon or fallback to folder
@@ -87,7 +87,7 @@ const PROVIDER_COLORS: Record<string, string | [string, string]> = {
   veo: ['#4285F4', '#EB4335'],
   vidu: ['#047FFE', '#40EDD8'],
   wan: ['#6156EC', '#F4F3FD'],
-  wavespeed: '#B6B6B6'
+  wavespeed: '#B6B6B6',
 }
 
 /**
@@ -126,14 +126,4 @@ export function getProviderBorderStyle(providerName: string): string {
   }
 
   return colors
-}
-
-/**
- * Generates a unique category ID from a category group and title
- */
-export function generateCategoryId(
-  categoryGroup: string,
-  categoryTitle: string
-) {
-  return `${categoryGroup.toLowerCase().replace(/\s+/g, '-')}-${categoryTitle.toLowerCase().replace(/\s+/g, '-')}`
 }

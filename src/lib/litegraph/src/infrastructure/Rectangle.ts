@@ -3,8 +3,9 @@ import type {
   PointTuple as Point,
   ReadOnlyRect,
   ReadOnlyTypedArray,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { isInRectangle } from '@/lib/litegraph/src/measure'
 
 /**
@@ -26,7 +27,7 @@ export class Rectangle extends Float64Array {
     x: number = 0,
     y: number = 0,
     width: number = 0,
-    height: number = 0
+    height: number = 0,
   ) {
     super(4)
 
@@ -41,16 +42,16 @@ export class Rectangle extends Float64Array {
   }
 
   /**
-   * Creates a new rectangle positioned at the given centre, with the given width/height.
-   * @param centre The centre of the rectangle, as an `[x, y]` point
+   * Creates a new rectangle positioned at the given center, with the given width/height.
+   * @param center The center of the rectangle, as an `[x, y]` point
    * @param width The width of the rectangle
    * @param height The height of the rectangle.  Default: {@link width}
-   * @returns A new rectangle whose centre is at {@link x}
+   * @returns A new rectangle whose center is at {@link x}
    */
   static fromCentre(
     [x, y]: Readonly<Point>,
     width: number,
-    height = width
+    height = width,
   ): Rectangle {
     const left = x - width * 0.5
     const top = y - height * 0.5
@@ -65,7 +66,7 @@ export class Rectangle extends Float64Array {
 
   override subarray(
     begin: number = 0,
-    end?: number
+    end?: number,
   ): Float64Array<ArrayBuffer> {
     const byteOffset = begin << 3
     const length = end === undefined ? end : end - begin
@@ -175,12 +176,12 @@ export class Rectangle extends Float64Array {
     this[1] = value - this[3]
   }
 
-  /** The x co-ordinate of the centre of this rectangle. */
+  /** The x co-ordinate of the center of this rectangle. */
   get centreX() {
     return this[0] + this[2] * 0.5
   }
 
-  /** The y co-ordinate of the centre of this rectangle. */
+  /** The y co-ordinate of the center of this rectangle. */
   get centreY() {
     return this[1] + this[3] * 0.5
   }
@@ -268,7 +269,7 @@ export class Rectangle extends Float64Array {
   findContainingCorner(
     x: number,
     y: number,
-    cornerSize: number
+    cornerSize: number,
   ): CompassCorners | undefined {
     if (this.isInTopLeftCorner(x, y, cornerSize)) return 'NW'
     if (this.isInTopRightCorner(x, y, cornerSize)) return 'NE'
@@ -289,7 +290,7 @@ export class Rectangle extends Float64Array {
       this.right - cornerSize,
       this.y,
       cornerSize,
-      cornerSize
+      cornerSize,
     )
   }
 
@@ -301,7 +302,7 @@ export class Rectangle extends Float64Array {
       this.x,
       this.bottom - cornerSize,
       cornerSize,
-      cornerSize
+      cornerSize,
     )
   }
 
@@ -313,7 +314,7 @@ export class Rectangle extends Float64Array {
       this.right - cornerSize,
       this.bottom - cornerSize,
       cornerSize,
-      cornerSize
+      cornerSize,
     )
   }
 
@@ -330,7 +331,7 @@ export class Rectangle extends Float64Array {
       this.x,
       this.bottom - edgeSize,
       this.width,
-      edgeSize
+      edgeSize,
     )
   }
 
@@ -347,11 +348,11 @@ export class Rectangle extends Float64Array {
       this.right - edgeSize,
       this.y,
       edgeSize,
-      this.height
+      this.height,
     )
   }
 
-  /** @returns The centre point of this rectangle, as a new {@link Point}. */
+  /** @returns The center point of this rectangle, as a new {@link Point}. */
   getCentre(): Point {
     return [this.centreX, this.centreY]
   }
@@ -454,10 +455,10 @@ export class Rectangle extends Float64Array {
    * Draws a debug outline of this rectangle.
    * @internal Convenience debug/development interface; not for production use.
    */
-  _drawDebug(ctx: CanvasRenderingContext2D, colour = 'red') {
+  _drawDebug(ctx: CanvasRenderingContext2D, color = 'red') {
     const { strokeStyle, lineWidth } = ctx
     try {
-      ctx.strokeStyle = colour
+      ctx.strokeStyle = color
       ctx.lineWidth = 0.5
       ctx.beginPath()
       ctx.strokeRect(this[0], this[1], this[2], this[3])

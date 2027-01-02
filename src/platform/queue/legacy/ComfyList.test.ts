@@ -1,9 +1,9 @@
-import { within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import userEvent from '@testing-library/user-event'
+import { within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 
@@ -14,7 +14,7 @@ vi.mock(import('@/scripts/app'))
 
 function createList(type = 'queue') {
   const host: LegacyQueueHost = {
-    restoreOutputs: vi.fn()
+    restoreOutputs: vi.fn(),
   }
   const list = new ComfyList(app, host, type, type)
   document.body.append(list.element)
@@ -26,7 +26,7 @@ const job: JobListItem = {
   id: 'job-1',
   status: 'completed',
   create_time: 1,
-  priority: 1
+  priority: 1,
 }
 
 describe('legacy queue and history lists', () => {
@@ -47,27 +47,27 @@ describe('legacy queue and history lists', () => {
       groups: [],
       config: {},
       extra: {},
-      version: 0.4
+      version: 0.4,
     }
     const outputs = { '1': { images: [{ filename: 'image.png' }] } }
     vi.mocked(api.getHistory).mockResolvedValue([job])
     vi.mocked(api.getJobDetail).mockResolvedValue({
       ...job,
       workflow: { extra_data: { extra_pnginfo: { workflow } } },
-      outputs
+      outputs,
     })
     let finishLoading!: () => void
     vi.mocked(app.loadGraphData).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finishLoading = () => resolve(undefined)
-        })
+        }),
     )
     const { list, host } = createList('history')
     await list.show()
 
     await userEvent.click(
-      within(list.element).getByRole('button', { name: 'Load' })
+      within(list.element).getByRole('button', { name: 'Load' }),
     )
     await vi.waitFor(() =>
       expect(app.loadGraphData).toHaveBeenCalledWith(
@@ -76,15 +76,15 @@ describe('legacy queue and history lists', () => {
         false,
         null,
         {
-          initiator: 'user'
-        }
-      )
+          initiator: 'user',
+        },
+      ),
     )
     expect(host.restoreOutputs).not.toHaveBeenCalled()
     finishLoading()
 
     await vi.waitFor(() =>
-      expect(host.restoreOutputs).toHaveBeenCalledExactlyOnceWith(outputs)
+      expect(host.restoreOutputs).toHaveBeenCalledExactlyOnceWith(outputs),
     )
     expect(api.getJobDetail).toHaveBeenCalledExactlyOnceWith('job-1')
   })
@@ -93,14 +93,14 @@ describe('legacy queue and history lists', () => {
     vi.mocked(api.getHistory).mockResolvedValue([job])
     vi.mocked(api.getJobDetail).mockResolvedValue({
       ...job,
-      outputs: { '1': { images: [{ filename: 'image.png' }] } }
+      outputs: { '1': { images: [{ filename: 'image.png' }] } },
     })
     vi.mocked(app.loadGraphData).mockResolvedValueOnce(false)
     const { list, host } = createList('history')
     await list.show()
 
     await userEvent.click(
-      within(list.element).getByRole('button', { name: 'Load' })
+      within(list.element).getByRole('button', { name: 'Load' }),
     )
 
     expect(host.restoreOutputs).not.toHaveBeenCalled()
@@ -113,7 +113,7 @@ describe('legacy queue and history lists', () => {
     await list.show()
 
     await userEvent.click(
-      within(list.element).getByRole('button', { name: 'Load' })
+      within(list.element).getByRole('button', { name: 'Load' }),
     )
 
     await vi.waitFor(() =>
@@ -123,9 +123,9 @@ describe('legacy queue and history lists', () => {
         false,
         null,
         {
-          initiator: 'user'
-        }
-      )
+          initiator: 'user',
+        },
+      ),
     )
     expect(host.restoreOutputs).not.toHaveBeenCalled()
   })
@@ -136,22 +136,22 @@ describe('legacy queue and history lists', () => {
       section: 'Running',
       button: 'Cancel',
       interrupts: 1,
-      deletes: []
+      deletes: [],
     },
     {
       type: 'queue',
       section: 'Pending',
       button: 'Delete',
       interrupts: 0,
-      deletes: [['queue', 'job-1']]
+      deletes: [['queue', 'job-1']],
     },
     {
       type: 'history',
       section: 'history',
       button: 'Delete',
       interrupts: 0,
-      deletes: [['history', 'job-1']]
-    }
+      deletes: [['history', 'job-1']],
+    },
   ])(
     '$button removes a $section job with the legacy $type action',
     async ({ type, section, button, interrupts, deletes }) => {
@@ -159,17 +159,17 @@ describe('legacy queue and history lists', () => {
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [],
         Pending: [],
-        [section]: [job]
+        [section]: [job],
       })
       const { list } = createList(type)
       await list.show()
 
       await userEvent.click(
-        within(list.element).getByRole('button', { name: button })
+        within(list.element).getByRole('button', { name: button }),
       )
 
       expect(api.interrupt).toHaveBeenCalledTimes(interrupts)
       expect(vi.mocked(api.deleteItem).mock.calls).toEqual(deletes)
-    }
+    },
   )
 })

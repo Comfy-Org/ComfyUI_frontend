@@ -1,4 +1,5 @@
 import { TestRunner, assert, vi } from 'vitest'
+import { ref } from 'vue'
 
 import type { api as RealApi } from '@/scripts/api'
 
@@ -23,7 +24,7 @@ function createState(): ApiState {
     initialClientId: null,
     user: '',
     api_host: 'localhost:3000',
-    api_base: ''
+    api_base: '',
   }
 }
 
@@ -67,6 +68,7 @@ const actions = vi.mockObject<
     | 'deleteItem'
     | 'cancelJob'
     | 'getJobDetail'
+    | 'getJobStatus'
     | 'getJobAssets'
     | 'getModels'
     | 'getModelFolders'
@@ -93,7 +95,7 @@ const actions = vi.mockObject<
       state().events.removeEventListener(
         type,
         callback as EventListener,
-        options
+        options,
       ),
     dispatchEvent: (event) => state().events.dispatchEvent(event),
     dispatchCustomEvent: (type: string, detail?: unknown) =>
@@ -127,6 +129,7 @@ const actions = vi.mockObject<
     deleteItem: async () => true,
     async cancelJob() {},
     getJobDetail: async () => undefined,
+    getJobStatus: async () => undefined,
     async getJobAssets() {
       assert.fail('Configure api.getJobAssets for this test')
     },
@@ -146,13 +149,14 @@ const actions = vi.mockObject<
     async getShareableAssets() {
       assert.fail('Configure api.getShareableAssets for this test')
     },
-    socketAuthParams: async () => new URLSearchParams()
+    socketAuthParams: async () => new URLSearchParams(),
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const api = {
   ...actions,
+  serverFeatureFlagsSettled: ref(true),
   get socket() {
     return state().socket
   },
@@ -188,5 +192,5 @@ export const api = {
   },
   set api_base(value: ApiState['api_base']) {
     state().api_base = value
-  }
+  },
 }

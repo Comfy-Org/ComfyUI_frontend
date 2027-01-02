@@ -12,7 +12,7 @@ export function useEnterBuilder() {
     if (!appModeStore.hasNodes) {
       emptyWorkflowDialog.show({
         onEnterBuilder: appModeStore.enterBuilder,
-        onDismiss: () => setMode('graph')
+        onDismiss: () => setMode('graph'),
       })
       return
     }

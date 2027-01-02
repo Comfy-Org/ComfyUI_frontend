@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   expectDevicePixelBackingStore,
-  readCanvasBox
+  readCanvasBox,
 } from '@e2e/fixtures/utils/canvasMeasurements'
+import { expect } from '@playwright/test'
 
 const DPR = 2
 
@@ -15,7 +14,7 @@ test.describe(
   { tag: '@canvas' },
   () => {
     test('leaves the shipped canvas to its stylesheet when a legacy resize() runs', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const inlineSize = await comfyPage.page.evaluate(() => {
         const { style } =
@@ -33,7 +32,7 @@ test.describe(
     })
 
     test('keeps its logical size when a legacy resize() runs on a canvas with no CSS dimensions', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const expected = await comfyPage.page.evaluate(() => {
         const canvas =
@@ -62,5 +61,32 @@ test.describe(
 
       expectDevicePixelBackingStore(await readCanvasBox(comfyPage.page), DPR)
     })
-  }
+
+    test('re-measures the backing store when display scaling changes at the same CSS size', async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      const nextDpr = 1.5
+      const before = await readCanvasBox(page)
+      const viewport = page.viewportSize()!
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: nextDpr,
+        mobile: false,
+      })
+
+      await expect
+        .poll(() => page.evaluate(() => window.devicePixelRatio))
+        .toBe(nextDpr)
+      await expect(async () => {
+        expectDevicePixelBackingStore(await readCanvasBox(page), nextDpr)
+      }).toPass({ timeout: 5_000 })
+      const after = await readCanvasBox(page)
+      expect(after.layoutWidth).toBeCloseTo(before.layoutWidth, 0)
+      expect(after.layoutHeight).toBeCloseTo(before.layoutHeight, 0)
+      expect(await page.evaluate(() => window.app!.canvas.dpr)).toBe(nextDpr)
+    })
+  },
 )

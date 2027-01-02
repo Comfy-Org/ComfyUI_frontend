@@ -1,0 +1,38 @@
+# Description: Outside contributor PRs need two Comfy-Org approvals on the latest commit; decided in the merge queue, and on the PR when it changes .github/
+name: 'CI: Outside Contributor Approvals'
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+  merge_group:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  outside-contributor-approvals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the gate from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            .nvmrc
+            scripts/outside-contributor-approvals.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Count approvals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/outside-contributor-approvals.ts

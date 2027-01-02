@@ -36,7 +36,7 @@ describe('refreshBalanceInBackground', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'billing',
       errorType: 'error_refreshing_balance',
-      level: 'warning'
+      level: 'warning',
     })
   })
 
@@ -44,7 +44,7 @@ describe('refreshBalanceInBackground', () => {
     const lapse = new WorkspaceApiError(
       'NOT_AUTHENTICATED',
       401,
-      'NOT_AUTHENTICATED'
+      'NOT_AUTHENTICATED',
     )
 
     await refreshBalanceInBackground(() => Promise.reject(lapse))
@@ -53,14 +53,27 @@ describe('refreshBalanceInBackground', () => {
       surface: 'billing',
       errorType: 'error_refreshing_balance',
       level: 'warning',
-      sentryMode: 'never'
+      sentryMode: 'never',
+    })
+  })
+
+  it('keeps a read that got no answer in Datadog only', async () => {
+    const dropped = new WorkspaceApiError('Failed to fetch')
+
+    await refreshBalanceInBackground(() => Promise.reject(dropped))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(dropped, {
+      surface: 'billing',
+      errorType: 'error_refreshing_balance',
+      level: 'warning',
+      sentryMode: 'never',
     })
   })
 
   it('reports at most one failure every five minutes, whatever succeeds in between', async () => {
     await Promise.all([
       refreshBalanceInBackground(fail),
-      refreshBalanceInBackground(fail)
+      refreshBalanceInBackground(fail),
     ])
     await refreshBalanceInBackground(succeed)
     await refreshBalanceInBackground(fail)

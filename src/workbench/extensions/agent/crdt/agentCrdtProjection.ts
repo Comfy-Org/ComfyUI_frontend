@@ -1,9 +1,10 @@
-import { nodesMap } from '@comfyorg/comfy-multi-player'
+import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -12,28 +13,64 @@ import type { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { isLiveAgentUpdate } from './layoutFollowerBridge'
-import { LiveGraphApplier, readDocWidgetValue } from './liveGraphApplier'
+import {
+  LiveGraphApplier,
+  readDocLink,
+  readDocNodeField,
+  readDocWidgetValue,
+} from './liveGraphApplier'
 import type {
   ApplyMode,
+  ApplyResult,
+  DocumentAbsence,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
-  RemoteApplyContext
+  RemoteApplyContext,
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
-import { changesForRejectedOps } from './rejectedOpChanges'
+import type { InteriorAddress } from './localWidgetWrites'
+import {
+  addressedLinkInputs,
+  changesForRejectedOps,
+  interiorWidgetReader,
+  linkInputKey,
+  withoutOwnedInputs,
+} from './rejectedOpChanges'
+import type { DocInteriorId, OwnsLinkInput } from './rejectedOpChanges'
+import { hasReadableSchema } from './schemaGuard'
+
+/** The live input a held document link targets. */
+export interface HeldLinkTarget {
+  nodeId: string
+  inputName: string
+}
+
+const NO_OWNED_INPUTS: OwnsLinkInput = () => false
 
 interface BoundTarget {
   follower: FollowerDoc
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  failedRepair: FailedRepair | null
+  unreportedCreatedNodeIds: NodeId[]
+  unreportedRecovered: RemoteApplyContext[]
+  deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
+}
+
+/** Document links a configure repair could not put on the graph it ran on. */
+interface FailedRepair {
+  graph: LGraph
+  links: ReadonlySet<string>
 }
 
 interface FailedProjection {
   changes: FrameChanges
   context: RemoteApplyContext
   mode: ApplyMode
+  /** What a `replace` frame's first attempt set out to remove. */
+  replacementRemovals?: ApplyResult['replacementRemovals']
 }
 
 /**
@@ -55,7 +92,23 @@ export type FrameOutcome =
       nodes: DocNodeDelta
       createdNodeIds: NodeId[]
       failureCount: number
+      failureKinds: ApplyResult['failureKinds']
     }
+
+interface ProjectedFrame {
+  outcome: Extract<FrameOutcome, { applied: true }>
+  settledInteriorLinks: ApplyResult['settledInteriorLinks']
+  recoveredAdditions: ApplyResult['recoveredAdditions']
+  replacementRemovals: ApplyResult['replacementRemovals']
+}
+
+export type RetryOutcome = Pick<
+  Extract<FrameOutcome, { applied: true }>,
+  'applied' | 'createdNodeIds' | 'failureCount'
+> & {
+  /** Contexts of the queued frames this retry projected cleanly, oldest first. */
+  recovered: readonly RemoteApplyContext[]
+}
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -79,6 +132,72 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
   return { ...changes, nodes }
 }
 
+function withoutSettledLinks(
+  changes: FrameChanges,
+  settled: ApplyResult['settledInteriorLinks'],
+): FrameChanges {
+  if (!changes.interiorLinkAdds?.size || !settled.size) return changes
+  const interiorLinkAdds = new Map<string, ReadonlySet<string>>()
+  for (const [definitionId, keys] of changes.interiorLinkAdds) {
+    const done = settled.get(definitionId)
+    const left = done ? [...keys].filter((key) => !done.has(key)) : [...keys]
+    if (left.length > 0) interiorLinkAdds.set(definitionId, new Set(left))
+  }
+  return { ...changes, interiorLinkAdds }
+}
+
+/**
+ * `changes` with its recovered keys replaced by what recovery decided, so a
+ * retry rebuilds what failed instead of deciding again against a canvas the
+ * failed attempt already changed.
+ */
+function withRecoveryDecided(
+  changes: FrameChanges,
+  decided: ApplyResult['recoveredAdditions'],
+): FrameChanges {
+  if (!decided) return changes
+  return {
+    ...changes,
+    interiorAdds: decided.interiorAdds,
+    interiorLinkAdds: decided.interiorLinkAdds,
+    interiorRecoveredAdds: undefined,
+    interiorRecoveredLinkAdds: undefined,
+  }
+}
+
+function linkChanges(links: ReadonlySet<string>): FrameChanges {
+  return {
+    nodes: new Map(),
+    widgets: new Map(),
+    resyncNodes: new Map(),
+    links,
+  }
+}
+
+function liveInteriorAt(
+  root: LGraph,
+  path: readonly string[],
+): InteriorAddress | null {
+  let graph: LGraph = root
+  for (const [index, id] of path.entries()) {
+    const node = graph.getNodeById(toNodeId(id))
+    if (!node) return null
+    if (index === path.length - 1)
+      return graph.isRootGraph
+        ? null
+        : { definitionId: graph.id, nodeId: String(node.id) }
+    if (!node.isSubgraphNode()) return null
+    graph = node.subgraph
+  }
+  return null
+}
+
+function interiorAddressOf(node: LGraphNode): InteriorAddress | null {
+  const graph = node.graph
+  if (!graph || graph.isRootGraph) return null
+  return { definitionId: graph.id, nodeId: String(node.id) }
+}
+
 function hasFrameChanges(changes: FrameChanges): boolean {
   const collections = [
     changes.nodes,
@@ -87,7 +206,12 @@ function hasFrameChanges(changes: FrameChanges): boolean {
     changes.links,
     changes.interiors,
     changes.interiorDefinitions,
-    changes.groups
+    changes.interiorDeletes,
+    changes.interiorAdds,
+    changes.interiorLinkAdds,
+    changes.interiorLinkDeletes,
+    changes.interiorUnpairedDeletes,
+    changes.groups,
   ]
   return collections.some((collection) => collection && collection.size > 0)
 }
@@ -95,11 +219,17 @@ function hasFrameChanges(changes: FrameChanges): boolean {
 function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
   const frameNodes = new Map(
     [...changes.nodes].filter(
-      ([id, change]) => target.reportedPendingNodes.get(id) !== change
-    )
+      ([id, change]) => target.reportedPendingNodes.get(id) !== change,
+    ),
   )
   target.reportedPendingNodes = new Map(changes.nodes)
   return docNodeDelta({ ...changes, nodes: frameNodes })
+}
+
+export type SettleLocalWritesOptions = {
+  operations: readonly Op[]
+  workflowId: string
+  readBack?: boolean
 }
 
 /**
@@ -111,12 +241,25 @@ export class AgentCrdtProjection {
   private readonly targets = new Map<string, BoundTarget>()
   private readonly replacedLineages = new Set<string>()
   private readonly localWrites = new Map<string, LocalWidgetWrites>()
+  private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
+  /** Interior pairing read against `doc`, so position and widgets count. */
+  private docInteriorIdIn(doc: Y.Doc): DocInteriorId {
+    return (definitionId, liveId, types) =>
+      this.applier.docInteriorId(definitionId, liveId, types, doc)
+  }
 
   constructor(
     private readonly getGraph: () => LGraph | null,
-    deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {}
+    deps: Omit<
+      LiveGraphApplierDeps,
+      | 'getGraph'
+      | 'holdsLocalWrite'
+      | 'holdsLocalField'
+      | 'holdsLocalInteriorWrite'
+      | 'releaseLocalInteriorWrites'
+    > = {},
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -129,11 +272,63 @@ export class AgentCrdtProjection {
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
-            name: widget
+            name: widget,
           })
         }
         return held ?? false
-      }
+      },
+      holdsLocalField: (nodeId, field, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.localWrites.get(workflowId)?.holdsField(nodeId, field, docValue)
+        if (held) {
+          recordDevEvent('local_node_field_write_held', {
+            node_id: nodeId,
+            name: field,
+          })
+        }
+        return held ?? false
+      },
+      holdsLocalInteriorWrite: (node, widget, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
+        const held =
+          workflowId !== null &&
+          address !== null &&
+          this.localWrites
+            .get(workflowId)
+            ?.holdsInterior(address, widget, docValue)
+        if (held) {
+          recordDevEvent('local_widget_write_held', {
+            node_id: node.id,
+            name: widget,
+          })
+        }
+        return held ?? false
+      },
+      releaseLocalInteriorWrites: (address) => {
+        const workflowId = this.projectingWorkflowId
+        if (workflowId === null) return
+        this.localWrites.get(workflowId)?.releaseInterior(address)
+      },
+      holdsLocalLink: (input) => {
+        const workflowId = this.projectingWorkflowId
+        const held = deps.holdsLocalLink?.(input) ?? false
+        if (!held || workflowId === null) return held
+        const links =
+          this.heldLinks.get(workflowId) ?? new Map<string, HeldLinkTarget>()
+        const key = String(input.linkId)
+        if (!links.has(key)) {
+          recordDevEvent('local_link_write_held', {
+            node_id: input.nodeId,
+            name: input.inputName,
+          })
+        }
+        links.set(key, { nodeId: input.nodeId, inputName: input.inputName })
+        this.heldLinks.set(workflowId, links)
+        return held
+      },
     })
   }
 
@@ -144,19 +339,88 @@ export class AgentCrdtProjection {
    */
   noteLocalWrites(
     operations: readonly GraphOperation[],
-    workflowId: string
+    workflowId: string,
   ): void {
     const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
-    writes.note(operations)
+    const root = this.getGraph()?.rootGraph
+    writes.note(operations, (path) =>
+      root ? liveInteriorAt(root, path) : null,
+    )
     this.localWrites.set(workflowId, writes)
   }
 
-  /** The host has answered for these ops, or they will never reach it. */
-  settleLocalWrites(
-    operations: readonly GraphOperation[],
-    workflowId: string
-  ): void {
-    this.localWrites.get(workflowId)?.settle(operations)
+  /** Releases the hold on these ops; `readBack` replays turned-away values. */
+  settleLocalWrites({
+    operations,
+    workflowId,
+    readBack = false,
+  }: SettleLocalWritesOptions): Extract<
+    FrameOutcome,
+    { applied: true }
+  > | null {
+    const turnedAway = this.localWrites.get(workflowId)?.settle(operations)
+    const target = this.targets.get(workflowId)
+    if (!readBack || !turnedAway?.length || !target || !this.getGraph())
+      return null
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return null
+    const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
+    if (missed.length === 0) return null
+    return this.apply(
+      workflowId,
+      target,
+      changesForRejectedOps(doc, missed, undefined, {
+        docInteriorId: this.docInteriorIdIn(doc),
+        notedDefinition: this.notedDefinition(workflowId),
+      }),
+      {
+        actor: 'agent:settle',
+        opIds: [],
+      },
+    )
+  }
+
+  /**
+   * Reads again the document links held back for `input` while its local
+   * link edit was pending. The applier holds any that are still waiting; one
+   * the document no longer carries is forgotten rather than removed from the
+   * live graph, and one into an input a newer local edit owns is left alone.
+   */
+  replayHeldLinks(
+    workflowId: string,
+    input: HeldLinkTarget,
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+  ): Extract<FrameOutcome, { applied: true }> | null {
+    const target = this.targets.get(workflowId)
+    if (!target || !this.getGraph()) return null
+    const doc = target.follower.doc
+    const held = this.takeHeldLinks(
+      workflowId,
+      doc,
+      (_, link) =>
+        link.nodeId === input.nodeId && link.inputName === input.inputName,
+    )
+    const links = withoutOwnedInputs(doc, held, ownsInput)
+    if (links.size === 0) return null
+    return this.apply(workflowId, target, linkChanges(links), {
+      actor: 'agent:settle',
+      opIds: [],
+    })
+  }
+
+  private takeHeldLinks(
+    workflowId: string,
+    doc: Y.Doc,
+    matches: (key: string, link: HeldLinkTarget) => boolean,
+  ): Set<string> {
+    const held = this.heldLinks.get(workflowId)
+    if (!held) return new Set()
+    const taken = [...held].filter(([key, link]) => matches(key, link))
+    for (const [key] of taken) held.delete(key)
+    if (held.size === 0) this.heldLinks.delete(workflowId)
+    if (!hasReadableSchema(doc)) return new Set()
+    const docLinks = linksMap(doc)
+    return new Set(taken.flatMap(([key]) => (docLinks.has(key) ? [key] : [])))
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */
@@ -167,7 +431,11 @@ export class AgentCrdtProjection {
       follower,
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
-      failedProjections: []
+      failedProjections: [],
+      failedRepair: null,
+      unreportedCreatedNodeIds: [],
+      unreportedRecovered: [],
+      deferred: 'none',
     })
   }
 
@@ -176,6 +444,7 @@ export class AgentCrdtProjection {
     if (!target) return
     target.collector.destroy()
     this.targets.delete(workflowId)
+    this.heldLinks.delete(workflowId)
   }
 
   /**
@@ -183,16 +452,25 @@ export class AgentCrdtProjection {
    * the changes stay collected for `applyCollected` once one appears.
    */
   applyFrame(
-    update: DocUpdate & Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
+    update: DocUpdate &
+      Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>,
   ): FrameOutcome {
     const target = this.targets.get(update.workflowId)
     if (!target) return { applied: false, nodes: EMPTY_DELTA }
+    const storedBeforeAck =
+      update.beforeSubscribeAck === true && update.actor === undefined
+    const mixed =
+      target.deferred === 'mixed' || (!update.catchUp && !storedBeforeAck)
+    const catchUp =
+      !mixed && update.catchUp === true && target.deferred !== 'stored'
     if (!this.getGraph()) {
+      target.deferred = mixed ? 'mixed' : catchUp ? 'catch-up' : 'stored'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
+    target.deferred = 'none'
     return this.apply(
       update.workflowId,
       target,
@@ -200,60 +478,192 @@ export class AgentCrdtProjection {
       {
         actor: update.actor ?? 'agent-remote',
         opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
-        liveAgentTurn: isLiveAgentUpdate(update)
+        liveAgentTurn: isLiveAgentUpdate(update),
+        catchUp,
+        storedBeforeAck: !mixed && !catchUp,
       },
-      this.takeApplyMode(update.workflowId)
+      this.takeApplyMode(update.workflowId),
     )
   }
 
-  /**
-   * Applies the changes collected while no graph could take them: frames
-   * delivered before the graph loaded, or while its tab was inactive.
-   * @returns the apply result for the whole collected batch.
-   */
+  /** Applies changes collected while no graph could take them. */
   applyCollected(workflowId: string): FrameOutcome {
     const target = this.targets.get(workflowId)
     if (!target || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
     target.reportedPendingNodes.clear()
+    const catchUp = target.deferred === 'catch-up'
+    const storedBeforeAck = target.deferred === 'stored'
+    target.deferred = 'none'
+    const collected = target.collector.take()
     return this.apply(
       workflowId,
       target,
-      target.collector.take(),
-      { actor: 'agent-collected', opIds: [] },
-      this.takeApplyMode(workflowId)
+      collected,
+      { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
+      this.takeApplyMode(workflowId),
     )
   }
 
-  /** Replays failed frames oldest first until one fails again. */
-  retryFailed(workflowId: string): {
-    applied: true
-    createdNodeIds: NodeId[]
-    failureCount: number
-  } | null {
+  /**
+   * Reconciles only root links that differ after the active graph was loaded.
+   * This deliberately leaves collected frames and lineage-replacement state
+   * untouched: graph configuration is not a delivered document frame.
+   */
+  reconcileLinks(
+    workflowId: string,
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+  ): FrameOutcome {
+    const target = this.targets.get(workflowId)
+    const graph = this.getGraph()
+    if (!target || !graph) return { applied: false, nodes: EMPTY_DELTA }
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return { applied: false, nodes: EMPTY_DELTA }
+
+    const docLinks = linksMap(doc)
+    const candidates = withoutOwnedInputs(
+      doc,
+      [...docLinks.keys()].filter(
+        (key) => !this.applier.documentLinkIsPresent(doc, key),
+      ),
+      ownsInput,
+    )
+    // A live endpoint whose id was reused by another node type is not the
+    // node the document link names: never wire it, and keep the link unresolved.
+    const reused = [...candidates].filter(
+      (key) => !this.applier.documentLinkEndpointTypesMatch(doc, key),
+    )
+    const links = new Set(
+      [...candidates].filter(
+        (key) =>
+          !reused.includes(key) &&
+          !this.applier.documentLinkInputHeldLiveOnly(doc, key),
+      ),
+    )
+    // Evidence of an earlier failure on this graph outlives a repair that
+    // skips its link; only an attempt that succeeds, or hasFailedRepair, ends it.
+    const carried = [
+      ...(target.failedRepair?.graph === graph
+        ? target.failedRepair.links
+        : []),
+    ].filter((key) => !links.has(key))
+    const held = [...carried, ...reused]
+    target.failedRepair =
+      held.length > 0 ? { graph, links: new Set(held) } : null
+    if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
+    const { outcome } = this.project(
+      workflowId,
+      target,
+      linkChanges(links),
+      {
+        actor: 'agent:reconcile',
+        opIds: [],
+      },
+      'merge',
+    )
+    // A missing endpoint skips connect without incrementing failureCount.
+    const unresolved = [...links].filter(
+      (key) => !this.applier.documentLinkIsPresent(doc, key),
+    )
+    if (unresolved.length > 0)
+      target.failedRepair = {
+        graph,
+        links: new Set([...held, ...unresolved]),
+      }
+    return outcome
+  }
+
+  /**
+   * Snapshot before reconciliation can discard evidence of a repaired link.
+   */
+  hasRecordedRepair(workflowId: string): boolean {
+    return this.targets.get(workflowId)?.failedRepair != null
+  }
+
+  /**
+   * Whether a failed configure repair still leaves a document link off the
+   * graph it ran on. Read-only: it is never replayed, and it ends once the
+   * links are present or gone from the document, or the graph is replaced.
+   */
+  hasFailedRepair(workflowId: string): boolean {
+    const target = this.targets.get(workflowId)
+    const repair = target?.failedRepair
+    if (!target || !repair) return false
+    const graph = this.getGraph()
+    const doc = target.follower.doc
+    if (graph === null || !hasReadableSchema(doc)) return true
+    const docLinks = linksMap(doc)
+    const unresolved =
+      graph === repair.graph &&
+      [...repair.links].some(
+        (key) =>
+          docLinks.has(key) && !this.applier.documentLinkIsPresent(doc, key),
+      )
+    if (!unresolved) target.failedRepair = null
+    return unresolved
+  }
+
+  /** Replays every failed frame oldest first; frames that fail again stay queued. */
+  retryFailed(workflowId: string): RetryOutcome | null {
     const target = this.targets.get(workflowId)
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
       return null
-    const createdNodeIds: NodeId[] = []
-    while (target.failedProjections.length > 0) {
-      const failed = target.failedProjections[0]
-      const outcome = this.project(
-        workflowId,
-        target,
-        changesAgainstDoc(target.follower.doc, failed.changes),
-        failed.context,
-        failed.mode
-      )
-      createdNodeIds.push(...outcome.createdNodeIds)
-      if (outcome.failureCount > 0)
-        return {
-          applied: true,
-          createdNodeIds,
-          failureCount: outcome.failureCount
+    const createdNodeIds = target.unreportedCreatedNodeIds.splice(0)
+    let failureCount = 0
+    let completed = false
+    const stillFailing: FailedProjection[] = []
+    const recovered = target.unreportedRecovered.splice(0)
+    const queued = target.failedProjections.splice(0)
+    let index = 0
+    try {
+      for (; index < queued.length; index++) {
+        const failed = queued[index]
+        const { outcome, settledInteriorLinks, replacementRemovals } =
+          this.project(
+            workflowId,
+            target,
+            changesAgainstDoc(target.follower.doc, failed.changes),
+            failed.context,
+            failed.mode,
+            failed.replacementRemovals,
+          )
+        createdNodeIds.push(...outcome.createdNodeIds)
+        if (outcome.failureCount === 0) {
+          recovered.push(failed.context)
+          continue
         }
-      target.failedProjections.shift()
+        failureCount += outcome.failureCount
+        stillFailing.push({
+          ...failed,
+          changes: withoutSettledLinks(failed.changes, settledInteriorLinks),
+          replacementRemovals,
+        })
+      }
+      completed = true
+    } finally {
+      if (!completed) {
+        target.unreportedCreatedNodeIds.push(...createdNodeIds)
+        target.unreportedRecovered.push(...recovered)
+      }
+      target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    return { applied: true, createdNodeIds, failureCount: 0 }
+    return { applied: true, createdNodeIds, failureCount, recovered }
+  }
+
+  /**
+   * What the live canvas holds that the bound document of `workflowId` lacks
+   * (see {@link DocumentAbsence}). A catch-up applied in `merge` mode cannot
+   * remove what the document deleted while the tab was away, so `none` is the
+   * evidence that the canvas reflects the document. Deletions this tab's own
+   * ops made are not counted as removals. `removed` when unbound.
+   */
+  canvasAbsenceFromDocument(workflowId: string): DocumentAbsence {
+    const target = this.targets.get(workflowId)
+    if (!target) return 'removed'
+    return this.applier.absenceFrom(
+      target.follower.doc,
+      target.follower.ownDeletions,
+    )
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -264,23 +674,52 @@ export class AgentCrdtProjection {
    * Ends the local-write holds of a rejected human batch and puts the
    * registers it claimed back the way the document has them. Only those
    * registers are touched: the rejection says nothing about the rest of the
-   * live graph.
+   * live graph. An interior widget a `newer` pending op addresses is left
+   * alone.
    * @returns the apply result for the rejected operations.
    */
-  revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
-    this.settleLocalWrites(ops, workflowId)
+  revertRejected(
+    workflowId: string,
+    ops: readonly Op[],
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+    newer: readonly Op[] = [],
+  ): FrameOutcome {
+    this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
-    return this.apply(
-      workflowId,
-      target,
-      changesForRejectedOps(target.follower.doc, ops),
-      {
-        actor: 'agent:revert',
-        opIds: ops.map((op) => op.op_id)
-      }
-    )
+    const doc = target.follower.doc
+    const rejected = changesForRejectedOps(doc, ops, ownsInput, {
+      newer,
+      docInteriorId: this.docInteriorIdIn(doc),
+      notedDefinition: this.notedDefinition(workflowId),
+    })
+    const addressed = addressedLinkInputs(ops)
+    const held = this.takeHeldLinks(workflowId, doc, (key) => {
+      const link = readDocLink(doc, key)
+      return (
+        link !== null &&
+        addressed.has(linkInputKey(link.target, link.targetSlot))
+      )
+    })
+    const changes: FrameChanges = {
+      ...rejected,
+      links: new Set([
+        ...rejected.links,
+        ...withoutOwnedInputs(doc, held, ownsInput),
+      ]),
+    }
+    return this.apply(workflowId, target, changes, {
+      actor: 'agent:revert',
+      opIds: ops.map((op) => op.op_id),
+      rollback: true,
+    })
+  }
+
+  private notedDefinition(
+    workflowId: string,
+  ): (op: GraphOperation) => string | undefined {
+    return (op) => this.localWrites.get(workflowId)?.notedDefinition(op)
   }
 
   /**
@@ -294,9 +733,16 @@ export class AgentCrdtProjection {
     const target = this.targets.get(workflowId)
     target?.collector.discard()
     target?.reportedPendingNodes.clear()
-    if (target) target.failedProjections.length = 0
+    if (target) {
+      target.failedProjections.length = 0
+      target.failedRepair = null
+      target.unreportedCreatedNodeIds.length = 0
+      target.unreportedRecovered.length = 0
+      target.deferred = 'none'
+    }
     this.replacedLineages.add(workflowId)
     this.localWrites.delete(workflowId)
+    this.heldLinks.delete(workflowId)
   }
 
   private takeApplyMode(workflowId: string): ApplyMode {
@@ -313,11 +759,16 @@ export class AgentCrdtProjection {
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
-    this.localWrites
-      .get(workflowId)
-      ?.settleAgainst((nodeId, widget) =>
-        readDocWidgetValue(target.follower.doc, nodeId, widget)
-      )
+    target.deferred = 'none'
+    this.localWrites.get(workflowId)?.settleAgainst(
+      (nodeId, widget) =>
+        readDocWidgetValue(target.follower.doc, nodeId, widget),
+      interiorWidgetReader(
+        target.follower.doc,
+        this.docInteriorIdIn(target.follower.doc),
+      ),
+      (nodeId, field) => readDocNodeField(target.follower.doc, nodeId, field),
+    )
     return docNodeDelta(changes)
   }
 
@@ -326,6 +777,7 @@ export class AgentCrdtProjection {
       this.unbind(workflowId)
     this.replacedLineages.clear()
     this.localWrites.clear()
+    this.heldLinks.clear()
   }
 
   private apply(
@@ -333,11 +785,24 @@ export class AgentCrdtProjection {
     target: BoundTarget,
     changes: FrameChanges,
     context: RemoteApplyContext,
-    mode: ApplyMode = 'merge'
+    mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const outcome = this.project(workflowId, target, changes, context, mode)
+    const {
+      outcome,
+      settledInteriorLinks,
+      recoveredAdditions,
+      replacementRemovals,
+    } = this.project(workflowId, target, changes, context, mode)
     if (outcome.failureCount > 0)
-      target.failedProjections.push({ changes, context, mode })
+      target.failedProjections.push({
+        changes: withoutSettledLinks(
+          withRecoveryDecided(changes, recoveredAdditions),
+          settledInteriorLinks,
+        ),
+        context,
+        mode,
+        replacementRemovals,
+      })
     return outcome
   }
 
@@ -346,17 +811,27 @@ export class AgentCrdtProjection {
     target: BoundTarget,
     changes: FrameChanges,
     context: RemoteApplyContext,
-    mode: ApplyMode
-  ): Extract<FrameOutcome, { applied: true }> {
+    mode: ApplyMode,
+    retainedRemovals?: ApplyResult['replacementRemovals'],
+  ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount } = (() => {
+    const {
+      createdNodeIds,
+      failureCount,
+      failureKinds,
+      settledInteriorLinks,
+      recoveredAdditions,
+      replacementRemovals,
+    } = (() => {
       try {
         return this.applier.applyChanges(
           target.follower.doc,
           changes,
           context,
-          mode
+          mode,
+          target.follower.ownDeletions,
+          retainedRemovals,
         )
       } finally {
         this.projectingWorkflowId = previous
@@ -365,15 +840,21 @@ export class AgentCrdtProjection {
     if (createdNodeIds.length > 0) {
       recordDevEvent('agent_node_adapters_materialized', {
         workflowId,
-        nodeIds: createdNodeIds
+        nodeIds: createdNodeIds,
       })
     }
     return {
-      applied: true,
-      hadChanges: mode === 'replace' || hasFrameChanges(changes),
-      nodes: docNodeDelta(changes),
-      createdNodeIds,
-      failureCount
+      outcome: {
+        applied: true,
+        hadChanges: mode === 'replace' || hasFrameChanges(changes),
+        nodes: docNodeDelta(changes),
+        createdNodeIds,
+        failureCount,
+        failureKinds,
+      },
+      settledInteriorLinks,
+      recoveredAdditions,
+      replacementRemovals,
     }
   }
 }

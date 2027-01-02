@@ -1,11 +1,10 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { AssetDownload } from '@/platform/assets/stores/assetDownloadStore'
-
 import ProgressToastItem from '@/platform/assets/components/ModelImportProgressItem.vue'
+import type { AssetDownload } from '@/platform/assets/stores/assetDownloadStore'
 
 const i18n = createI18n({
   legacy: false,
@@ -19,14 +18,14 @@ const i18n = createI18n({
         ready: 'Ready',
         building: 'Building',
         buildingStep: 'Building {step} of {of}',
-        deploying: 'Deploying'
+        deploying: 'Deploying',
       },
       electronFileDownload: {
         cancel: 'Cancel Download',
-        cancelled: 'Cancelled'
-      }
-    }
-  }
+        cancelled: 'Canceled',
+      },
+    },
+  },
 })
 
 function completedJob(): AssetDownload {
@@ -38,7 +37,7 @@ function completedJob(): AssetDownload {
     bytesDownloaded: 100,
     progress: 1,
     status: 'completed',
-    lastUpdate: Date.now()
+    lastUpdate: Date.now(),
   }
 }
 
@@ -46,7 +45,7 @@ describe('ProgressToastItem — completed state', () => {
   it('keeps the finished badge outside the dimmed (opacity-50) subtree', () => {
     render(ProgressToastItem, {
       props: { job: completedJob() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const badge = screen.getByText('Finished')
@@ -65,7 +64,7 @@ describe('ProgressToastItem — cancellation', () => {
     const running = { ...completedJob(), status: 'running' as const }
     const { emitted } = render(ProgressToastItem, {
       props: { job: running },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
@@ -75,25 +74,25 @@ describe('ProgressToastItem — cancellation', () => {
   })
 
   it('shows cancelled as terminal without another cancel button', () => {
-    const cancelled = { ...completedJob(), status: 'cancelled' as const }
+    const canceled = { ...completedJob(), status: 'cancelled' as const }
     render(ProgressToastItem, {
-      props: { job: cancelled },
-      global: { plugins: [i18n] }
+      props: { job: canceled },
+      global: { plugins: [i18n] },
     })
 
-    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.getByText('Canceled')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
   })
 
   it('disables duplicate cancellation while the request is pending', () => {
     const running = { ...completedJob(), status: 'running' as const }
     render(ProgressToastItem, {
-      props: { job: running, isCancelling: true },
-      global: { plugins: [i18n] }
+      props: { job: running, isCanceling: true },
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.getByRole('button', { name: 'Cancel Download' })
+      screen.getByRole('button', { name: 'Cancel Download' }),
     ).toBeDisabled()
   })
 })
@@ -108,7 +107,7 @@ describe('ProgressToastItem — a model a build adds', () => {
       source: 'build',
       releaseId: 'r-2',
       buildStep: { kind: 'building' },
-      ...overrides
+      ...overrides,
     }
   }
 
@@ -116,13 +115,13 @@ describe('ProgressToastItem — a model a build adds', () => {
     { buildStep: { kind: 'building' as const }, shown: 'Building' },
     {
       buildStep: { kind: 'building' as const, step: 4, of: 6 },
-      shown: 'Building 4 of 6'
+      shown: 'Building 4 of 6',
     },
-    { buildStep: { kind: 'deploying' as const }, shown: 'Deploying' }
+    { buildStep: { kind: 'deploying' as const }, shown: 'Deploying' },
   ])('shows $shown with no Cancel', ({ buildStep, shown }) => {
     render(ProgressToastItem, {
       props: { job: buildJob({ buildStep }) },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText(shown)).toBeVisible()
@@ -133,9 +132,9 @@ describe('ProgressToastItem — a model a build adds', () => {
   it('says Ready once the deployment runs it', () => {
     render(ProgressToastItem, {
       props: {
-        job: buildJob({ status: 'completed', buildStep: undefined })
+        job: buildJob({ status: 'completed', buildStep: undefined }),
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('Ready')).toBeVisible()

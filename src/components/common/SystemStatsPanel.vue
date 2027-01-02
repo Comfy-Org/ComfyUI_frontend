@@ -59,22 +59,22 @@
 </template>
 
 <script setup lang="ts">
+import type { SystemStats } from '@comfyorg/api-client/types'
+import Button from '@comfyorg/design-system/button/Button'
+import Tabs from '@comfyorg/design-system/tabs/Tabs'
+import TabsContent from '@comfyorg/design-system/tabs/TabsContent'
+import TabsList from '@comfyorg/design-system/tabs/TabsList'
+import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
 import DeviceInfo from '@/components/common/DeviceInfo.vue'
 import type { SystemStatsColumn } from '@/components/common/systemStatsColumns'
 import {
   getColumnDisplayValue,
-  systemStatsColumns
+  systemStatsColumns,
 } from '@/components/common/systemStatsColumns'
-import Button from '@comfyorg/design-system/button/Button'
-import Tabs from '@comfyorg/design-system/tabs/Tabs'
-import TabsContent from '@comfyorg/design-system/tabs/TabsContent'
-import TabsList from '@comfyorg/design-system/tabs/TabsList'
-import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import { useCopySystemInfo } from '@/composables/useCopySystemInfo'
-import type { SystemStats } from '@comfyorg/api-client/types'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { stats } = defineProps<{
   stats: SystemStats

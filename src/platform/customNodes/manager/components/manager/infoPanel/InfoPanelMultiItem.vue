@@ -66,24 +66,24 @@
 </template>
 
 <script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
+import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
 import { useAsyncState } from '@vueuse/core'
 import { computed, onUnmounted, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import Button from '@comfyorg/design-system/button/Button'
-import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
-import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
-import type { components } from '@/types/comfyRegistryTypes'
-import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import PackInstallButton from '@/platform/customNodes/manager/components/manager/button/PackInstallButton.vue'
 import PackUninstallButton from '@/platform/customNodes/manager/components/manager/button/PackUninstallButton.vue'
+import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import { usePacksSelection } from '@/platform/customNodes/manager/composables/nodePack/usePacksSelection'
 import { usePacksStatus } from '@/platform/customNodes/manager/composables/nodePack/usePacksStatus'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { ConflictDetail } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
+import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
+import type { components } from '@/types/comfyRegistryTypes'
 
 const { nodePacks } = defineProps<{
   nodePacks: components['schemas']['Node'][]
@@ -102,7 +102,7 @@ const {
   isNoneInstalled,
   isMixed,
   nightlyPacks,
-  hasNightlyPacks
+  hasNightlyPacks,
 } = usePacksSelection(nodePacksRef)
 
 const { hasImportFailed, overallStatus } = usePacksStatus(nodePacksRef)
@@ -119,7 +119,7 @@ async function updateSelectedNightlyPacks() {
       if (!pack.id) continue
       await managerStore.updatePack.call({
         id: pack.id,
-        version: 'nightly'
+        version: 'nightly',
       })
     }
     managerStore.updatePack.clear()
@@ -131,7 +131,7 @@ async function updateSelectedNightlyPacks() {
 }
 
 const updateSelectedLabel = computed(() =>
-  isUpdatingSelected.value ? t('g.updating') : t('manager.updateSelected')
+  isUpdatingSelected.value ? t('g.updating') : t('manager.updateSelected'),
 )
 
 const { checkNodeCompatibility } = useConflictDetection()
@@ -177,7 +177,7 @@ const getPackNodes = async (pack: components['schemas']['Node']) => {
     // Fetch all nodes.
     // TODO: Render all nodes previews and handle pagination.
     // For determining length, use the `totalNumberOfPages` field of response
-    limit: 8192
+    limit: 8192,
   })
   return nodeDefs?.comfy_nodes ?? []
 }
@@ -186,15 +186,15 @@ const { state: allNodeDefs } = useAsyncState(
   () => Promise.all(nodePacks.map(getPackNodes)),
   [],
   {
-    immediate: true
-  }
+    immediate: true,
+  },
 )
 
 const totalNodesCount = computed(() =>
   allNodeDefs.value.reduce(
     (total, nodeDefs) => total + (nodeDefs?.length || 0),
-    0
-  )
+    0,
+  ),
 )
 
 onUnmounted(() => {

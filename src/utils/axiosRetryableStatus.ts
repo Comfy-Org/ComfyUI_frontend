@@ -1,25 +1,24 @@
-import type {
-  AxiosAdapter,
-  AxiosInstance,
-  AxiosResponse,
-  InternalAxiosRequestConfig
-} from 'axios'
-import axios, { AxiosError } from 'axios'
-
 import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
 import {
   canRetrySignInRefusal,
   nextRetry,
   signInRefusalDelayMs,
-  sleep as sleepFor
+  sleep as sleepFor,
 } from '@comfyorg/api-client/retryPolicy'
 import type { StatusRetryEnd } from '@comfyorg/api-client/statusRetryTelemetry'
 import {
   abortEnd,
   endForStop,
-  trackStatusRetry
+  trackStatusRetry,
 } from '@comfyorg/api-client/statusRetryTelemetry'
+import type {
+  AxiosAdapter,
+  AxiosInstance,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios'
+import axios, { AxiosError } from 'axios'
 
 export interface AxiosRetryableStatusOptions {
   readonly policy?: RetryPolicy
@@ -40,7 +39,7 @@ function timeBudget(timeoutMs: number | undefined) {
 }
 
 function cancellationSignal(
-  config: InternalAxiosRequestConfig
+  config: InternalAxiosRequestConfig,
 ): AbortSignal | undefined {
   const signal =
     config.signal instanceof AbortSignal ? config.signal : undefined
@@ -60,13 +59,13 @@ function fitsBudget(delay: number, remaining: number | undefined): boolean {
 async function runAttempt(
   adapter: AxiosAdapter,
   config: InternalAxiosRequestConfig,
-  remaining: number | undefined
+  remaining: number | undefined,
 ): Promise<AxiosResponse> {
   try {
     const response = await adapter(
       remaining === undefined
         ? config
-        : { ...config, timeout: Math.max(1, remaining) }
+        : { ...config, timeout: Math.max(1, remaining) },
     )
     response.config = config
     return response
@@ -86,12 +85,12 @@ function isTimeout(error: unknown): boolean {
 
 function noResponseEnd(error: unknown): StatusRetryEnd {
   if (isTimeout(error)) return 'timeout'
-  const cancelled =
+  const canceled =
     axios.isCancel(error) ||
     (axios.isAxiosError(error) &&
       (error.code === AxiosError.ERR_CANCELED ||
         error.code === AxiosError.ECONNABORTED))
-  return cancelled ? 'cancelled' : 'network'
+  return canceled ? 'cancelled' : 'network'
 }
 
 interface StatusRetryTracker {
@@ -100,7 +99,7 @@ interface StatusRetryTracker {
 }
 
 function statusRetryTracker(
-  config: InternalAxiosRequestConfig
+  config: InternalAxiosRequestConfig,
 ): StatusRetryTracker {
   let lastRetryStatus: number | undefined
   return {
@@ -115,9 +114,9 @@ function statusRetryTracker(
         end,
         attempts,
         finalStatus: status ?? lastRetryStatus,
-        retryScheduled: lastRetryStatus !== undefined
+        retryScheduled: lastRetryStatus !== undefined,
       })
-    }
+    },
   }
 }
 
@@ -127,7 +126,7 @@ function delayOrRethrow(
   attempt: number,
   remaining: number | undefined,
   tracker: StatusRetryTracker,
-  { policy, random }: AxiosRetryableStatusOptions
+  { policy, random }: AxiosRetryableStatusOptions,
 ): number {
   const failed = axios.isAxiosError(error) ? error.response : undefined
   if (!failed) {
@@ -140,7 +139,7 @@ function delayOrRethrow(
     readRetryAfter: () => retryAfterHeader(failed),
     attempt,
     policy,
-    random
+    random,
   })
   if (!decision.retry) {
     tracker.settle(endForStop(decision.reason), attempt, failed.status)
@@ -157,12 +156,12 @@ function delayOrRethrow(
 type Pause = (
   delay: number,
   config: InternalAxiosRequestConfig,
-  settleAbort: (signal: AbortSignal | undefined) => void
+  settleAbort: (signal: AbortSignal | undefined) => void,
 ) => Promise<void>
 
 function resendsSignInRefusal(
   config: InternalAxiosRequestConfig,
-  policy: RetryPolicy | undefined
+  policy: RetryPolicy | undefined,
 ): boolean {
   return (
     canRetrySignInRefusal(config.method ?? 'GET', policy) &&
@@ -174,7 +173,7 @@ async function refusedWriteDelay(
   error: unknown,
   config: InternalAxiosRequestConfig,
   remaining: number | undefined,
-  { policy, random }: AxiosRetryableStatusOptions
+  { policy, random }: AxiosRetryableStatusOptions,
 ): Promise<number | undefined> {
   const failed = axios.isAxiosError(error) ? error.response : undefined
   if (!failed) return undefined
@@ -184,7 +183,7 @@ async function refusedWriteDelay(
     readRetryAfter: () => retryAfterHeader(failed),
     readBody: () => failed.data,
     policy,
-    random
+    random,
   })
   return delay !== undefined && fitsBudget(delay, remaining) ? delay : undefined
 }
@@ -193,7 +192,7 @@ async function sendWriteAfterRefusal(
   adapter: AxiosAdapter,
   config: InternalAxiosRequestConfig,
   options: AxiosRetryableStatusOptions,
-  pause: Pause
+  pause: Pause,
 ): Promise<AxiosResponse> {
   const remainingMs = timeBudget(config.timeout)
   const tracker = statusRetryTracker(config)
@@ -218,7 +217,7 @@ async function sendWriteAfterRefusal(
     tracker.settle(
       failed ? 'answered' : noResponseEnd(error),
       2,
-      failed?.status
+      failed?.status,
     )
     throw error
   }
@@ -226,14 +225,14 @@ async function sendWriteAfterRefusal(
 
 function retryingAdapter(
   adapter: AxiosAdapter,
-  options: AxiosRetryableStatusOptions
+  options: AxiosRetryableStatusOptions,
 ): AxiosAdapter {
   const { sleep = sleepFor } = options
 
   async function pause(
     delay: number,
     config: InternalAxiosRequestConfig,
-    settleAbort: (signal: AbortSignal | undefined) => void
+    settleAbort: (signal: AbortSignal | undefined) => void,
   ) {
     const signal = cancellationSignal(config)
     try {
@@ -272,10 +271,10 @@ function retryingAdapter(
           attempt,
           remainingMs(),
           tracker,
-          options
+          options,
         )
         await pause(delay, config, (signal) =>
-          tracker.settle(abortEnd(signal), attempt)
+          tracker.settle(abortEnd(signal), attempt),
         )
       }
     }
@@ -290,7 +289,7 @@ const retrying = new WeakSet<AxiosAdapter>()
  */
 export function attachRetryableStatusRetry(
   client: AxiosInstance,
-  options: AxiosRetryableStatusOptions = {}
+  options: AxiosRetryableStatusOptions = {},
 ): void {
   client.interceptors.request.use((config) => {
     const selected = config.adapter ?? client.defaults.adapter

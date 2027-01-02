@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   AddCreditsAutoTopUpFacts,
   AutoTopUpFormInput,
-  AutoTopUpRules
+  AutoTopUpRules,
 } from './addCreditsAutoTopUp'
 import {
   addCreditsAutoTopUpOffer,
@@ -13,20 +13,20 @@ import {
   parseAutoTopUpForm,
   smallestTopUpCents,
   startAutoTopUpForm,
-  validateAutoTopUp
+  validateAutoTopUp,
 } from './addCreditsAutoTopUp'
 
 const RULES: AutoTopUpRules = {
   minReloadCredits: 1055,
   maxReloadCredits: 12_660_000,
-  maxMonthlyBudgetCents: 6_000_000
+  maxMonthlyBudgetCents: 6_000_000,
 }
 
 const FORM: AutoTopUpFormInput = {
   threshold: '1,000',
   target: '11,550',
   limit: '10000',
-  limitOn: false
+  limitOn: false,
 }
 
 function form(overrides: Partial<AutoTopUpFormInput>) {
@@ -39,7 +39,7 @@ describe('startAutoTopUpForm', () => {
       threshold: '1000',
       target: '11550',
       limit: '10000',
-      limitOn: false
+      limitOn: false,
     })
   })
 })
@@ -54,73 +54,73 @@ describe('validateAutoTopUp', () => {
     {
       name: 'a fractional threshold',
       input: { threshold: '10.5' },
-      errors: { threshold: 'notWhole' }
+      errors: { threshold: 'notWhole' },
     },
     {
       name: 'whole-number fields too large to hold exactly',
       input: { threshold: '9007199254740993', target: '9007199254752543' },
-      errors: { threshold: 'notWhole', target: 'notWhole' }
+      errors: { threshold: 'notWhole', target: 'notWhole' },
     },
     {
       name: 'a zero threshold',
       input: { threshold: '0' },
-      errors: { threshold: 'belowMinimum' }
+      errors: { threshold: 'belowMinimum' },
     },
     {
       name: 'a target under the served minimum top-up',
       input: { target: '2054' },
-      errors: { target: 'belowTarget' }
+      errors: { target: 'belowTarget' },
     },
     {
       name: 'a target at the served minimum top-up',
       input: { target: '2055' },
-      errors: {}
+      errors: {},
     },
     {
       name: 'a target over the auto top-up maximum',
       input: { target: '12661001' },
-      errors: { target: 'aboveTarget' }
+      errors: { target: 'aboveTarget' },
     },
     {
       name: 'a limit that exactly covers the maximum reload',
       input: { target: '12661000', limitOn: true, limit: '60000' },
-      errors: {}
+      errors: {},
     },
     {
       name: 'a limit above the served ceiling',
       input: { limitOn: true, limit: '60000.01' },
-      errors: { limit: 'aboveCeiling' }
+      errors: { limit: 'aboveCeiling' },
     },
     {
       name: 'a limit that cannot cover one top-up',
       input: { limitOn: true, limit: '50' },
-      errors: { limit: 'belowTopUp' }
+      errors: { limit: 'belowTopUp' },
     },
     {
       name: 'an unreadable limit',
       input: { limitOn: true, limit: 'ten' },
-      errors: { limit: 'invalid' }
+      errors: { limit: 'invalid' },
     },
     {
       name: 'a limit with a decimal comma',
       input: { limitOn: true, limit: '50,01' },
-      errors: { limit: 'invalid' }
+      errors: { limit: 'invalid' },
     },
     {
       name: 'a grouped monthly limit with cents',
       input: { limitOn: true, limit: '12,500.50' },
-      errors: {}
+      errors: {},
     },
     {
       name: 'a threshold with a misplaced comma',
       input: { threshold: '1,00' },
-      errors: { threshold: 'notWhole' }
+      errors: { threshold: 'notWhole' },
     },
     {
       name: 'an unreadable limit while the limit is off',
       input: { limitOn: false, limit: 'ten' },
-      errors: {}
-    }
+      errors: {},
+    },
   ])('$name', ({ input, errors }) => {
     expect(validateAutoTopUp(form(input), RULES)).toEqual(errors)
   })
@@ -143,13 +143,13 @@ describe('autoTopUpActivationFor', () => {
     expect(autoTopUpActivationFor(form({}), RULES)).toEqual({
       threshold_credits: 1000,
       target_credits: 11550,
-      monthly_budget_cents: null
+      monthly_budget_cents: null,
     })
   })
 
   it('sends the limit entered once it is on', () => {
     expect(
-      autoTopUpActivationFor(form({ limitOn: true }), RULES)
+      autoTopUpActivationFor(form({ limitOn: true }), RULES),
     ).toMatchObject({ monthly_budget_cents: 1_000_000 })
   })
 
@@ -182,7 +182,7 @@ function settings(status: AutoReloadSettings['status']): AutoReloadSettings {
     spent_this_cycle_cents: 0,
     status,
     target_credits: null,
-    threshold_credits: null
+    threshold_credits: null,
   }
 }
 
@@ -191,7 +191,7 @@ const OWNER: AddCreditsAutoTopUpFacts = {
   canManageAutoTopUp: true,
   setup: { state: 'ready' },
   settings: settings('off'),
-  defaultCard: null
+  defaultCard: null,
 }
 
 describe('addCreditsAutoTopUpOffer', () => {
@@ -204,36 +204,36 @@ describe('addCreditsAutoTopUpOffer', () => {
     {
       name: 'auto top-up already on',
       facts: { settings: settings('on') },
-      kind: 'on'
+      kind: 'on',
     },
     {
       name: 'auto top-up on hold',
       facts: { settings: settings('on_hold') },
-      kind: 'hidden'
+      kind: 'hidden',
     },
     {
       name: 'a member',
       facts: { canManageAutoTopUp: false },
-      kind: 'hidden'
+      kind: 'hidden',
     },
     {
       name: 'a setup frozen for past due',
       facts: { setup: { state: 'frozen', reason: 'payment_past_due' } },
-      kind: 'hidden'
+      kind: 'hidden',
     },
     {
       name: 'a setup frozen only for a missing default card',
       facts: {
-        setup: { state: 'frozen', reason: 'default_payment_method_missing' }
+        setup: { state: 'frozen', reason: 'default_payment_method_missing' },
       },
-      kind: 'checkbox'
+      kind: 'checkbox',
     },
     {
       name: 'the rollout off',
       facts: { autoTopUpEnabled: false, settings: settings('on') },
-      kind: 'hidden'
+      kind: 'hidden',
     },
-    { name: 'unread settings', facts: { settings: null }, kind: 'hidden' }
+    { name: 'unread settings', facts: { settings: null }, kind: 'hidden' },
   ])('$name shows $kind', ({ facts, kind }) => {
     expect(addCreditsAutoTopUpOffer({ ...OWNER, ...facts }).kind).toBe(kind)
   })
@@ -243,7 +243,7 @@ describe('addCreditsAutoTopUpOffer', () => {
     expect(addCreditsAutoTopUpOffer({ ...OWNER, defaultCard })).toEqual({
       kind: 'checkbox',
       rules: RULES,
-      defaultCard
+      defaultCard,
     })
   })
 })

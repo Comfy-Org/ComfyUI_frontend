@@ -39,21 +39,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { LightConfig } from '@comfyorg/viewport3d/load3d/interfaces'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
   actionClass,
-  formPanelClass
+  formPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import Slider from '@comfyorg/design-system/slider/Slider'
-import Button from '@comfyorg/design-system/button/Button'
-import type { LightConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { cn } from '@comfyorg/tailwind-utils'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 
 const { compact = false, isOriginalMaterial = false } = defineProps<{
   compact?: boolean
@@ -68,32 +68,32 @@ const intensityOpen = usePopoverExclusivity()('light-intensity')
 
 const settingStore = useSettingStore()
 const lightIntensityMinimum = settingStore.get(
-  'Comfy.Load3D.LightIntensityMinimum'
+  'Comfy.Load3D.LightIntensityMinimum',
 )
 const lightIntensityMaximum = settingStore.get(
-  'Comfy.Load3D.LightIntensityMaximum'
+  'Comfy.Load3D.LightIntensityMaximum',
 )
 const lightAdjustmentIncrement = settingStore.get(
-  'Comfy.Load3D.LightAdjustmentIncrement'
+  'Comfy.Load3D.LightAdjustmentIncrement',
 )
 
 const usesHdriIntensity = computed(
-  () => !!config.value?.hdri?.hdriPath?.length && !!config.value?.hdri?.enabled
+  () => !!config.value?.hdri?.hdriPath?.length && !!config.value?.hdri?.enabled,
 )
 
 const sliderMin = computed(() =>
-  usesHdriIntensity.value ? 0 : lightIntensityMinimum
+  usesHdriIntensity.value ? 0 : lightIntensityMinimum,
 )
 const sliderMax = computed(() =>
-  usesHdriIntensity.value ? 5 : lightIntensityMaximum
+  usesHdriIntensity.value ? 5 : lightIntensityMaximum,
 )
 const sliderStep = computed(() =>
-  usesHdriIntensity.value ? 0.1 : lightAdjustmentIncrement
+  usesHdriIntensity.value ? 0.1 : lightAdjustmentIncrement,
 )
 const sliderValue = computed(() =>
   usesHdriIntensity.value
     ? (config.value?.hdri?.intensity ?? 1)
-    : (config.value?.intensity ?? lightIntensityMinimum)
+    : (config.value?.intensity ?? lightIntensityMinimum),
 )
 
 function onIntensityUpdate(value?: number[]) {

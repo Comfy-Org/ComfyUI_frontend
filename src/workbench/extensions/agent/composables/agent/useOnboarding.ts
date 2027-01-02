@@ -1,17 +1,18 @@
-import { computed, reactive, ref, toValue } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentOnboardingCard,
-  AgentOnboardingNotShownMetadata
+  AgentOnboardingNotShownMetadata,
 } from '@comfyorg/telemetry/types'
+import { computed, reactive, ref, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 export interface CoachStep {
   card: AgentOnboardingCard
@@ -22,31 +23,13 @@ export interface CoachStep {
   tooltip?: string
 }
 
-const SHARED_ONBOARDING_KEY = 'Comfy.AgentPanel.onboarded'
-
+/** Null until the signed-in user and the active workspace resolve. */
 export function scopedOnboardingKey(
   userId: string | undefined,
-  workspaceId: string | null | undefined
+  workspaceId: string | null | undefined,
 ): string | null {
   if (!userId || !workspaceId) return null
-  return `${SHARED_ONBOARDING_KEY}.${userId}.${workspaceId}`
-}
-
-/**
- * The coach marks recorded one flag for the whole device, while consent is
- * recorded per account and workspace. A user who had seen the marks anywhere
- * therefore joined a new workspace, accepted consent again, and got no
- * guidance. Carry the old flag onto the scope in front of the user, then drop
- * the shared one so later scopes start clean.
- */
-export function adoptSharedOnboardingFlag(scopedKey: string): void {
-  if (safeLocalStorage.getItem(SHARED_ONBOARDING_KEY) !== 'true') return
-  if (
-    safeLocalStorage.getItem(scopedKey) === null &&
-    safeLocalStorage.setItem(scopedKey, 'true') !== 'ok'
-  )
-    return
-  safeLocalStorage.removeItem(SHARED_ONBOARDING_KEY)
+  return StorageKeys.agentOnboarded(agentStorageScope())
 }
 
 const reportedMissingTargets = new Set<string>()
@@ -57,13 +40,13 @@ export function reportMissingCoachTarget(target: string, step: number): void {
   reportedMissingTargets.add(key)
   useTelemetry()?.trackAgentOnboardingNotShown({
     reason: 'target_missing',
-    step
+    step,
   })
   reportError(new Error('Agent coach target never mounted'), {
     surface: 'agent',
     errorType: 'failure_locating_agent_coach_target',
     level: 'warning',
-    context: { target, step }
+    context: { target, step },
   })
 }
 
@@ -74,7 +57,7 @@ function scopeList(value: unknown): string[] {
 
 function onboardedScopes(): readonly string[] {
   return scopeList(
-    useSettingStore().settingValues[AGENT_ONBOARDED_SCOPES_SETTING_ID]
+    useSettingStore().settingValues[AGENT_ONBOARDED_SCOPES_SETTING_ID],
   )
 }
 
@@ -96,7 +79,7 @@ function reportWriteFailure(failure: unknown): void {
   reportError(failure, {
     surface: 'agent',
     errorType: 'failure_persisting_agent_onboarding_completion',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -109,12 +92,23 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
     unsavedScopes.delete(scopedKey)
     return
   }
-  const next = seen
-    ? [...new Set([...scopes, scopedKey])]
-    : scopes.filter((scope) => scope !== scopedKey)
+  await saveScopes(
+    scopedKey,
+    seen,
+    seen
+      ? [...new Set([...scopes, scopedKey])]
+      : scopes.filter((scope) => scope !== scopedKey),
+  )
+}
+
+async function saveScopes(
+  scopedKey: string,
+  seen: boolean,
+  next: string[],
+): Promise<void> {
   const outcome = await useSettingStore().setWithOutcome(
     AGENT_ONBOARDED_SCOPES_SETTING_ID,
-    next
+    next,
   )
   if (outcome.status === 'saved') {
     unsavedScopes.delete(scopedKey)
@@ -127,17 +121,39 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
   ) {
     unsavedScopes.set(scopedKey, seen)
     reportWriteFailure(
-      `Failed to store onboarded scopes (${outcome.statusCode})`
+      `Failed to store onboarded scopes (${outcome.statusCode})`,
     )
   }
+}
+
+function queueSettingsWriteForCurrentScope(write: () => Promise<void>): void {
+  const scope = agentStorageScope()
+  settingsWrites = settingsWrites
+    .then(() => (agentStorageScope() === scope ? write() : undefined))
+    .catch(reportWriteFailure)
 }
 
 function persistSeenToSettings(scopedKey: string, seen: boolean): void {
   if (seen) replayRequested.delete(scopedKey)
   else replayRequested.add(scopedKey)
-  settingsWrites = settingsWrites
-    .then(() => writeSeen(scopedKey, seen))
-    .catch(reportWriteFailure)
+  queueSettingsWriteForCurrentScope(() => writeSeen(scopedKey, seen))
+}
+
+/** Moves completion that the onboarded-scopes setting records under a per-user key onto the account scope. */
+export function adoptLegacyOnboardedScope(
+  legacyKey: string,
+  scopedKey: string,
+): void {
+  if (!onboardedScopes().includes(legacyKey)) return
+  safeLocalStorage.setItem(scopedKey, 'true')
+  replayRequested.delete(scopedKey)
+  queueSettingsWriteForCurrentScope(async () => {
+    const scopes = onboardedScopes()
+    if (!scopes.includes(legacyKey)) return
+    await saveScopes(scopedKey, true, [
+      ...new Set([...scopes.filter((scope) => scope !== legacyKey), scopedKey]),
+    ])
+  })
 }
 
 function localStorageRecordsSeen(scopedKey: string): boolean {
@@ -165,7 +181,7 @@ export function trackCoachDeferral(
   reason: Exclude<
     AgentOnboardingNotShownMetadata['reason'],
     'target_missing'
-  > | null
+  > | null,
 ): void {
   if (reason === null) {
     shownScopes.add(scope)
@@ -179,14 +195,14 @@ export function trackCoachDeferral(
 
 export function useOnboarding(
   steps: MaybeRefOrGetter<CoachStep[]>,
-  storageKey = SHARED_ONBOARDING_KEY
+  storageKey: string,
 ) {
   const seenLocally = useSafeLocalStorage(storageKey, false)
   if (seenLocally.value) persistSeenToSettings(storageKey, true)
   else if (unsavedScopes.get(storageKey) === false)
     persistSeenToSettings(storageKey, false)
   const seen = computed(
-    () => seenLocally.value || settingsRecordSeen(storageKey)
+    () => seenLocally.value || settingsRecordSeen(storageKey),
   )
   const index = ref(0)
   const step = computed(() => toValue(steps)[index.value])

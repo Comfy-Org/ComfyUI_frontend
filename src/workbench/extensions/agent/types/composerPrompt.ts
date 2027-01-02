@@ -1,9 +1,10 @@
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+
 import type { ComposerAttachment } from './composerAttachment'
-import type { WorkflowReference } from './workflowReference'
 import type { SkillReference } from './skillReference'
+import type { WorkflowReference } from './workflowReference'
 
 export type ComposerReference =
   | (WorkflowReference & { kind: 'workflow' })
@@ -65,7 +66,7 @@ export function composerReferenceName(reference: ComposerReference): string {
     case 'skill':
       return reference.name
     case 'node':
-      return `${reference.node.title} #${reference.node.id}`
+      return `${reference.node.title} #${reference.node.address ?? reference.node.id}`
     case 'asset':
       return reference.attachment.name
     case 'error':

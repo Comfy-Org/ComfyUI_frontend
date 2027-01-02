@@ -1,13 +1,13 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { createCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   createTestCanvasElement,
-  setCanvasVisible
+  setCanvasVisible,
 } from '@/utils/__tests__/canvasTestUtils'
 
 describe('createCanvasScheduler', () => {
@@ -61,7 +61,7 @@ describe('createCanvasScheduler', () => {
     scheduler.schedule({
       run: () => {
         throw error
-      }
+      },
     })
     scheduler.schedule({ run: after })
 
@@ -71,7 +71,7 @@ describe('createCanvasScheduler', () => {
     expect(after).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(error, {
       errorType: 'canvas_scheduled_operation_failed',
-      surface: 'graph'
+      surface: 'graph',
     })
   })
 
@@ -98,13 +98,13 @@ describe('createCanvasScheduler', () => {
       {
         name: 'a current replacement',
         replacementIsCurrent: true,
-        runCounts: { original: 0, replacement: 1 }
+        runCounts: { original: 0, replacement: 1 },
       },
       {
         name: 'a stale replacement',
         replacementIsCurrent: false,
-        runCounts: { original: 1, replacement: 0 }
-      }
+        runCounts: { original: 1, replacement: 0 },
+      },
     ])(
       'keeps one operation per key when $name is scheduled',
       ({ replacementIsCurrent, runCounts }) => {
@@ -114,12 +114,12 @@ describe('createCanvasScheduler', () => {
         scheduler.schedule({
           key: 'camera',
           isCurrent: () => true,
-          run: original
+          run: original,
         })
         scheduler.schedule({
           key: 'camera',
           isCurrent: () => replacementIsCurrent,
-          run: replacement
+          run: replacement,
         })
 
         setCanvasVisible(storeCanvas, true)
@@ -127,9 +127,9 @@ describe('createCanvasScheduler', () => {
 
         expect({
           original: original.mock.calls.length,
-          replacement: replacement.mock.calls.length
+          replacement: replacement.mock.calls.length,
         }).toEqual(runCounts)
-      }
+      },
     )
 
     it('drops an operation that becomes stale before it runs', () => {

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 import { openMoreOptions } from '@e2e/fixtures/utils/selectionToolbox'
@@ -15,7 +15,7 @@ test.describe('Selection toolbox rename', { tag: '@ui' }, () => {
 
   test.describe('Single rename', () => {
     test('Rename via More Options opens title editor for single node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeRef = (
         await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
@@ -26,21 +26,21 @@ test.describe('Selection toolbox rename', { tag: '@ui' }, () => {
       await menu.getByText('Rename', { exact: true }).click()
 
       await expect(comfyPage.page.getByTestId('node-title-input')).toHaveValue(
-        'KSampler'
+        'KSampler',
       )
     })
 
     test('Rename shows prompt dialog for group', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'LiteGraph.Group.SelectChildrenOnClick',
-        false
+        false,
       )
       await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
       await comfyPage.nextFrame()
 
       const outerGroupPos = await getGroupTitlePosition(
         comfyPage,
-        'Outer Group'
+        'Outer Group',
       )
       await comfyPage.canvas.click({ position: outerGroupPos })
 
@@ -56,9 +56,9 @@ test.describe('Selection toolbox rename', { tag: '@ui' }, () => {
         .poll(() =>
           comfyPage.page.evaluate(() => {
             return window.app!.graph.groups.some(
-              (g) => g.title === 'Renamed Group'
+              (g) => g.title === 'Renamed Group',
             )
-          })
+          }),
         )
         .toBe(true)
     })
@@ -87,7 +87,7 @@ test.describe('Selection toolbox rename', { tag: '@ui' }, () => {
         .poll(async () => {
           const titles = await Promise.all([
             ksampler.getProperty<string>('title'),
-            emptyLatent.getProperty<string>('title')
+            emptyLatent.getProperty<string>('title'),
           ])
           return [...titles].sort()
         })

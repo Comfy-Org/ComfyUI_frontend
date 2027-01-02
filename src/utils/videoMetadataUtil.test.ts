@@ -1,6 +1,7 @@
-﻿import { BufferSource } from 'mediabunny'
-import { readFileSync } from 'node:fs'
+﻿import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+import { BufferSource } from 'mediabunny'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
@@ -8,14 +9,14 @@ import {
   clearVideoMetadataCache,
   extractVideoMetadata,
   fetchVideoMetadata,
-  snapToStandardFrameRate
+  snapToStandardFrameRate,
 } from '@/utils/videoMetadataUtil'
 
 vi.mock(import('@/scripts/api'))
 
 beforeEach(() => {
   vi.mocked(api.apiURL).mockImplementation(
-    (path) => `http://localhost:8188/api${path}`
+    (path) => `http://localhost:8188/api${path}`,
   )
 })
 
@@ -25,7 +26,7 @@ function bufferSource(bytes: Uint8Array) {
 
 function readFixture(name: string): Uint8Array {
   return new Uint8Array(
-    readFileSync(join(process.cwd(), 'src', 'utils', '__fixtures__', name))
+    readFileSync(join(process.cwd(), 'src', 'utils', '__fixtures__', name)),
   )
 }
 
@@ -69,7 +70,7 @@ describe('extractVideoMetadata', () => {
 
     const result = await extractVideoMetadata(
       bufferSource(readFixture('tiny.mp4')),
-      controller.signal
+      controller.signal,
     )
 
     expect(result).toBeUndefined()
@@ -109,11 +110,11 @@ describe('fetchVideoMetadata url gating', () => {
   it('extracts metadata from a trusted view url', async () => {
     const bytes = readFixture('tiny.mp4')
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(new Uint8Array(bytes).buffer)
+      async () => new Response(new Uint8Array(bytes).buffer),
     )
 
     const result = await fetchVideoMetadata(
-      'http://localhost:8188/api/view?filename=tiny.mp4&type=input'
+      'http://localhost:8188/api/view?filename=tiny.mp4&type=input',
     )
 
     expect(result).toBeDefined()
@@ -124,14 +125,14 @@ describe('fetchVideoMetadata url gating', () => {
 
   it('caches metadata per view resource ignoring cache-busting params', async () => {
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer)
+      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer),
     )
 
     const first = await fetchVideoMetadata(
-      'http://localhost:8188/api/view?filename=cached.mp4&type=input&rand=0.1'
+      'http://localhost:8188/api/view?filename=cached.mp4&type=input&rand=0.1',
     )
     const second = await fetchVideoMetadata(
-      'http://localhost:8188/api/view?filename=cached.mp4&type=input&rand=0.2'
+      'http://localhost:8188/api/view?filename=cached.mp4&type=input&rand=0.2',
     )
 
     expect(first).toBeDefined()
@@ -141,14 +142,14 @@ describe('fetchVideoMetadata url gating', () => {
 
   it('does not share cache across different origins or paths', async () => {
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer)
+      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer),
     )
 
     const fromApiBase = await fetchVideoMetadata(
-      'http://localhost:8188/api/view?filename=origins.mp4&type=input'
+      'http://localhost:8188/api/view?filename=origins.mp4&type=input',
     )
     const fromWindowOrigin = await fetchVideoMetadata(
-      '/api/view?filename=origins.mp4&type=input'
+      '/api/view?filename=origins.mp4&type=input',
     )
 
     expect(fromApiBase).toBeDefined()
@@ -158,14 +159,14 @@ describe('fetchVideoMetadata url gating', () => {
 
   it('deduplicates concurrent probes for the same resource', async () => {
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer)
+      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer),
     )
 
     const url =
       'http://localhost:8188/api/view?filename=concurrent.mp4&type=input'
     const [first, second] = await Promise.all([
       fetchVideoMetadata(url),
-      fetchVideoMetadata(url)
+      fetchVideoMetadata(url),
     ])
 
     expect(first).toBeDefined()
@@ -203,7 +204,7 @@ describe('fetchVideoMetadata url gating', () => {
     expect(await fetchVideoMetadata(url)).toBeUndefined()
 
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer)
+      async () => new Response(new Uint8Array(readFixture('tiny.mp4')).buffer),
     )
 
     const result = await fetchVideoMetadata(url)
@@ -214,19 +215,21 @@ describe('fetchVideoMetadata url gating', () => {
   it('returns undefined for non-view urls', async () => {
     expect(await fetchVideoMetadata('blob:abc')).toBeUndefined()
     expect(
-      await fetchVideoMetadata('http://localhost:8188/api/other?filename=a.mp4')
+      await fetchVideoMetadata(
+        'http://localhost:8188/api/other?filename=a.mp4',
+      ),
     ).toBeUndefined()
   })
 
   it('returns undefined for view urls without a filename', async () => {
     expect(
-      await fetchVideoMetadata('http://localhost:8188/api/view?type=input')
+      await fetchVideoMetadata('http://localhost:8188/api/view?type=input'),
     ).toBeUndefined()
   })
 
   it('rejects view urls from untrusted origins', async () => {
     expect(
-      await fetchVideoMetadata('https://attacker.invalid/view?filename=a.mp4')
+      await fetchVideoMetadata('https://attacker.invalid/view?filename=a.mp4'),
     ).toBeUndefined()
   })
 })

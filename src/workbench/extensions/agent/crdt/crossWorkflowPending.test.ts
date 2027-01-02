@@ -1,8 +1,8 @@
+import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { render } from '@testing-library/vue'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import type { DocOp } from './docFrameClient'
@@ -33,15 +33,15 @@ const bridgeState = vi.hoisted(() => {
       updatesApplied: 0,
       doc: {
         share: new Map(),
-        getMap: () => ({ toJSON: () => ({}), get: () => undefined })
-      }
+        getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
+      },
     }
   }
 
   return {
     FakeBridge,
     current: null as InstanceType<typeof FakeBridge> | null,
-    transport
+    transport,
   }
 })
 
@@ -59,7 +59,7 @@ const clientState = vi.hoisted(() => ({
     if (!clientState.transportUp) return false
     clientState.sent.push({ workflowId, tab, ops })
     return true
-  })
+  }),
 }))
 
 const projectionState = vi.hoisted(() => ({
@@ -67,21 +67,22 @@ const projectionState = vi.hoisted(() => ({
   unbind: vi.fn(),
   applyFrame: vi.fn(() => ({
     applied: false as const,
-    nodes: { added: [], removed: [] }
+    nodes: { added: [], removed: [] },
   })),
   applyCollected: vi.fn(() => []),
   retryFailed: vi.fn(() => null),
   hasPendingFailure: vi.fn(() => false),
+  hasFailedRepair: vi.fn(() => false),
   revertRejected: vi.fn(() => []),
   replaceOnNextFrame: vi.fn(),
   discardPending: vi.fn(() => ({ added: [], removed: [] })),
   noteLocalWrites: vi.fn(),
   settleLocalWrites: vi.fn(),
-  destroy: vi.fn()
+  destroy: vi.fn(),
 }))
 
 const devLogState = vi.hoisted(() => ({
-  recordDevEvent: vi.fn()
+  recordDevEvent: vi.fn(),
 }))
 
 vi.mock<unknown>(import('./layoutFollowerBridge'), () => ({
@@ -91,14 +92,14 @@ vi.mock<unknown>(import('./layoutFollowerBridge'), () => ({
       bridgeState.current = bridge
       return bridge
     }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./docFrameClient'), () => ({
   DocFrameClient: class {
     destroy = clientState.destroy
     sendOps = clientState.sendOps
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
@@ -109,39 +110,57 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasRecordedRepair = vi.fn(() => false)
+    hasFailedRepair = projectionState.hasFailedRepair
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending
     noteLocalWrites = projectionState.noteLocalWrites
     settleLocalWrites = projectionState.settleLocalWrites
     destroy = projectionState.destroy
-  }
+  },
 }))
 
 vi.mock(import('./crdtLog'), () => ({
-  recordDevEvent: devLogState.recordDevEvent
+  recordDevEvent: devLogState.recordDevEvent,
+}))
+
+const heldState = vi.hoisted(() => ({
+  take: vi.fn<(workflowId: string) => unknown[]>(() => []),
+  record: vi.fn(),
+  forgetAll: vi.fn(),
+}))
+
+vi.mock<unknown>(import('./heldHumanOps'), () => ({
+  takeHeldHumanOpsAtLoad: heldState.take,
+  recordHeldHumanOps: heldState.record,
+  forgetHeldHumanOpsRecorder: vi.fn(),
+  forgetAllHeldHumanOps: heldState.forgetAll,
 }))
 
 vi.mock(import('@/scripts/api'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { graph: null, canvas: null }
+  app: { graph: null, canvas: null },
 }))
 
 import { api } from '@/scripts/api'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
-import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
+import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 function deleteNode(nodeId: string): GraphOperation {
   return {
     op: 'delete_node',
     node_id: nodeId,
-    removed_links: []
+    removed_links: [],
   }
 }
 
-function mountFollower(initial: string): {
+function mountFollower(
+  initial: string,
+  { userId = ref<string | null>(null) }: { userId?: Ref<string | null> } = {},
+): {
   unmount: () => void
   workflowId: Ref<string | null>
   enqueue: (operations: GraphOperation[]) => Promise<void>
@@ -157,8 +176,9 @@ function mountFollower(initial: string): {
       const { enqueueHumanOperations, status } = useAgentCrdtFollower(
         workflowId,
         {
-          transport: agentSocket.transport
-        }
+          transport: agentSocket.transport,
+          userId: () => userId.value,
+        },
       )
       enqueue = async (operations) => {
         enqueueHumanOperations(operations)
@@ -166,7 +186,7 @@ function mountFollower(initial: string): {
       }
       exposedStatus = () => status.value as AgentCrdtStatus
       return () => null
-    }
+    },
   })
   const { unmount } = render(host)
   onTestFinished(unmount)
@@ -175,7 +195,7 @@ function mountFollower(initial: string): {
     workflowId,
     enqueue,
     status: exposedStatus,
-    reconnect: () => agentSocket.open()
+    reconnect: () => agentSocket.open(),
   }
 }
 
@@ -203,6 +223,11 @@ beforeEach(() => {
   clientState.sent = []
   clientState.sendOps.mockClear()
   devLogState.recordDevEvent.mockClear()
+  heldState.take.mockReset()
+  heldState.take.mockReturnValue([])
+  heldState.record.mockClear()
+  heldState.forgetAll.mockClear()
+  projectionState.noteLocalWrites.mockClear()
   vi.useFakeTimers()
 })
 
@@ -226,7 +251,7 @@ describe('R-73 cross-workflow pending operations', () => {
     await enqueue([deleteNode('new-lifetime')])
     expect(clientState.sent).toHaveLength(1)
     expect(clientState.sent[0].ops).toMatchObject([
-      { op: 'delete_node', node_id: 'new-lifetime' }
+      { op: 'delete_node', node_id: 'new-lifetime' },
     ])
   })
 
@@ -256,7 +281,7 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(clientState.sent[0].ops[0]).toMatchObject({
       op_id: operationId,
       op: 'delete_node',
-      node_id: 'a-queued'
+      node_id: 'a-queued',
     })
   })
 
@@ -305,7 +330,7 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(clientState.sent).toHaveLength(1)
     expect(clientState.sent[0]).toMatchObject({ workflowId: 'wf-a' })
     expect(clientState.sent.flatMap((batch) => batch.ops)).toEqual([
-      expect.objectContaining({ node_id: 'a-after-return' })
+      expect.objectContaining({ node_id: 'a-after-return' }),
     ])
   })
 
@@ -334,8 +359,8 @@ describe('R-73 cross-workflow pending operations', () => {
 
     bridge().dispatchEvent(
       new CustomEvent('doc_reset', {
-        detail: { workflowId: 'wf-a', seq: 0, lineageSeq: 9 }
-      })
+        detail: { workflowId: 'wf-a', seq: 0, lineageSeq: 9 },
+      }),
     )
     await switchWorkflow(workflowId, 'wf-b')
     await switchWorkflow(workflowId, 'wf-a')
@@ -384,7 +409,7 @@ describe('R-73 cross-workflow pending operations', () => {
 
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
       'human_ops_settled',
-      expect.anything()
+      expect.anything(),
     )
     await enqueue([deleteNode('b-pending')])
     expect(clientState.sent).toHaveLength(2)
@@ -396,16 +421,16 @@ describe('R-73 cross-workflow pending operations', () => {
       workflowId: 'wf-a',
       ok: true,
       applied: [operationAId],
-      skipped: []
+      skipped: [],
     })
 
     const settlements = devLogState.recordDevEvent.mock.calls.filter(
-      ([event]) => event === 'human_ops_settled'
+      ([event]) => event === 'human_ops_settled',
     )
     expect(settlements).toHaveLength(1)
     expect(settlements[0][1]).toMatchObject({
       state: 'acknowledged',
-      ops: [expect.objectContaining({ op_id: operationAId })]
+      ops: [expect.objectContaining({ op_id: operationAId })],
     })
 
     // R-73 regression guard: result frames carry workflowId, and the guard
@@ -416,7 +441,7 @@ describe('R-73 cross-workflow pending operations', () => {
     // 'doc_ops_result' dev event.
     expect(status()).toMatchObject({
       workflowId: 'wf-b',
-      lastFrameType: null
+      lastFrameType: null,
     })
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
       'doc_ops_result',
@@ -424,8 +449,8 @@ describe('R-73 cross-workflow pending operations', () => {
         workflowId: 'wf-a',
         ok: true,
         applied: [operationAId],
-        skipped: []
-      }
+        skipped: [],
+      },
     )
     expect(operationBId).not.toBe(operationAId)
   })
@@ -443,37 +468,37 @@ describe('R-73 cross-workflow pending operations', () => {
       workflowId: 'wf-a',
       ok: true,
       applied: [operationAId],
-      skipped: []
+      skipped: [],
     })
 
     dispatchOpsResult({
       workflowId: 'wf-a',
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
 
     expect(
       devLogState.recordDevEvent.mock.calls.filter(
-        ([event]) => event === 'human_ops_settled'
-      )
+        ([event]) => event === 'human_ops_settled',
+      ),
     ).toHaveLength(1)
 
     dispatchOpsResult({
       workflowId: 'wf-b',
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
 
     const settlements = devLogState.recordDevEvent.mock.calls.filter(
-      ([event]) => event === 'human_ops_settled'
+      ([event]) => event === 'human_ops_settled',
     )
     expect(settlements).toHaveLength(2)
     expect(settlements[1][1]).toMatchObject({
       state: 'acknowledged',
       ops: [expect.objectContaining({ op_id: operationBId })],
-      result: { workflowId: 'wf-b', ok: false, applied: [], skipped: [] }
+      result: { workflowId: 'wf-b', ok: false, applied: [], skipped: [] },
     })
   })
 })
@@ -488,8 +513,8 @@ function ackResubscribe(workflowId: string, lineageSeq?: number): void {
   bridge().subscribedWorkflowId = workflowId
   bridge().dispatchEvent(
     new CustomEvent('doc_subscribed', {
-      detail: { workflowId, ok: true, seq: 0, lineageSeq }
-    })
+      detail: { workflowId, ok: true, seq: 0, lineageSeq },
+    }),
   )
 }
 
@@ -507,7 +532,7 @@ describe('a human edit made while the document connection is down', () => {
     vi.advanceTimersToNextTimer()
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
       'human_ops_settled',
-      expect.objectContaining({ state: 'undeliverable' })
+      expect.objectContaining({ state: 'undeliverable' }),
     )
     expect(clientState.sent).toHaveLength(0)
 
@@ -532,7 +557,7 @@ describe('a human edit made while the document connection is down', () => {
     expect(clientState.sent[0].ops[0]).toMatchObject({
       op_id: operationId,
       op: 'delete_node',
-      node_id: 'edited-during-outage'
+      node_id: 'edited-during-outage',
     })
   })
 
@@ -584,18 +609,171 @@ describe('a human edit made while the document connection is down', () => {
       workflowId: 'wf-a',
       ok: true,
       applied: [replayedOperationId],
-      skipped: []
+      skipped: [],
     })
     expect(devLogState.recordDevEvent).toHaveBeenCalledWith(
       'human_ops_settled',
       expect.objectContaining({
         state: 'acknowledged',
-        ops: [expect.objectContaining({ op_id: replayedOperationId })]
-      })
+        ops: [expect.objectContaining({ op_id: replayedOperationId })],
+      }),
     )
     reconnect()
     ackResubscribe('wf-a')
 
     expect(clientState.sent).toHaveLength(1)
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+describe('a held edit across a reload of the same tab', () => {
+  const EARLIER_ACTOR = 'human:anonymous:tab-before-reload'
+  const heldDelete = {
+    op: 'delete_node',
+    path: [],
+    node_id: 'held-delete',
+    removed_links: [],
+    op_id: 'held-delete-op',
+    actor: EARLIER_ACTOR,
+    base_version: 4,
+    stamp: [4, EARLIER_ACTOR],
+  }
+
+  it('records the unacknowledged edit and its lineage when the page hides', async () => {
+    const { enqueue } = mountFollower('wf-a')
+    bridge().subscribedWorkflowId = 'wf-a'
+    bridge().currentLineageSeq = 7
+    await enqueue([deleteNode('a-held')])
+    expect(clientState.sent).toHaveLength(1)
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    const [, held] = heldState.record.mock.lastCall as [
+      string,
+      Map<string, { lineageSeq: number | null; ops: DocOp[] }>,
+    ]
+    expect(held.get('wf-a')).toEqual({
+      lineageSeq: 7,
+      ops: [
+        expect.objectContaining({
+          node_id: 'a-held',
+          op_id: clientState.sent[0].ops[0].op_id,
+        }),
+      ],
+    })
+  })
+
+  it("resends the earlier page's edit verbatim once the host confirms its lineage", () => {
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [heldDelete] }])
+    mountFollower('wf-a')
+    ackResubscribe('wf-a', 7)
+
+    expect(heldState.take).toHaveBeenCalledWith('wf-a')
+    expect(clientState.sent).toEqual([
+      {
+        workflowId: 'wf-a',
+        tab: 'tab-before-reload',
+        ops: [expect.objectContaining(heldDelete)],
+      },
+    ])
+  })
+
+  it.for([
+    { stored: 6, acknowledged: 7 },
+    { stored: null, acknowledged: 7 },
+    { stored: 7, acknowledged: undefined },
+  ])(
+    "drops the earlier page's edit minted in lineage $stored when the host answers $acknowledged",
+    ({ stored, acknowledged }) => {
+      heldState.take.mockReturnValueOnce([
+        { lineageSeq: stored, ops: [heldDelete] },
+      ])
+      mountFollower('wf-a')
+      ackResubscribe('wf-a', acknowledged)
+
+      expect(heldState.take).toHaveBeenCalledWith('wf-a')
+      expect(clientState.sent).toHaveLength(0)
+    },
+  )
+
+  const recordedOps = (workflowId: string): DocOp[] => {
+    const [, held] = heldState.record.mock.lastCall as [
+      string,
+      Map<string, { ops: DocOp[] }>,
+    ]
+    return held.get(workflowId)?.ops ?? []
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288711
+  it('records the wire snapshot admission measured, not a value changed since', async () => {
+    const { enqueue } = mountFollower('wf-a')
+    bridge().subscribedWorkflowId = 'wf-a'
+    bridge().currentLineageSeq = 7
+    const value = { text: 'before' }
+    await enqueue([
+      { op: 'set_widget', node_id: '3', widget: 'text', value },
+    ] as GraphOperation[])
+    value.text = 'after'
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(recordedOps('wf-a')).toEqual([
+      expect.objectContaining({
+        op_id: clientState.sent[0].ops[0].op_id,
+        value: { text: 'before' },
+      }),
+    ])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288722
+  it('keeps an edit admission refused out of the reload hold', async () => {
+    const { enqueue } = mountFollower('wf-a')
+    bridge().subscribedWorkflowId = 'wf-a'
+    bridge().currentLineageSeq = 7
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    await enqueue([
+      { op: 'set_widget', node_id: '3', widget: 'text', value: cyclic },
+    ] as GraphOperation[])
+    await enqueue([deleteNode('a-held')])
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(recordedOps('wf-a')).toEqual([
+      expect.objectContaining({ node_id: 'a-held' }),
+    ])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288726
+  it('holds a restored widget edit locally before resending it', () => {
+    const heldSet = {
+      ...heldDelete,
+      op: 'set_widget',
+      node_id: '3',
+      widget: 'text',
+      value: 'held',
+      op_id: 'held-set-op',
+    }
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [heldSet] }])
+    mountFollower('wf-a')
+    ackResubscribe('wf-a', 7)
+
+    expect(projectionState.noteLocalWrites).toHaveBeenCalledWith(
+      [heldSet],
+      'wf-a',
+    )
+    expect(
+      projectionState.noteLocalWrites.mock.invocationCallOrder[0],
+    ).toBeLessThan(clientState.sendOps.mock.invocationCallOrder[0])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288734
+  it('forgets the holds earlier pages left when the signed-in user changes', async () => {
+    const userId = ref<string | null>('user-a')
+    mountFollower('wf-a', { userId })
+    userId.value = null
+    await nextTick()
+
+    expect(heldState.forgetAll).toHaveBeenCalled()
   })
 })

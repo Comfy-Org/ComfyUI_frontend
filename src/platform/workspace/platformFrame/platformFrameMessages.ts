@@ -1,4 +1,19 @@
+import type {
+  BuilderCompatibility,
+  BuilderGuidance,
+} from '@comfyorg/telemetry/types'
+
+export interface BuilderState {
+  type: 'builder-state'
+  sessionId: string
+  compatibility: BuilderCompatibility
+  guidance: BuilderGuidance
+  acted: boolean
+  continued: boolean
+}
+
 export type FrameMessage =
+  | BuilderState
   | { type: 'ready'; signedIn: false }
   | { type: 'ready'; signedIn: true; userId: string | null }
   | { type: 'token-wanted'; userId: string }
@@ -6,6 +21,7 @@ export type FrameMessage =
   | { type: 'content-height'; height: number | null }
   | { type: 'limit-shown'; shown: boolean }
   | { type: 'dismiss' }
+  | { type: 'escape' }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -55,7 +71,7 @@ function strings(data: Fields, ...keys: string[]): boolean {
 
 function counts(data: Fields, ...keys: string[]): boolean {
   return keys.every(
-    (key) => typeof data[key] === 'number' && Number.isFinite(data[key])
+    (key) => typeof data[key] === 'number' && Number.isFinite(data[key]),
   )
 }
 
@@ -79,8 +95,8 @@ function namedModels(models: unknown): { models?: string[] } {
       models
         .filter((name): name is string => typeof name === 'string')
         .map((name) => name.trim())
-        .filter(Boolean)
-    )
+        .filter(Boolean),
+    ),
   ]
   return names.length > 0 ? { models: names } : {}
 }
@@ -102,7 +118,7 @@ function readBuildStarted(data: Fields): FrameMessage | null {
     deploymentId: String(data.deploymentId),
     deploymentName: String(data.deploymentName),
     ...namedBuild(data.buildName),
-    ...namedModels(data.models)
+    ...namedModels(data.models),
   }
 }
 
@@ -121,7 +137,7 @@ function readBuildProgress(data: Fields): FrameMessage | null {
     releaseId: String(data.releaseId),
     step: Number(data.step),
     of: Number(data.of),
-    label: String(data.label)
+    label: String(data.label),
   }
 }
 
@@ -132,7 +148,7 @@ function readRelease(data: Fields): FrameMessage | null {
     return {
       type,
       releaseId: String(data.releaseId),
-      reason: String(data.reason)
+      reason: String(data.reason),
     }
   }
   if (!strings(data, 'releaseId', 'deploymentId')) return null
@@ -147,9 +163,43 @@ function readRelease(data: Fields): FrameMessage | null {
   return null
 }
 
+function isFrameValue<const T extends string>(
+  value: unknown,
+  ...choices: T[]
+): value is T {
+  return choices.some((choice) => choice === value)
+}
+
+function readBuilderState(data: Fields): BuilderState | null {
+  const { sessionId, compatibility, guidance, acted, continued } = data
+  if (
+    typeof sessionId !== 'string' ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+      sessionId,
+    )
+  )
+    return null
+  if (
+    !isFrameValue(compatibility, 'empty', 'supported', 'unsupported', 'unknown')
+  )
+    return null
+  if (!isFrameValue(guidance, 'empty', 'cloud', 'none')) return null
+  if (typeof acted !== 'boolean' || typeof continued !== 'boolean') return null
+  return {
+    type: 'builder-state',
+    sessionId,
+    compatibility,
+    guidance,
+    acted,
+    continued,
+  }
+}
+
 export function readFrameMessage(data: unknown): FrameMessage | null {
   if (!isRecord(data)) return null
   switch (data.type) {
+    case 'builder-state':
+      return readBuilderState(data)
     case 'ready':
       return readReady(data)
     case 'token-wanted':
@@ -168,6 +218,8 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
         : null
     case 'dismiss':
       return { type: 'dismiss' }
+    case 'escape':
+      return { type: 'escape' }
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':

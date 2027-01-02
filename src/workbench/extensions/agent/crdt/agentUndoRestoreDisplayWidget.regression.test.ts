@@ -1,5 +1,11 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
   assert,
@@ -7,20 +13,13 @@ import {
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
-
-import { fromPartial } from '@total-typescript/shoehorn'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { emitGraphRestored } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { attachDocOpMinter } from './docOpMinter'
 import type { DocOpMinter } from './docOpMinter'
@@ -39,21 +38,21 @@ const LOAD_VIDEO_DEF: ComfyNodeDefV1 = {
   output: ['IMAGE'],
   output_name: ['IMAGE'],
   output_is_list: [false],
-  output_node: false
+  output_node: false,
 }
 
 const CATALOG: WidgetCatalog = {
   types: {
     [LOAD_VIDEO]: { widget_order: ['video'] },
-    PreviewSink: { widget_order: [] }
-  }
+    PreviewSink: { widget_order: [] },
+  },
 }
 
 class LoadVideoWithPreview extends LGraphNode {
   constructor() {
     super(LOAD_VIDEO, LOAD_VIDEO)
     this.addWidget('combo', 'video', 'clip.mp4', () => {}, {
-      values: ['clip.mp4']
+      values: ['clip.mp4'],
     })
     let preview: Record<string, unknown> = { hidden: false, params: {} }
     this.addDOMWidget(
@@ -65,8 +64,8 @@ class LoadVideoWithPreview extends LGraphNode {
         getValue: () => preview,
         setValue: (value: Record<string, unknown>) => {
           preview = value
-        }
-      }
+        },
+      },
     )
     this.addOutput('IMAGE', 'IMAGE')
     this.serialize_widgets = true
@@ -83,7 +82,10 @@ class PreviewSink extends LGraphNode {
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -122,7 +124,7 @@ describe('PM-2165: undo restores a deleted node that has a display-only DOM widg
       docWidgetValue: () => undefined,
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => false,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
   })
 
@@ -150,15 +152,15 @@ describe('PM-2165: undo restores a deleted node that has a display-only DOM widg
           {
             op: 'delete_node',
             node_id: String(loader.id),
-            removed_links: [linkId]
-          }
+            removed_links: [linkId],
+          },
         ],
-        { actor: 'agent:turn', baseVersion: 1 }
+        { actor: 'agent:turn', baseVersion: 1 },
       ),
-      CATALOG
+      CATALOG,
     )
     expect(deleted.outcomes.map((outcome) => outcome.outcome)).toEqual([
-      'applied'
+      'applied',
     ])
 
     const previous = await workflowJson(graph)
@@ -167,23 +169,23 @@ describe('PM-2165: undo restores a deleted node that has a display-only DOM widg
       workflow: fromPartial<ComfyWorkflow>({}),
       graph,
       previous,
-      next: await workflowJson(graph)
+      next: await workflowJson(graph),
     })
     await afterFlush()
 
     expect(minted.map((operation) => operation.op)).toEqual([
       'add_node',
-      'connect'
+      'connect',
     ])
     expect(minted[0]).toHaveProperty('node.widgets_values.videopreview')
     const { outcomes } = applyOps(
       doc,
       mintWireOps(minted, { actor: 'human:user:tab', baseVersion: 2 }),
-      CATALOG
+      CATALOG,
     )
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
       'applied',
-      'applied'
+      'applied',
     ])
   })
 })

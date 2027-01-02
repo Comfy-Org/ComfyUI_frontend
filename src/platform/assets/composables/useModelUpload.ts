@@ -3,25 +3,25 @@ import { computed } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import UploadModelDialog from '@/platform/assets/components/UploadModelDialog.vue'
 import UploadModelDialogHeader from '@/platform/assets/components/UploadModelDialogHeader.vue'
+import UploadModelUpgradeModal from '@/platform/assets/components/UploadModelUpgradeModal.vue'
+import UploadModelUpgradeModalHeader from '@/platform/assets/components/UploadModelUpgradeModalHeader.vue'
 import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
 import type {
   UploadModelDialogContext,
-  UploadModelSuccess
+  UploadModelSuccess,
 } from '@/platform/assets/types/modelImport'
-import UploadModelUpgradeModal from '@/platform/assets/components/UploadModelUpgradeModal.vue'
-import UploadModelUpgradeModalHeader from '@/platform/assets/components/UploadModelUpgradeModalHeader.vue'
 import { useDialogStore } from '@/stores/dialogStore'
 
 type UploadModelContextResolver = () => UploadModelDialogContext | undefined
 
 const uploadDialogComponentProps = {
   flush: true,
-  size: 'fit'
+  size: 'fit',
 } as const
 
 export function useModelUpload(
   onUploadSuccess?: (result: UploadModelSuccess) => Promise<unknown> | void,
-  uploadContext?: UploadModelDialogContext | UploadModelContextResolver
+  uploadContext?: UploadModelDialogContext | UploadModelContextResolver,
 ) {
   const dialogStore = useDialogStore()
   const { flags } = useFeatureFlags()
@@ -41,9 +41,9 @@ export function useModelUpload(
         initialDestination,
         onUploadSuccess: async (result: UploadModelSuccess) => {
           await onUploadSuccess?.(result)
-        }
+        },
       },
-      dialogComponentProps: uploadDialogComponentProps
+      dialogComponentProps: uploadDialogComponentProps,
     })
   }
 
@@ -53,7 +53,7 @@ export function useModelUpload(
         key: 'upload-model-upgrade',
         headerComponent: UploadModelUpgradeModalHeader,
         component: UploadModelUpgradeModal,
-        dialogComponentProps: uploadDialogComponentProps
+        dialogComponentProps: uploadDialogComponentProps,
       })
     } else {
       openUploadDialog()

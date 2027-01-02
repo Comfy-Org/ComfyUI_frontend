@@ -5,7 +5,7 @@ import { DISTRIBUTION } from '@/platform/distribution/types'
 import { parseUrl } from '@/utils/urlSafety'
 
 function classifyMediaUrl(
-  url: URL | null
+  url: URL | null,
 ): Pick<AgentReplyMediaLoadFailureMetadata, 'url_type' | 'resource_kind'> {
   if (!url || !['https:', 'http:'].includes(url.protocol)) {
     return { url_type: 'other' }
@@ -39,7 +39,7 @@ function getFailedResponseStatus(url: URL | null): number | undefined {
 
 export function reportReplyMediaLoadFailure(
   mediaKind: AgentReplyMediaLoadFailureMetadata['media_kind'],
-  src: string
+  src: string,
 ): void {
   const telemetry = useTelemetry()
   if (!telemetry) return
@@ -50,6 +50,6 @@ export function reportReplyMediaLoadFailure(
     media_kind: mediaKind,
     ...classifyMediaUrl(url),
     environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION,
-    ...(status === undefined ? {} : { status })
+    ...(status === undefined ? {} : { status }),
   })
 }

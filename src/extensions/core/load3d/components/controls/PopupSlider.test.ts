@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
@@ -13,7 +13,7 @@ function renderComponent(
     max?: number
     step?: number
     initial?: number
-  } = {}
+  } = {},
 ) {
   const value = ref<number>(props.initial ?? 50)
   const utils = render(
@@ -28,9 +28,9 @@ function renderComponent(
           modelValue: value.value,
           'onUpdate:modelValue': (v: number | undefined) => {
             if (v !== undefined) value.value = v
-          }
-        })
-    })
+          },
+        }),
+    }),
   )
   return { ...utils, value, user: userEvent.setup() }
 }
@@ -79,7 +79,7 @@ describe('PopupSlider', () => {
       tooltipText: 'Light',
       min: 0,
       max: 5,
-      step: 0.25
+      step: 0.25,
     })
     await user.click(screen.getByRole('button', { name: 'Light' }))
     const slider = await screen.findByRole('slider')
@@ -94,7 +94,7 @@ describe('PopupSlider', () => {
   it('updates the v-model when the slider value changes', async () => {
     const { user, value } = renderComponent({
       tooltipText: 'FOV',
-      initial: 50
+      initial: 50,
     })
     await user.click(screen.getByRole('button', { name: 'FOV' }))
     const slider = await screen.findByRole('slider')

@@ -1,32 +1,31 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, effectScope } from 'vue'
-
 import type { SavedPaymentMethod } from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, effectScope } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { activateBillingScope } from '@/platform/billing/__tests__/activateBillingScope'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   autoTopUpCard,
-  loadedAutoTopUp
+  loadedAutoTopUp,
 } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
 import {
   autoTopUpEnabledFact,
-  canManageAutoTopUpFact
+  canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import {
   useAddCreditsAutoTopUpOffer,
-  usePrefetchAddCreditsAutoTopUpOffer
+  usePrefetchAddCreditsAutoTopUpOffer,
 } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import {
   setLocalAutoTopUpAtCheckoutEnabled,
-  setLocalBillingWebEnabled
+  setLocalBillingWebEnabled,
 } from '@/platform/billing/localBillingWebEnabled'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -42,43 +41,48 @@ const visa: SavedPaymentMethod = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 }
 const mastercard: SavedPaymentMethod = {
   id: 'pm_mc',
   type: 'card',
   brand: 'mastercard',
   last4: '5555',
-  is_default: false
+  is_default: false,
 }
 
 function serveSavedMethods(methods: SavedPaymentMethod[]) {
   vi.mocked(useBillingSdkStore().readPaymentMethods).mockResolvedValue({
     status: 'ok',
-    value: methods
+    value: methods,
   })
 }
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
-  platformLink: (path: string) => `https://platform.test${path}`
+  platformLink: (path: string) => `https://platform.test${path}`,
 }))
 
 function offerFor({
   status,
   rollout = true,
-  atCheckout = false
+  atCheckout = false,
+  taxNotice = false,
 }: {
   status: Parameters<typeof loadedAutoTopUp>[0]
   rollout?: boolean
   atCheckout?: boolean
+  taxNotice?: boolean
 }) {
   vi.mocked(useFeatureFlags().flags).billingAutoTopUpAtCheckoutEnabled =
     atCheckout
+  vi.mocked(useFeatureFlags().flags).autoTopUpTaxNoticeEnabled = taxNotice
   const capabilities = useBillingCapabilities()
   capabilities.autoTopUpEnabled = autoTopUpEnabledFact(rollout)
   capabilities.canManageAutoTopUp = canManageAutoTopUpFact(true)
   capabilities.autoTopUpSetup = computed(() => ({ state: 'ready' }))
   vi.mocked(useBillingAutoTopUpCard).mockReturnValue(
-    autoTopUpCard(loadedAutoTopUp(status))
+    autoTopUpCard(
+      loadedAutoTopUp(status, { monthly_limit_includes_tax: true }),
+    ),
   )
   const scope = effectScope()
   onTestFinished(() => scope.stop())
@@ -111,8 +115,8 @@ describe('useAddCreditsAutoTopUpOffer', () => {
       expect.objectContaining({
         operation: 'platform_handoff',
         target: 'auto_top_up',
-        action: 'manage'
-      })
+        action: 'manage',
+      }),
     )
   })
 
@@ -133,14 +137,14 @@ describe('useAddCreditsAutoTopUpOffer', () => {
 
     const { offer, activatesAtCheckout } = offerFor({
       status: 'off',
-      atCheckout: false
+      atCheckout: false,
     })
 
     await vi.waitFor(() =>
       expect(offer.value).toMatchObject({
         kind: 'checkbox',
-        defaultCard: { brand: 'visa', last4: '4242' }
-      })
+        defaultCard: { brand: 'visa', last4: '4242' },
+      }),
     )
     expect(activatesAtCheckout()).toBe(true)
     expect(useBillingSdkStore().readPaymentMethods).not.toHaveBeenCalled()
@@ -153,7 +157,7 @@ describe('useAddCreditsAutoTopUpOffer', () => {
 
     const { offer, activatesAtCheckout } = offerFor({
       status: 'off',
-      atCheckout: true
+      atCheckout: true,
     })
 
     expect(activatesAtCheckout()).toBe(false)
@@ -163,7 +167,7 @@ describe('useAddCreditsAutoTopUpOffer', () => {
 
   it('shows nothing when the auto top-up rollout is off', () => {
     expect(
-      offerFor({ status: 'on', rollout: false, atCheckout: true }).offer.value
+      offerFor({ status: 'on', rollout: false, atCheckout: true }).offer.value,
     ).toEqual({ kind: 'hidden' })
   })
 
@@ -172,31 +176,31 @@ describe('useAddCreditsAutoTopUpOffer', () => {
       {
         name: 'names the default card when the workspace has one',
         methods: [mastercard, visa],
-        defaultCard: { brand: 'visa', last4: '4242' }
+        defaultCard: { brand: 'visa', last4: '4242' },
       },
       {
         name: 'says there is no default card when none is marked default',
         methods: [mastercard],
-        defaultCard: null
+        defaultCard: null,
       },
       {
         name: 'says there is no default card when there are no saved cards',
         methods: [],
-        defaultCard: null
-      }
+        defaultCard: null,
+      },
     ])('$name', async ({ methods, defaultCard }) => {
       serveSavedMethods(methods)
       const { offer } = offerFor({ status: 'off', atCheckout: true })
 
       await vi.waitFor(() =>
-        expect(offer.value).toMatchObject({ kind: 'checkbox', defaultCard })
+        expect(offer.value).toMatchObject({ kind: 'checkbox', defaultCard }),
       )
     })
 
     it('offers no checkbox and reports when the saved cards read fails', async () => {
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockResolvedValue({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
       const { offer } = offerFor({ status: 'off', atCheckout: true })
 
@@ -206,12 +210,12 @@ describe('useAddCreditsAutoTopUpOffer', () => {
 
     it('offers no checkbox when the default is not one it can name as a card', async () => {
       serveSavedMethods([
-        { id: 'pm_bank', type: 'us_bank_account', is_default: true }
+        { id: 'pm_bank', type: 'us_bank_account', is_default: true },
       ])
       const { offer } = offerFor({ status: 'off', atCheckout: true })
 
       await vi.waitFor(() =>
-        expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledOnce()
+        expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledOnce(),
       )
       await Promise.resolve()
       expect(offer.value).toEqual({ kind: 'hidden' })
@@ -220,47 +224,68 @@ describe('useAddCreditsAutoTopUpOffer', () => {
 
     it('offers no checkbox while the saved cards read is in flight', () => {
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockReturnValue(
-        new Promise(() => {})
+        new Promise(() => {}),
       )
 
       expect(offerFor({ status: 'off', atCheckout: true }).offer.value).toEqual(
-        { kind: 'hidden' }
+        { kind: 'hidden' },
       )
     })
 
     it('offers the checkbox at once from the saved cards an earlier read left, while the fresh read is in flight', () => {
       vi.mocked(
-        useBillingSdkStore().savedPaymentMethodsSnapshot
+        useBillingSdkStore().savedPaymentMethodsSnapshot,
       ).mockReturnValue([mastercard, visa])
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockReturnValue(
-        new Promise(() => {})
+        new Promise(() => {}),
       )
 
       expect(
-        offerFor({ status: 'off', atCheckout: true }).offer.value
+        offerFor({ status: 'off', atCheckout: true }).offer.value,
       ).toMatchObject({
         kind: 'checkbox',
-        defaultCard: { brand: 'visa', last4: '4242' }
+        defaultCard: { brand: 'visa', last4: '4242' },
       })
     })
 
     it('replaces the earlier default card with the fresh read', async () => {
       vi.mocked(
-        useBillingSdkStore().savedPaymentMethodsSnapshot
+        useBillingSdkStore().savedPaymentMethodsSnapshot,
       ).mockReturnValue([visa])
       serveSavedMethods([
         { ...visa, is_default: false },
-        { ...mastercard, is_default: true }
+        { ...mastercard, is_default: true },
       ])
       const { offer } = offerFor({ status: 'off', atCheckout: true })
 
       await vi.waitFor(() =>
         expect(offer.value).toMatchObject({
           kind: 'checkbox',
-          defaultCard: { brand: 'mastercard', last4: '5555' }
-        })
+          defaultCard: { brand: 'mastercard', last4: '5555' },
+        }),
       )
     })
+
+    it.for([
+      { taxNotice: true, limitIncludesTax: true },
+      { taxNotice: false, limitIncludesTax: false },
+    ])(
+      'says the limit includes tax only as served while the tax notice flag is $taxNotice',
+      async ({ taxNotice, limitIncludesTax }) => {
+        const { offer } = offerFor({
+          status: 'off',
+          atCheckout: true,
+          taxNotice,
+        })
+
+        await vi.waitFor(() =>
+          expect(offer.value).toMatchObject({
+            kind: 'checkbox',
+            limitIncludesTax,
+          }),
+        )
+      },
+    )
 
     it('reads no saved cards when auto top-up at checkout is off', () => {
       offerFor({ status: 'off', atCheckout: false })
@@ -279,7 +304,7 @@ describe('usePrefetchAddCreditsAutoTopUpOffer', () => {
   function prefetch({
     rollout,
     manages,
-    atCheckout
+    atCheckout,
   }: {
     rollout: boolean
     manages: boolean
@@ -312,7 +337,7 @@ describe('usePrefetchAddCreditsAutoTopUpOffer', () => {
       manages: true,
       atCheckout: true,
       settings: true,
-      savedCards: true
+      savedCards: true,
     },
     {
       case: 'the checkout checkbox is not served',
@@ -320,7 +345,7 @@ describe('usePrefetchAddCreditsAutoTopUpOffer', () => {
       manages: true,
       atCheckout: false,
       settings: true,
-      savedCards: false
+      savedCards: false,
     },
     {
       case: 'auto top-up is not served',
@@ -328,7 +353,7 @@ describe('usePrefetchAddCreditsAutoTopUpOffer', () => {
       manages: true,
       atCheckout: true,
       settings: false,
-      savedCards: false
+      savedCards: false,
     },
     {
       case: 'the actor cannot manage auto top-up',
@@ -336,8 +361,8 @@ describe('usePrefetchAddCreditsAutoTopUpOffer', () => {
       manages: false,
       atCheckout: true,
       settings: false,
-      savedCards: false
-    }
+      savedCards: false,
+    },
   ])(
     'starts only the reads the dialog will render from when $case',
     ({ rollout, manages, atCheckout, settings, savedCards }) => {
@@ -345,8 +370,8 @@ describe('usePrefetchAddCreditsAutoTopUpOffer', () => {
 
       expect(card.ensureRead).toHaveBeenCalledTimes(settings ? 1 : 0)
       expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledTimes(
-        savedCards ? 1 : 0
+        savedCards ? 1 : 0,
       )
-    }
+    },
   )
 })

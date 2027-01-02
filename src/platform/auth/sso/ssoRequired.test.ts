@@ -1,15 +1,14 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-
 import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   presentForRefusal,
   presentForResponse,
-  presentSsoRequired
+  presentSsoRequired,
 } from '@/platform/auth/sso/ssoRequired'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -17,13 +16,13 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const SSO_REFUSAL = {
   code: 'sso_required',
-  message: "This account signs in with your organization's single sign-on"
+  message: "This account signs in with your organization's single sign-on",
 }
 
 async function shownDialog() {
   await vi.dynamicImportSettled()
   return useDialogStore().dialogStack.find(
-    (dialog) => dialog.key === SSO_REQUIRED_DIALOG_KEY
+    (dialog) => dialog.key === SSO_REQUIRED_DIALOG_KEY,
   )
 }
 
@@ -35,7 +34,7 @@ describe('the SSO-required screen', () => {
 
   it('stays hidden with the flag off, so the caller keeps its handling', async () => {
     expect(
-      presentSsoRequired('session_refused', { email: 'ada@acme.com' })
+      presentSsoRequired('session_refused', { email: 'ada@acme.com' }),
     ).toBe(false)
     expect(await shownDialog()).toBeUndefined()
   })
@@ -48,17 +47,17 @@ describe('the SSO-required screen', () => {
     expect(
       presentSsoRequired('session_refused', {
         email: 'ada@acme.com',
-        returnTo: '/x'
-      })
+        returnTo: '/x',
+      }),
     ).toBe(true)
     expect(presentSsoRequired('session_refused', { email: undefined })).toBe(
-      true
+      true,
     )
 
     const dialog = await shownDialog()
     expect(dialog?.contentProps).toEqual({
       email: 'ada@acme.com',
-      returnTo: '/x'
+      returnTo: '/x',
     })
     expect(useDialogStore().dialogStack).toHaveLength(1)
     expect(useTelemetry()?.trackSsoEvent).toHaveBeenCalledExactlyOnceWith({
@@ -67,8 +66,8 @@ describe('the SSO-required screen', () => {
         surface: 'cloud_app',
         trigger: 'session_refused',
         presentation: 'notice',
-        flow_id: expect.any(String)
-      }
+        flow_id: expect.any(String),
+      },
     })
   })
 
@@ -100,7 +99,7 @@ describe('the SSO-required screen', () => {
 
     expect(useTelemetry()?.trackSsoEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'app:sso_required_shown',
-      properties: expect.objectContaining({ trigger: 'api_key' })
+      properties: expect.objectContaining({ trigger: 'api_key' }),
     })
   })
 
@@ -117,15 +116,20 @@ describe('the SSO-required screen', () => {
       name: 'another 403',
       status: 403,
       body: { code: 'FORBIDDEN', message: 'x' },
-      shown: false
+      shown: false,
     },
     {
       name: 'a 401 sso_required',
       status: 401,
       body: SSO_REFUSAL,
-      shown: false
+      shown: false,
     },
-    { name: 'a 403 without a body', status: 403, body: undefined, shown: false }
+    {
+      name: 'a 403 without a body',
+      status: 403,
+      body: undefined,
+      shown: false,
+    },
   ])('presents for $name: $shown', async ({ status, body, shown }) => {
     vi.mocked(useFeatureFlags().flags).ssoEnabled = true
 
@@ -137,18 +141,18 @@ describe('the SSO-required screen', () => {
     {
       name: 'the organization a refusal names',
       body: { ...SSO_REFUSAL, organization_id: 'org_meta' },
-      context: { organizationId: 'org_meta' }
+      context: { organizationId: 'org_meta' },
     },
     {
       name: 'no organization when none is named',
       body: SSO_REFUSAL,
-      context: {}
-    }
+      context: {},
+    },
   ])('passes $name to the screen', async ({ body, context }) => {
     vi.mocked(useFeatureFlags().flags).ssoEnabled = true
 
     expect(await presentForResponse(Response.json(body, { status: 403 }))).toBe(
-      true
+      true,
     )
     expect((await shownDialog())?.contentProps).toEqual(context)
   })
@@ -157,7 +161,7 @@ describe('the SSO-required screen', () => {
     vi.mocked(useFeatureFlags().flags).ssoEnabled = true
     presentForRefusal(403, { ...SSO_REFUSAL, organization_id: 'org_meta' })
     expect((await shownDialog())?.contentProps).toEqual({
-      organizationId: 'org_meta'
+      organizationId: 'org_meta',
     })
 
     presentForRefusal(403, SSO_REFUSAL)
@@ -183,7 +187,7 @@ describe('the SSO-required screen', () => {
 
   it.for<{ name: string; sso: boolean; shown: boolean }>([
     { name: 'the flag on', sso: true, shown: true },
-    { name: 'the flag off', sso: false, shown: false }
+    { name: 'the flag off', sso: false, shown: false },
   ])(
     'presents an account outside the organization with $name without the SSO action: $shown',
     async ({ sso, shown }) => {
@@ -191,7 +195,7 @@ describe('the SSO-required screen', () => {
       const body = {
         code: 'account_outside_organization',
         message: "This workspace admits only its organization's accounts",
-        organization_id: 'org_meta'
+        organization_id: 'org_meta',
       }
 
       expect(presentForRefusal(403, body)).toBe(shown)
@@ -199,7 +203,7 @@ describe('the SSO-required screen', () => {
       const keys = useDialogStore().dialogStack.map((dialog) => dialog.key)
       expect(keys.includes('sso-account-outside-organization')).toBe(shown)
       expect(keys).not.toContain(SSO_REQUIRED_DIALOG_KEY)
-    }
+    },
   )
 
   it('leaves a response unread with the flag off', async () => {

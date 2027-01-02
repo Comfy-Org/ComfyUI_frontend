@@ -30,13 +30,13 @@ export function useSubscriptionOperationView() {
   const operationStore = useBillingOperationStore()
 
   const isSettingUp = computed(() =>
-    sdkStore ? sdkStore.isSettingUp : operationStore.isSettingUp
+    sdkStore ? sdkStore.isSettingUp : operationStore.isSettingUp,
   )
 
   const subscriptionActionUrl = computed(
     () =>
       (sdkStore ?? operationStore).subscriptionActionOperation?.actionUrl ??
-      null
+      null,
   )
 
   return { isSettingUp, subscriptionActionUrl }

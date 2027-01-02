@@ -1,12 +1,12 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-import { customNodesManifest } from '@e2e/fixtures/customNode/manifest'
 import {
-  customNodeSuiteSettings,
-  hasInstalledPack
-} from '@e2e/fixtures/utils/customNodeSuite'
+  sliceHasPromptCombinator,
+  sliceHasVideoHelperSuite,
+} from '@e2e/fixtures/customNode/manifest'
+import { customNodeSuiteSettings } from '@e2e/fixtures/utils/customNodeSuite'
 
 test.use({ initialSettings: customNodeSuiteSettings })
 
@@ -19,12 +19,9 @@ test.describe(
       await comfyPage.workflow.deleteWorkflow('ecs-vhs-video-combine')
     })
 
-    if (
-      customNodesManifest() === 'cloud' &&
-      hasInstalledPack('ComfyUI-Prompt-Combinator')
-    )
+    if (sliceHasPromptCombinator())
       test('Prompt Combinator multiline entries persist after reload', async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.setTimeout(60_000)
         await comfyPage.nodeOps.clearGraph()
@@ -35,7 +32,7 @@ test.describe(
           node.pos = [300, 200]
           window.app!.graph.add(node)
           const widget = node.widgets?.find(
-            ({ name }) => name === 'input_list_1'
+            ({ name }) => name === 'input_list_1',
           )
           if (!widget) throw new Error('input_list_1 widget is unavailable')
           widget.value = `third@third prompt
@@ -44,7 +41,7 @@ second@second prompt`
           return {
             id: node.id,
             value: widget.value,
-            widgets: node.widgets?.map(({ name }) => name) ?? []
+            widgets: node.widgets?.map(({ name }) => name) ?? [],
           }
         })
 
@@ -52,7 +49,7 @@ second@second prompt`
         expect(created.value).toBe(
           `third@third prompt
 first@first prompt
-second@second prompt`
+second@second prompt`,
         )
         await comfyPage.menu.topbar.saveWorkflow('ecs-prompt-combinator')
         await comfyPage.page.reload({ waitUntil: 'domcontentloaded' })
@@ -63,15 +60,15 @@ second@second prompt`
             const node = window.app!.graph.getNodeById(id)
             return node?.widgets?.find(({ name }) => name === 'input_list_1')
               ?.value
-          }, created.id)
+          }, created.id),
         ).toBe(`third@third prompt
 first@first prompt
 second@second prompt`)
       })
 
-    if (hasInstalledPack('ComfyUI-VideoHelperSuite')) {
+    if (sliceHasVideoHelperSuite())
       test('VHS Load Video connects to Video Combine and persists frame_rate', async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.setTimeout(60_000)
         await comfyPage.nodeOps.clearGraph()
@@ -87,7 +84,7 @@ second@second prompt`)
           window.app!.graph.add(combine)
           load.connect(0, combine, 0)
           const frameRate = combine.widgets?.find(
-            ({ name }) => name === 'frame_rate'
+            ({ name }) => name === 'frame_rate',
           )
           if (!frameRate) throw new Error('frame_rate widget is unavailable')
           frameRate.value = 12
@@ -96,7 +93,7 @@ second@second prompt`)
             combineId: combine.id,
             widgetNames: combine.widgets?.map(({ name }) => name) ?? [],
             frameRate: frameRate.value,
-            linkCount: Object.keys(window.app!.graph.links).length
+            linkCount: Object.keys(window.app!.graph.links).length,
           }
         })
 
@@ -118,16 +115,16 @@ second@second prompt`)
                 nodesPresent: Boolean(graph.getNodeById(loadId) && combine),
                 linkCount: links.length,
                 frameRate: combine?.widgets?.find(
-                  ({ name }) => name === 'frame_rate'
+                  ({ name }) => name === 'frame_rate',
                 )?.value,
                 link: link && {
                   originId: link.origin_id,
                   originSlot: link.origin_slot,
                   targetId: link.target_id,
-                  targetSlot: link.target_slot
-                }
+                  targetSlot: link.target_slot,
+                },
               }
-            }, created)
+            }, created),
           )
           .toEqual({
             nodesPresent: true,
@@ -137,13 +134,14 @@ second@second prompt`)
               originId: created.loadId,
               originSlot: 0,
               targetId: created.combineId,
-              targetSlot: 0
-            }
+              targetSlot: 0,
+            },
           })
       })
 
+    if (sliceHasVideoHelperSuite())
       test('VHS Load Video API import survives a non-string filename', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.clearGraph()
 
@@ -153,10 +151,10 @@ second@second prompt`)
               '1': {
                 class_type: 'VHS_LoadVideo',
                 inputs: { video: 1 },
-                _meta: { title: 'Load Video' }
-              }
+                _meta: { title: 'Load Video' },
+              },
             },
-            'fe-3144-api-prompt.json'
+            'fe-3144-api-prompt.json',
           )
         })
         await comfyPage.nextFrame()
@@ -170,16 +168,15 @@ second@second prompt`)
                 type: node.type,
                 videoValue: node.widgets?.find(({ name }) => name === 'video')
                   ?.value,
-                hasErrors: node.has_errors ?? false
+                hasErrors: node.has_errors ?? false,
               }
-            })
+            }),
           )
           .toEqual({
             type: 'VHS_LoadVideo',
             videoValue: 1,
-            hasErrors: false
+            hasErrors: false,
           })
       })
-    }
-  }
+  },
 )

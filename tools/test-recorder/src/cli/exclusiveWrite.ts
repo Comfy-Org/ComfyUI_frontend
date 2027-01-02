@@ -14,7 +14,7 @@ function removeIfPresent(filePath: string): unknown {
 export function writeFileExclusive(
   filePath: string,
   contents: string,
-  replace: boolean
+  replace: boolean,
 ): void {
   if (!replace) {
     writeFileSync(filePath, contents, { flag: 'wx' })
@@ -23,7 +23,7 @@ export function writeFileExclusive(
 
   const temporaryPath = join(
     dirname(filePath),
-    `.comfy-test.${process.pid}.${randomUUID()}.tmp`
+    `.comfy-test.${process.pid}.${randomUUID()}.tmp`,
   )
   try {
     writeFileSync(temporaryPath, contents, { flag: 'wx' })

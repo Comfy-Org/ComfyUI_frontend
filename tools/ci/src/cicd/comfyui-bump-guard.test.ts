@@ -7,7 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -34,14 +34,14 @@ function requirementsPinning(line: string) {
 
 function run(target: string, ...files: string[]) {
   const result = spawnSync('bash', [SCRIPT, target, ...files], {
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
   return { status: result.status, stdout: result.stdout.trim() }
 }
 
 function guard(target: string, ...pins: string[]) {
   const files = pins.map((pin) =>
-    requirementsPinning(`comfyui-frontend-package==${pin}`)
+    requirementsPinning(`comfyui-frontend-package==${pin}`),
   )
   return run(target, ...files)
 }
@@ -54,7 +54,7 @@ describe('comfyui-bump-guard.sh', () => {
     ['1.9.9', '1.10.0'],
     ['1.58.9', '1.58.10'],
     ['1.59.0.dev2', '1.59.0'],
-    ['1.59.0.dev1', '1.59.0.dev2']
+    ['1.59.0.dev1', '1.59.0.dev2'],
   ])('skips %s when a pin is newer (%s)', ([target, pin]) => {
     expect(guard(target, pin)).toEqual({ status: 0, stdout: 'skip' })
   })
@@ -63,7 +63,7 @@ describe('comfyui-bump-guard.sh', () => {
     ['1.58.2', '1.57.7'],
     ['1.58.1', '1.58.1'],
     ['1.10.0', '1.9.9'],
-    ['1.59.0', '1.59.0.dev2']
+    ['1.59.0', '1.59.0.dev2'],
   ])('proceeds with %s over pin %s', ([target, pin]) => {
     expect(guard(target, pin)).toEqual({ status: 0, stdout: 'proceed' })
   })
@@ -81,7 +81,7 @@ describe('comfyui-bump-guard.sh', () => {
     ['', '1.58.1'],
     ['latest', '1.58.1'],
     ['1.59.0', '1.59.0.post1'],
-    ['1.59.0rc1', '1.58.1']
+    ['1.59.0rc1', '1.58.1'],
   ])('fails instead of guessing on target %j with pin %j', ([target, pin]) => {
     expect(guard(target, pin).status).not.toBe(0)
   })
@@ -127,12 +127,12 @@ function runCreatePrStep({
   openPrPin,
   staged = true,
   openPrRepo = 'Comfy-Org/ComfyUI',
-  fork = 'Comfy-Org/ComfyUI'
+  fork = 'Comfy-Org/ComfyUI',
 }: StepRun) {
   const step = createPrSteps().find((s) => s.name === 'Create PR to ComfyUI')
   const script = (step?.run ?? '').replaceAll(
     '${{ needs.resolve-version.outputs.target_version }}',
-    target
+    target,
   )
   const root = ownedTempDir('bump-step-')
   const bin = path.join(root, 'bin')
@@ -148,7 +148,7 @@ function runCreatePrStep({
   writeFileSync(path.join(root, 'master.txt'), requirementsText(masterPin))
   writeFileSync(
     path.join(root, 'open.txt'),
-    Buffer.from(requirementsText(openPrPin ?? '0.0.0')).toString('base64')
+    Buffer.from(requirementsText(openPrPin ?? '0.0.0')).toString('base64'),
   )
   const pushed = path.join(root, 'pushed')
   const ghCalls = path.join(root, 'gh-calls')
@@ -160,7 +160,7 @@ case "$1" in
   push) touch "${pushed}" ;;
   diff) exit ${staged ? 1 : 0} ;;
 esac
-`
+`,
   )
   writeFileSync(
     path.join(bin, 'gh'),
@@ -171,7 +171,7 @@ case "$*" in
     ${openPrPin ? `echo "17999 ${openPrRepo} abc123"` : ':'} ;;
   *"contents/requirements.txt?ref=abc123"*) cat "${root}/open.txt" ;;
 esac
-`
+`,
   )
   chmodSync(path.join(bin, 'git'), 0o755)
   chmodSync(path.join(bin, 'gh'), 0o755)
@@ -185,15 +185,15 @@ esac
       COMFYUI_FORK: fork,
       GH_TOKEN: 'fake',
       GITHUB_OUTPUT: output,
-      GITHUB_STEP_SUMMARY: path.join(root, 'summary')
-    }
+      GITHUB_STEP_SUMMARY: path.join(root, 'summary'),
+    },
   })
   return {
     status: result.status,
     pushed: existsSync(pushed),
     ghCalls: existsSync(ghCalls) ? readFileSync(ghCalls, 'utf8') : '',
     output: existsSync(output) ? readFileSync(output, 'utf8') : '',
-    log: result.stdout + result.stderr
+    log: result.stdout + result.stderr,
   }
 }
 
@@ -201,14 +201,14 @@ function runUpdateRequirementsStep(target: string, masterPin: string) {
   const step = createPrSteps().find((s) => s.name === 'Update requirements.txt')
   const script = (step?.run ?? '').replaceAll(
     '${{ needs.resolve-version.outputs.target_version }}',
-    target
+    target,
   )
   const dir = ownedTempDir('bump-update-')
   const file = path.join(dir, 'requirements.txt')
   writeFileSync(file, `torch\ncomfyui-frontend-package==${masterPin}\nnumpy\n`)
   const result = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
     cwd: dir,
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
   return { status: result.status, requirements: readFileSync(file, 'utf8') }
 }
@@ -217,11 +217,11 @@ describe('Update requirements.txt step', () => {
   it.for([
     ['1.59.0', '1.59.0.dev2'],
     ['1.58.2', '1.57.6'],
-    ['1.59.0.dev3', '1.59.0.dev2']
+    ['1.59.0.dev3', '1.59.0.dev2'],
   ])('pins exactly %s over %s', ([target, pin]) => {
     expect(runUpdateRequirementsStep(target, pin)).toEqual({
       status: 0,
-      requirements: `torch\ncomfyui-frontend-package==${target}\nnumpy\n`
+      requirements: `torch\ncomfyui-frontend-package==${target}\nnumpy\n`,
     })
   })
 })
@@ -231,7 +231,7 @@ describe('Create PR to ComfyUI step', () => {
     const result = runCreatePrStep({
       target: '1.57.7',
       masterPin: '1.57.6',
-      openPrPin: '1.58.1'
+      openPrPin: '1.58.1',
     })
     expect(result).toMatchObject({ status: 0, pushed: false })
     expect(result.output).toContain('skipped=true')
@@ -239,7 +239,7 @@ describe('Create PR to ComfyUI step', () => {
 
   it('does not downgrade when master already pins a newer frontend', () => {
     expect(
-      runCreatePrStep({ target: '1.57.7', masterPin: '1.58.1' })
+      runCreatePrStep({ target: '1.57.7', masterPin: '1.58.1' }),
     ).toMatchObject({ status: 0, pushed: false })
   })
 
@@ -248,14 +248,14 @@ describe('Create PR to ComfyUI step', () => {
       runCreatePrStep({
         target: '1.58.2',
         masterPin: '1.57.6',
-        openPrPin: '1.57.7'
-      })
+        openPrPin: '1.57.7',
+      }),
     ).toMatchObject({ status: 0, pushed: true })
   })
 
   it('pushes a bump when no PR is open', () => {
     expect(
-      runCreatePrStep({ target: '1.58.2', masterPin: '1.57.6' })
+      runCreatePrStep({ target: '1.58.2', masterPin: '1.57.6' }),
     ).toMatchObject({ status: 0, pushed: true })
   })
 
@@ -264,11 +264,11 @@ describe('Create PR to ComfyUI step', () => {
       target: '1.58.1',
       masterPin: '1.58.1',
       openPrPin: '1.57.6',
-      staged: false
+      staged: false,
     })
     expect(result).toMatchObject({ status: 0, pushed: false })
     expect(result.ghCalls).toMatch(
-      /--method POST repos\/Comfy-Org\/ComfyUI\/issues\/17999\/comments -f body=.*already pins comfyui-frontend-package==1\.58\.1[^]*--method PATCH repos\/Comfy-Org\/ComfyUI\/pulls\/17999 -f state=closed/
+      /--method POST repos\/Comfy-Org\/ComfyUI\/issues\/17999\/comments -f body=.*already pins comfyui-frontend-package==1\.58\.1[^]*--method PATCH repos\/Comfy-Org\/ComfyUI\/pulls\/17999 -f state=closed/,
     )
     expect(result.output).toContain('skipped=true')
   })
@@ -277,7 +277,7 @@ describe('Create PR to ComfyUI step', () => {
     const result = runCreatePrStep({
       target: '1.58.1',
       masterPin: '1.58.1',
-      staged: false
+      staged: false,
     })
     expect(result).toMatchObject({ status: 0, pushed: false })
     expect(result.ghCalls).not.toContain('PATCH')
@@ -290,11 +290,11 @@ describe('Create PR to ComfyUI step', () => {
       masterPin: '1.57.6',
       openPrPin: '1.58.1',
       openPrRepo: 'someone/ComfyUI',
-      fork: 'someone/ComfyUI'
+      fork: 'someone/ComfyUI',
     })
     expect(result).toMatchObject({ status: 0, pushed: false })
     expect(result.ghCalls).toContain(
-      'repos/someone/ComfyUI/contents/requirements.txt?ref=abc123'
+      'repos/someone/ComfyUI/contents/requirements.txt?ref=abc123',
     )
   })
 
@@ -303,7 +303,7 @@ describe('Create PR to ComfyUI step', () => {
       target: '1.58.2',
       masterPin: '1.57.6',
       openPrPin: '1.57.7',
-      openPrRepo: 'null'
+      openPrRepo: 'null',
     })
     expect(result.status).not.toBe(0)
     expect(result.pushed).toBe(false)
@@ -314,7 +314,7 @@ describe('Create PR to ComfyUI step', () => {
     const steps = createPrSteps()
     const createPr = steps.find((s) => s.name === 'Create PR to ComfyUI')
     const summary = steps.find(
-      (s) => s.name === 'Summary' && s.run?.includes('ComfyUI PR Created')
+      (s) => s.name === 'Summary' && s.run?.includes('ComfyUI PR Created'),
     )
     expect(summary?.if).toContain(`steps.${createPr?.id}.outputs.skipped`)
   })

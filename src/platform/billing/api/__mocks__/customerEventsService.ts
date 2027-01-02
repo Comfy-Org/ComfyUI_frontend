@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 import {
   hasParamsBeyondDetailsColumn,
-  presentTooltipParamKeys
+  presentTooltipParamKeys,
 } from '@/platform/billing/api/customerEventParams'
 import type * as real from '@/platform/billing/api/customerEventsService'
 
@@ -12,7 +12,7 @@ export const EventType = {
   CREDIT_ADDED: 'credit_added',
   ACCOUNT_CREATED: 'account_created',
   API_USAGE_STARTED: 'api_usage_started',
-  API_USAGE_COMPLETED: 'api_usage_completed'
+  API_USAGE_COMPLETED: 'api_usage_completed',
 } satisfies {
   [K in keyof typeof real.EventType]: `${(typeof real.EventType)[K]}`
 }
@@ -20,14 +20,14 @@ export const EventType = {
 const eventLabels = new Map<string, string>([
   [EventType.CREDIT_ADDED, 'Credits Added'],
   [EventType.ACCOUNT_CREATED, 'Account Created'],
-  [EventType.API_USAGE_COMPLETED, 'API Usage']
+  [EventType.API_USAGE_COMPLETED, 'API Usage'],
 ])
 const eventSeverities = new Map<
   string,
   ReturnType<CustomerEventsService['getEventSeverity']>
 >([
   [EventType.CREDIT_ADDED, 'success'],
-  [EventType.API_USAGE_COMPLETED, 'warning']
+  [EventType.API_USAGE_COMPLETED, 'warning'],
 ])
 
 const customerEventsService: CustomerEventsService = {
@@ -46,7 +46,7 @@ const customerEventsService: CustomerEventsService = {
     return presentTooltipParamKeys(params)
       .map((key) => `${key}: ${String(params[key])}`)
       .join('\n')
-  })
+  }),
 }
 
 export const useCustomerEventsService = vi.fn<

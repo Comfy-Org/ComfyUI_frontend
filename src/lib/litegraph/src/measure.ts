@@ -1,14 +1,14 @@
+import {
+  Alignment,
+  LinkDirection,
+  hasFlag,
+} from '@comfyorg/graph-model/globalEnums'
 import type {
   HasBoundingRect,
   PointTuple as Point,
   ReadOnlyRect,
-  Rect
+  Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import {
-  Alignment,
-  LinkDirection,
-  hasFlag
-} from '@comfyorg/graph-model/globalEnums'
 
 /**
  * Calculates the distance between two points (2D vector)
@@ -18,7 +18,7 @@ import {
  */
 export function distance(a: Readonly<Point>, b: Readonly<Point>): number {
   return Math.sqrt(
-    (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])
+    (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]),
   )
 }
 
@@ -53,7 +53,7 @@ export function isInRectangle(
   left: number,
   top: number,
   width: number,
-  height: number
+  height: number,
 ): boolean {
   return x >= left && x < left + width && y >= top && y < top + height
 }
@@ -66,7 +66,7 @@ export function isInRectangle(
  */
 export function isPointInRect(
   point: Readonly<Point>,
-  rect: ReadOnlyRect
+  rect: ReadOnlyRect,
 ): boolean {
   return (
     point[0] >= rect[0] &&
@@ -113,7 +113,7 @@ export function isInsideRectangle(
   left: number,
   top: number,
   width: number,
-  height: number
+  height: number,
 ): boolean {
   return left < x && left + width > x && top < y && top + height > y
 }
@@ -136,24 +136,24 @@ export function overlapBounding(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
 }
 
 /**
- * Returns the centre of a rectangle.
+ * Returns the center of a rectangle.
  * @param rect The rectangle, as `x, y, width, height`
- * @returns The centre of the rectangle, as `x, y`
+ * @returns The center of the rectangle, as `x, y`
  */
-export function getCentre(rect: ReadOnlyRect): Point {
+export function getCenter(rect: ReadOnlyRect): Point {
   return [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5]
 }
 
 /**
- * Determines if rectangle {@link a} contains the centre point of rectangle {@link b}.
+ * Determines if rectangle {@link a} contains the center point of rectangle {@link b}.
  * @param a Container rectangle A as `x, y, width, height`
  * @param b Sub-rectangle B as `x, y, width, height`
  * @returns `true` if {@link a} contains most of {@link b}, otherwise `false`
  */
-export function containsCentre(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
-  const centreX = b[0] + b[2] * 0.5
-  const centreY = b[1] + b[3] * 0.5
-  return isInRect(centreX, centreY, a)
+export function containsCenter(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
+  const centerX = b[0] + b[2] * 0.5
+  const centerY = b[1] + b[3] * 0.5
+  return isInRect(centerX, centerY, a)
 }
 
 /**
@@ -189,7 +189,7 @@ export function containsRect(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
 export function addDirectionalOffset(
   amount: number,
   direction: LinkDirection,
-  out: Point
+  out: Point,
 ): void {
   switch (direction) {
     case LinkDirection.LEFT:
@@ -220,12 +220,12 @@ export function addDirectionalOffset(
 export function rotateLink(
   offset: Point,
   from: LinkDirection,
-  to: LinkDirection
+  to: LinkDirection,
 ): void {
   let x: number
   let y: number
 
-  // Normalise to left
+  // Normalize to left
   switch (from) {
     case to:
     case LinkDirection.CENTER:
@@ -295,7 +295,7 @@ export function getOrientation(
   lineStart: Readonly<Point>,
   lineEnd: Readonly<Point>,
   x: number,
-  y: number
+  y: number,
 ): number {
   return (
     (lineEnd[1] - lineStart[1]) * (x - lineEnd[0]) -
@@ -317,7 +317,7 @@ export function findPointOnCurve(
   b: Readonly<Point>,
   controlA: Readonly<Point>,
   controlB: Readonly<Point>,
-  t: number = 0.5
+  t: number = 0.5,
 ): void {
   const iT = 1 - t
 
@@ -332,7 +332,7 @@ export function findPointOnCurve(
 
 export function createBounds(
   objects: Iterable<HasBoundingRect>,
-  padding: number = 10
+  padding: number = 10,
 ): ReadOnlyRect | null {
   const bounds: Rect = [Infinity, Infinity, -Infinity, -Infinity]
 
@@ -349,7 +349,7 @@ export function createBounds(
     bounds[0] - padding,
     bounds[1] - padding,
     bounds[2] - bounds[0] + 2 * padding,
-    bounds[3] - bounds[1] + 2 * padding
+    bounds[3] - bounds[1] + 2 * padding,
   ]
 }
 
@@ -363,7 +363,7 @@ export function createBounds(
 export function snapPoint(
   pos: Point | Rect,
   snapTo: number,
-  method: 'round' | 'ceil' | 'floor' = 'round'
+  method: 'round' | 'ceil' | 'floor' = 'round',
 ): boolean {
   if (!snapTo) return false
 
@@ -398,23 +398,23 @@ export function expandRectToGrid(rect: Rect, snapTo: number): boolean {
 }
 
 /**
- * Aligns a {@link Rect} relative to the edges or centre of a {@link container} rectangle.
+ * Aligns a {@link Rect} relative to the edges or center of a {@link container} rectangle.
  *
  * With no {@link inset}, the element will be placed on the interior of the {@link container},
- * with their edges lined up on the {@link anchors}.  A positive {@link inset} moves the element towards the centre,
+ * with their edges lined up on the {@link anchors}.  A positive {@link inset} moves the element towards the center,
  * negative will push it outside the {@link container}.
  * @param rect The bounding rect of the element to align.
  * If using the element's pos/size backing store, this function will move the element.
  * @param anchors The direction(s) to anchor the element to
  * @param container The rectangle inside which to align the element
- * @param inset Relative offset from each {@link anchors} edge, with positive always leading to the centre, as an `[x, y]` point
+ * @param inset Relative offset from each {@link anchors} edge, with positive always leading to the center, as an `[x, y]` point
  * @returns The original {@link rect}, modified in place.
  */
 export function alignToContainer(
   rect: Rect,
   anchors: Alignment,
   [containerX, containerY, containerWidth, containerHeight]: ReadOnlyRect,
-  [insetX, insetY]: Readonly<Point> = [0, 0]
+  [insetX, insetY]: Readonly<Point> = [0, 0],
 ): Rect {
   if (hasFlag(anchors, Alignment.Left)) {
     // Left
@@ -422,8 +422,8 @@ export function alignToContainer(
   } else if (hasFlag(anchors, Alignment.Right)) {
     // Right
     rect[0] = containerX + containerWidth - insetX - rect[2]
-  } else if (hasFlag(anchors, Alignment.Centre)) {
-    // Horizontal centre
+  } else if (hasFlag(anchors, Alignment.Center)) {
+    // Horizontal center
     rect[0] = containerX + containerWidth * 0.5 - rect[2] * 0.5
   }
 
@@ -450,14 +450,14 @@ export function alignToContainer(
  * If using the element's pos/size backing store, this function will move the element.
  * @param anchors The direction(s) to anchor the element to
  * @param other The rectangle to align {@link rect} to
- * @param outset Relative offset from each {@link anchors} edge, with positive always moving away from the centre of the {@link other}, as an `[x, y]` point
+ * @param outset Relative offset from each {@link anchors} edge, with positive always moving away from the center of the {@link other}, as an `[x, y]` point
  * @returns The original {@link rect}, modified in place.
  */
 export function alignOutsideContainer(
   rect: Rect,
   anchors: Alignment,
   [otherX, otherY, otherWidth, otherHeight]: ReadOnlyRect,
-  [outsetX, outsetY]: Readonly<Point> = [0, 0]
+  [outsetX, outsetY]: Readonly<Point> = [0, 0],
 ): Rect {
   if (hasFlag(anchors, Alignment.Left)) {
     // Left
@@ -465,8 +465,8 @@ export function alignOutsideContainer(
   } else if (hasFlag(anchors, Alignment.Right)) {
     // Right
     rect[0] = otherX + otherWidth + outsetX
-  } else if (hasFlag(anchors, Alignment.Centre)) {
-    // Horizontal centre
+  } else if (hasFlag(anchors, Alignment.Center)) {
+    // Horizontal center
     rect[0] = otherX + otherWidth * 0.5 - rect[2] * 0.5
   }
 

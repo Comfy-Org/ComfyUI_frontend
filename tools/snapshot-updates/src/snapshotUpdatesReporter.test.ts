@@ -6,7 +6,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -58,7 +58,7 @@ const SNAPSHOTS: Record<string, string | Buffer> = {
   'nested/second.txt': 'old',
   'flaky.txt': 'same',
   'expected-failure.txt': 'old',
-  'fresh.txt': 'same'
+  'fresh.txt': 'same',
 }
 
 function readManifest(file: string): unknown {
@@ -71,10 +71,10 @@ function runSuite(spec: string, extraConfig = '') {
   symlinkSync(join(ROOT, 'node_modules'), join(project, 'node_modules'))
   writeFileSync(
     join(project, 'playwright.config.ts'),
-    `export default { testDir: 'tests', retries: 1, workers: 1, snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{ext}'${extraConfig} }`
+    `export default { testDir: 'tests', retries: 1, workers: 1, snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{ext}'${extraConfig} }`,
   )
   mkdirSync(join(project, 'tests/a.spec.ts-snapshots/nested'), {
-    recursive: true
+    recursive: true,
   })
   writeFileSync(join(project, 'tests/a.spec.ts'), spec)
   for (const [name, content] of Object.entries(SNAPSHOTS))
@@ -83,11 +83,11 @@ function runSuite(spec: string, extraConfig = '') {
   spawnSync(
     join(ROOT, 'node_modules/.bin/playwright'),
     ['test', `--reporter=${REPORTER}`],
-    { cwd: project }
+    { cwd: project },
   )
   return {
     output: join(project, 'snapshot-updates'),
-    manifest: readManifest(join(project, 'snapshot-updates/manifest.json'))
+    manifest: readManifest(join(project, 'snapshot-updates/manifest.json')),
   }
 }
 
@@ -97,16 +97,16 @@ describe('SnapshotUpdatesReporter', { timeout: 30_000 }, () => {
     expect(mixed.manifest).toEqual([
       'tests/a.spec.ts-snapshots/stale.png',
       'tests/a.spec.ts-snapshots/missing.txt',
-      'tests/a.spec.ts-snapshots/nested/second.txt'
+      'tests/a.spec.ts-snapshots/nested/second.txt',
     ])
     expect(
-      readFileSync(join(mixed.output, 'tests/a.spec.ts-snapshots/stale.png'))
+      readFileSync(join(mixed.output, 'tests/a.spec.ts-snapshots/stale.png')),
     ).toEqual(Buffer.from(RED_PNG, 'base64'))
     expect(
       readFileSync(
         join(mixed.output, 'tests/a.spec.ts-snapshots/missing.txt'),
-        'utf8'
-      )
+        'utf8',
+      ),
     ).toBe('created')
   })
 
@@ -119,8 +119,8 @@ describe('SnapshotUpdatesReporter', { timeout: 30_000 }, () => {
     {
       name: 'failed before any test ran',
       spec: CLEAN_SPEC,
-      config: ", webServer: { command: 'exit 1', port: 9 }"
-    }
+      config: ", webServer: { command: 'exit 1', port: 9 }",
+    },
   ])('writes no manifest for a run that $name', ({ spec, config }) => {
     expect(runSuite(spec, config).manifest).toBeUndefined()
   })

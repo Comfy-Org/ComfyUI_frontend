@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import EditableText from './EditableText.vue'
@@ -10,7 +10,7 @@ describe('EditableText', () => {
     callbacks: {
       onEdit?: (...args: unknown[]) => void
       onCancel?: (...args: unknown[]) => void
-    } = {}
+    } = {},
   ) {
     const user = userEvent.setup()
 
@@ -18,8 +18,8 @@ describe('EditableText', () => {
       props: {
         ...props,
         ...(callbacks.onEdit && { onEdit: callbacks.onEdit }),
-        ...(callbacks.onCancel && { onCancel: callbacks.onCancel })
-      }
+        ...(callbacks.onCancel && { onCancel: callbacks.onCancel }),
+      },
     })
 
     return { user }
@@ -41,7 +41,7 @@ describe('EditableText', () => {
     const onEdit = vi.fn()
     const { user } = renderComponent(
       { modelValue: 'Test Text', isEditing: true },
-      { onEdit }
+      { onEdit },
     )
 
     const input = screen.getByRole('textbox')
@@ -66,7 +66,7 @@ describe('EditableText', () => {
     const onCancel = vi.fn()
     const { user } = renderComponent(
       { modelValue: 'Original Text', isEditing: true },
-      { onEdit, onCancel }
+      { onEdit, onCancel },
     )
 
     const input = screen.getByRole('textbox')

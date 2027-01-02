@@ -1,21 +1,21 @@
 import {
   expect,
-  workflowDraftForeignWindowSignInFixture as test
+  workflowDraftForeignWindowSignInFixture as test,
 } from '@e2e/fixtures/workflowDraftForeignWindowSignInFixture'
 
 test.describe('workflow drafts across windows', { tag: '@cloud' }, () => {
   test('a second window signing in neither wipes drafts nor stops persistence', async ({
-    workflowDraft
+    workflowDraft,
   }) => {
     const initialTouch = await workflowDraft.touchGraph()
     await expect
       .poll(() => workflowDraft.hasPersistedTouch(initialTouch))
       .toBe(true)
 
-    const draftsBefore = await workflowDraft.getDraftKeys()
+    const draftsBefore = await workflowDraft.getDraftIds()
     expect(
       await workflowDraft.hasWorkspaceContext(),
-      'first window has no workspace context before the auth change'
+      'first window has no workspace context before the auth change',
     ).toBe(true)
 
     await workflowDraft.triggerForeignWindowAuthChange()
@@ -23,7 +23,7 @@ test.describe('workflow drafts across windows', { tag: '@cloud' }, () => {
     await expect
       .poll(() => workflowDraft.hasClearedWorkspaceContext(), {
         message:
-          "first window never observed the second window's auth change - repro harness needs work, not a passing build"
+          "first window never observed the second window's auth change - repro harness needs work, not a passing build",
       })
       .toBe(true)
 
@@ -31,8 +31,8 @@ test.describe('workflow drafts across windows', { tag: '@cloud' }, () => {
 
     expect
       .soft(
-        await workflowDraft.getDraftKeys(),
-        'drafts were wiped by a transient auth change in another window'
+        await workflowDraft.getDraftIds(),
+        'drafts were wiped by a transient auth change in another window',
       )
       .toEqual(draftsBefore)
 
@@ -40,7 +40,7 @@ test.describe('workflow drafts across windows', { tag: '@cloud' }, () => {
     await expect
       .poll(() => workflowDraft.hasPersistedTouch(touchAfterAuthChange), {
         message:
-          'persistence stayed fenced after the auth change - the logout transition was never completed'
+          'persistence stayed fenced after the auth change - the logout transition was never completed',
       })
       .toBe(true)
   })

@@ -18,8 +18,9 @@
 import {
   customNodesManifest,
   loadApplicableAutogrowCases,
-  loadManifest
+  loadManifest,
 } from '@e2e/fixtures/customNode/manifest'
+
 import { packSpecTestCount } from './customNodePackTests'
 
 const SLICE_INDEPENDENT_TESTS = 14
@@ -28,6 +29,7 @@ const SLICE_INDEPENDENT_TESTS = 14
 const LOAD_TIERS = 3
 const RUN_TIERS = 1
 const TESTS_PER_PACK = 2
+const TESTS_PER_AUTOGROW_CASE = 2
 
 function expectedTestCount(): number {
   const entries = loadManifest()
@@ -38,7 +40,7 @@ function expectedTestCount(): number {
     packSpecTestCount(entries) +
     (customNodesManifest() === 'core' ? entries.length : 0) +
     entries.filter((entry) => entry.tiers.includes('run')).length +
-    2 * loadApplicableAutogrowCases().length
+    TESTS_PER_AUTOGROW_CASE * loadApplicableAutogrowCases().length
   )
 }
 

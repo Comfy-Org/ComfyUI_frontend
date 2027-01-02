@@ -39,18 +39,18 @@
 import { computed } from 'vue'
 
 import TreeExplorerV2 from '@/components/common/TreeExplorerV2.vue'
-import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import { NODE_CATEGORY_LABELS } from '@/types/nodeOrganizationTypes'
 import type { NodeLibrarySection } from '@/types/nodeOrganizationTypes'
 import type {
   RenderedTreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 
 const { fillNodeInfo, sortOrder = 'original' } = defineProps<{
   fillNodeInfo: (
-    node: TreeNode<ComfyNodeDefImpl>
+    node: TreeNode<ComfyNodeDefImpl>,
   ) => RenderedTreeExplorerNode<ComfyNodeDefImpl>
   sections: NodeLibrarySection<ComfyNodeDefImpl>[]
   sortOrder?: string
@@ -65,10 +65,10 @@ const emit = defineEmits<{
 const nodeBookmarkStore = useNodeBookmarkStore()
 
 const hasFavorites = computed(
-  () => (nodeBookmarkStore.bookmarkedRoot.children?.length ?? 0) > 0
+  () => (nodeBookmarkStore.bookmarkedRoot.children?.length ?? 0) > 0,
 )
 
 const favoritesRoot = computed(() =>
-  fillNodeInfo(nodeBookmarkStore.bookmarkedRoot)
+  fillNodeInfo(nodeBookmarkStore.bookmarkedRoot),
 )
 </script>

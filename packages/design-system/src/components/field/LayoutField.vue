@@ -2,7 +2,6 @@
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-
 import { cn } from '@comfyorg/tailwind-utils'
 
 defineProps<{
@@ -25,7 +24,7 @@ defineProps<{
             cn(
               'group truncate text-sm text-muted-foreground',
               tooltip ? 'cursor-help' : '',
-              singleline ? 'flex-1' : ''
+              singleline ? 'flex-1' : '',
             )
           "
         >

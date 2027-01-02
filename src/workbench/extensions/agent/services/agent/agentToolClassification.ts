@@ -9,7 +9,7 @@ const CANVAS_MUTATING_TOOLS = new Set([
   'insert_workflow',
   'get_template',
   'generate_workflow',
-  'define_subgraph'
+  'define_subgraph',
 ])
 
 const CANVAS_CONTENT_TOOLS = new Set([
@@ -21,7 +21,7 @@ const CANVAS_CONTENT_TOOLS = new Set([
   'get_template',
   'generate_workflow',
   'define_subgraph',
-  'print_workflow'
+  'print_workflow',
 ])
 
 export function toolCanMutateCanvas(name: string): boolean {

@@ -6,10 +6,9 @@ import type {
   CheckoutJourneyPhase,
   CheckoutJourneyPhaseEvent,
   PreviewSubscribeResult,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 
-import type { CheckoutPageEvent } from '@/checkout/checkoutPage'
 import type { PaymentRail, PromoResult } from '@/checkout/checkoutJourney'
 import {
   entryFlowOf,
@@ -19,8 +18,9 @@ import {
   previewFailureOfResult,
   previewReadyPhase,
   promoResultOfQuote,
-  promoSettlementOf
+  promoSettlementOf,
 } from '@/checkout/checkoutJourney'
+import type { CheckoutPageEvent } from '@/checkout/checkoutPage'
 import type { PromoEntry } from '@/checkout/promoEntry'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
@@ -60,7 +60,7 @@ export function useCheckoutJourney(uiMode: 'embedded' | 'full_page') {
       entry_flow: entryFlow,
       entry_source: entrySourceOf(arrival?.source),
       ...(billingOpId !== undefined && { billing_op_id: billingOpId }),
-      ...phase
+      ...phase,
     })
   }
 
@@ -68,8 +68,8 @@ export function useCheckoutJourney(uiMode: 'embedded' | 'full_page') {
     track({
       phase: 'entered',
       ...(arrival?.source !== undefined && {
-        payment_intent_source: arrival.source
-      })
+        payment_intent_source: arrival.source,
+      }),
     })
   }
 
@@ -118,7 +118,7 @@ export function useCheckoutJourney(uiMode: 'embedded' | 'full_page') {
       phase: 'promo',
       result,
       prefilled: code.toLowerCase() === arrival?.promotionCode?.toLowerCase(),
-      ...(uiMode === 'full_page' && { auto_applied: promoAutoApplying })
+      ...(uiMode === 'full_page' && { auto_applied: promoAutoApplying }),
     })
     promoAutoApplying = false
   }
@@ -153,7 +153,7 @@ export function useCheckoutJourney(uiMode: 'embedded' | 'full_page') {
   /** A page event of the full-page checkout, with the quote it left on screen. */
   function observe(
     event: CheckoutPageEvent,
-    shown: SubscriptionPreview | undefined
+    shown: SubscriptionPreview | undefined,
   ) {
     if (event.type === 'quoted' && shown) return previewReady(shown)
     if (event.type === 'consentMissing')
@@ -165,14 +165,14 @@ export function useCheckoutJourney(uiMode: 'embedded' | 'full_page') {
   /** Once per ending screen shown; an ending resolves the journey. */
   function ended(
     kind: CheckoutEndingKind,
-    attribution: CheckoutEndingAttribution | undefined
+    attribution: CheckoutEndingAttribution | undefined,
   ) {
     if (kind === lastEnding) return
     lastEnding = kind
     track({
       phase: 'ended',
       ending_kind: kind,
-      ...(attribution !== undefined && { attribution })
+      ...(attribution !== undefined && { attribution }),
     })
   }
 
@@ -202,6 +202,6 @@ export function useCheckoutJourney(uiMode: 'embedded' | 'full_page') {
     markPromoAutoApply,
     promoQuoted,
     quoted,
-    observe
+    observe,
   }
 }

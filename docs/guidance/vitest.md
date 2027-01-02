@@ -76,12 +76,12 @@ type FeatureFlags = ReturnType<typeof realUseFeatureFlags>['flags']
 
 const defaultFlags: FeatureFlags = {
   assetsEnabled: false,
-  hostedBillingDestination: 'stripe'
+  hostedBillingDestination: 'stripe',
 }
 
 const featureFlags: ReturnType<typeof realUseFeatureFlags> = {
   flags: reactive({ ...defaultFlags }),
-  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue))
+  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue)),
 }
 
 export const useFeatureFlags = vi.fn(() => {
@@ -127,7 +127,7 @@ cleanup can be attached to the test that dirtied it.
     isArrangeMode: computed(() => mode.value === 'builder:arrange'),
     setMode: vi.fn((next) => {
       mode.value = next
-    })
+    }),
   }
   export const useAppMode = vi.fn(() => {
     onTestFinished(() => {
@@ -177,15 +177,15 @@ import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 respondToFetch(TOKEN_URL, () => Response.json(token))
 respondToFetch(
   { method: 'POST', url: /\/uploads$/ },
-  () => new Response(null, { status: 201 })
+  () => new Response(null, { status: 201 }),
 )
 respondToFetch(TOKEN_URL, () => Promise.reject(new TypeError('offline')), {
-  times: 1
+  times: 1,
 })
 
 expect(fetch).toHaveBeenCalledTimes(2)
 expect(JSON.parse(String(fetchRequests(TOKEN_URL)[0].body))).toEqual({
-  workspace_id: 'ws-1'
+  workspace_id: 'ws-1',
 })
 ```
 

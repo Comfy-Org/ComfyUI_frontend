@@ -21,7 +21,7 @@ export function hasTextSelection(target: EventTarget | null): boolean {
 
 function rangesOf(selection: Selection): Range[] {
   return Array.from({ length: selection.rangeCount }, (_, i) =>
-    selection.getRangeAt(i)
+    selection.getRangeAt(i),
   )
 }
 
@@ -38,14 +38,14 @@ export function collapseTextSelectionOutside(container: Element): void {
     rangesOf(selection).some(
       (range) =>
         !container.contains(range.startContainer) ||
-        !container.contains(range.endContainer)
+        !container.contains(range.endContainer),
     )
   )
     selection.removeAllRanges()
 }
 
 export function collapseOutsideSelectionOnPrimaryPointerDown(
-  event: PointerEvent
+  event: PointerEvent,
 ): void {
   if (event.button === 0 && event.target instanceof Element)
     collapseTextSelectionOutside(event.target)

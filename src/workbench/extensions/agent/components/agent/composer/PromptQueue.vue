@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
-type PromptQueueRowStatus = 'running' | 'waiting'
+type PromptQueueRowStatus = 'running' | 'waiting' | 'held'
 
 export type PromptQueueRow = {
   id: string
@@ -15,7 +14,7 @@ export type PromptQueueRow = {
 const {
   items,
   expanded = true,
-  editDisabled = false
+  editDisabled = false,
 } = defineProps<{
   items: readonly PromptQueueRow[]
   expanded?: boolean
@@ -35,7 +34,12 @@ const laterRowActionClass =
 
 function statusIcon(status: PromptQueueRowStatus): string {
   if (status === 'running') return 'icon-[lucide--loader-circle] animate-spin'
+  if (status === 'held') return 'icon-[lucide--pause]'
   return 'icon-[svg-spinners--3-dots-bounce]'
+}
+
+function statusLabel(status: PromptQueueRowStatus): string {
+  return status === 'held' ? t('agent.queue.held') : ''
 }
 </script>
 
@@ -67,7 +71,7 @@ function statusIcon(status: PromptQueueRowStatus): string {
             'size-3.5',
             expanded
               ? 'icon-[lucide--chevron-down]'
-              : 'icon-[lucide--chevron-up]'
+              : 'icon-[lucide--chevron-up]',
           )
         "
       />
@@ -87,12 +91,13 @@ function statusIcon(status: PromptQueueRowStatus): string {
           :class="
             cn(
               'min-w-0 flex-1 truncate text-xs text-muted-foreground',
-              item.status === 'running' && 'agent-shimmer-text'
+              item.status === 'running' && 'agent-shimmer-text',
             )
           "
         >
           {{ item.text.trim() }}
         </span>
+        <span class="sr-only">{{ statusLabel(item.status) }}</span>
         <Button
           type="button"
           variant="muted-textonly"

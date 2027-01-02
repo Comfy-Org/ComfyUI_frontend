@@ -1,11 +1,10 @@
-import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-
 import type {
   BillingFailure,
-  BillingPortalTarget
+  BillingPortalTarget,
 } from '@comfyorg/account-core/billing'
 import { useBillingClient } from '@comfyorg/account-ui/billing'
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { reportPortal } from '@/telemetry/portalTelemetry'
 
@@ -35,7 +34,7 @@ export function usePaymentPortal(target: BillingPortalTarget) {
     opening.value = true
     refusal.value = undefined
     const result = await commands.openPaymentPortal({
-      returnUrl: portalReturnUrl()
+      returnUrl: portalReturnUrl(),
     })
     opening.value = false
     if (result.status === 'error') {
@@ -51,8 +50,8 @@ export function usePaymentPortal(target: BillingPortalTarget) {
     await router.replace({
       path: route.path,
       query: Object.fromEntries(
-        Object.entries(route.query).filter(([key]) => key !== PORTAL_PARAM)
-      )
+        Object.entries(route.query).filter(([key]) => key !== PORTAL_PARAM),
+      ),
     })
   }
 

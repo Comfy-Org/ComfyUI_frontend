@@ -2,34 +2,34 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import {
   onGraphIntent,
-  withGraphIntentSource
+  withGraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import type {
   GraphIntentEvent,
-  GraphIntentSource
+  GraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec } from '@comfyorg/object-info-parser'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useLitegraphService } from '@/services/litegraphService'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   attachAgentWriteOverwriteWatch,
-  describeWidgetValue
+  describeWidgetValue,
 } from './agentWriteOverwrites'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { clearDevEvents, devEvents } from './crdtLog'
 import type { DevEvent } from './crdtLog'
 import { FollowerDoc } from './followerDoc'
@@ -38,7 +38,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: vi.fn(),
   markErrorReported: vi.fn(),
   configureErrorReporter: vi.fn(),
-  flushPendingReports: vi.fn()
+  flushPendingReports: vi.fn(),
 }))
 
 const MODEL = 'Seedance 2.5'
@@ -57,12 +57,12 @@ const modelSpec: InputSpec = [
           required: {
             prompt: ['STRING', { default: '' }],
             generate_audio: ['BOOLEAN', { default: true }],
-            duration: ['INT', { default: 5, min: 4, max: 15 }]
-          }
-        }
-      }
-    ]
-  }
+            duration: ['INT', { default: 5, min: 4, max: 15 }],
+          },
+        },
+      },
+    ],
+  },
 ]
 
 class TestSeedance extends LGraphNode {
@@ -71,7 +71,7 @@ class TestSeedance extends LGraphNode {
     this.widgets = []
     useLitegraphService().addNodeInput(
       this,
-      transformInputSpecV1ToV2(modelSpec, { name: 'model', isOptional: false })
+      transformInputSpecV1ToV2(modelSpec, { name: 'model', isOptional: false }),
     )
     this.addOutput('VIDEO', 'VIDEO')
     this.serialize_widgets = true
@@ -90,25 +90,28 @@ const CATALOG: WidgetCatalog = {
               widgets: [
                 'model.prompt',
                 'model.generate_audio',
-                'model.duration'
+                'model.duration',
               ],
               defaults: {
                 'model.prompt': '',
                 'model.generate_audio': true,
-                'model.duration': 5
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+                'model.duration': 5,
+              },
+            },
+          },
+        },
+      },
+    },
+  },
 }
 
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -123,19 +126,19 @@ function agentSetWidget(node: LGraphNode, widget: string, value: unknown): Op {
     stamp: [stamp, AGENT_ACTOR],
     node_id: node.id,
     widget,
-    value
+    value,
   }
 }
 
 function overwriteEvents(): DevEvent[] {
   return devEvents.value.filter(
-    (event) => event.kind === 'agent_write_overwritten'
+    (event) => event.kind === 'agent_write_overwritten',
   )
 }
 
 function overwriteDetails(): Record<string, unknown>[] {
   return overwriteEvents().map(
-    (event) => event.detail as Record<string, unknown>
+    (event) => event.detail as Record<string, unknown>,
   )
 }
 
@@ -174,7 +177,7 @@ function setup({ enabled = true }: { enabled?: boolean } = {}) {
       update,
       actor: provenance.actor ?? AGENT_ACTOR,
       opIds: [],
-      catchUp: provenance.catchUp ?? false
+      catchUp: provenance.catchUp ?? false,
     })
   }
   projection.bind(WORKFLOW_ID, follower)
@@ -191,7 +194,7 @@ function setup({ enabled = true }: { enabled?: boolean } = {}) {
   let isRestoringState = false
   const watch = attachAgentWriteOverwriteWatch({
     isEnabled: () => gateOpen,
-    isRestoringState: () => isRestoringState
+    isRestoringState: () => isRestoringState,
   })
 
   onTestFinished(() => {
@@ -205,13 +208,13 @@ function setup({ enabled = true }: { enabled?: boolean } = {}) {
   const remoteWrites = (
     widgetName: string,
     value: unknown,
-    provenance: FrameProvenance = {}
+    provenance: FrameProvenance = {},
   ) => {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(
       host,
       [agentSetWidget(node, widgetName, value)],
-      CATALOG
+      CATALOG,
     )
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
     deliver(Y.encodeStateAsUpdate(host, before), provenance)
@@ -222,7 +225,7 @@ function setup({ enabled = true }: { enabled?: boolean } = {}) {
   const edits = (
     source: GraphIntentSource,
     edit: () => void,
-    { restoring = false }: { restoring?: boolean } = {}
+    { restoring = false }: { restoring?: boolean } = {},
   ) => {
     isRestoringState = restoring
     try {
@@ -252,19 +255,19 @@ function setup({ enabled = true }: { enabled?: boolean } = {}) {
       widgetValue: (name: string) => widgetOf(name).value,
       setWidgetValue: (name: string, value: boolean) => {
         widgetOf(name).value = value
-      }
+      },
     }
   }
 
   const agentWritesTo = (
     target: ReturnType<typeof addNodeTo>,
     widgetName: string,
-    value: boolean
+    value: boolean,
   ) =>
     withLiveAgentTurnWrites({ isLiveAgentTurn: true }, () =>
       withGraphIntentSource('agent-remote', () => {
         target.setWidgetValue(widgetName, value)
-      })
+      }),
     )
 
   return {
@@ -280,7 +283,7 @@ function setup({ enabled = true }: { enabled?: boolean } = {}) {
       gateOpen = open
     },
     sourcesFor: (name: string) => sourcesOf.get(name) ?? [],
-    nodeId: String(node.id)
+    nodeId: String(node.id),
   }
 }
 
@@ -301,7 +304,7 @@ describe('describeWidgetValue', () => {
     { value: null, shape: { type: 'null' } },
     { value: undefined, shape: { type: 'undefined' } },
     { value: [1, 2, 3], shape: { type: 'array', length: 3 } },
-    { value: { a: 1 }, shape: { type: 'object', length: 1 } }
+    { value: { a: 1 }, shape: { type: 'object', length: 1 } },
   ])('describes $value structurally', ({ value, shape }) => {
     expect(describeWidgetValue(value)).toEqual(shape)
   })
@@ -310,7 +313,7 @@ describe('describeWidgetValue', () => {
     const prompt = 'a singer on stage, sensitive user prose'
     expect(describeWidgetValue(prompt)).toEqual({
       type: 'string',
-      length: prompt.length
+      length: prompt.length,
     })
     expect(JSON.stringify(describeWidgetValue(prompt))).not.toContain('singer')
   })
@@ -329,14 +332,14 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
     expect(overwriteEvents()).toHaveLength(1)
     expect(overwriteEvents()[0]).toMatchObject({
       kind: 'agent_write_overwritten',
-      level: 'warn'
+      level: 'warn',
     })
     expect(overwriteDetails()[0]).toMatchObject({
       kind: 'canvas-edit',
       node_id: s.nodeId,
       name: 'model.generate_audio',
       agent_value: { type: 'boolean', literal: false },
-      new_value: { type: 'boolean', literal: true }
+      new_value: { type: 'boolean', literal: true },
     })
   })
 
@@ -390,7 +393,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
       () => {
         s.widget('model.generate_audio').value = true
       },
-      { restoring: true }
+      { restoring: true },
     )
 
     expect(overwriteDetails()).toHaveLength(1)
@@ -423,7 +426,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
 
     expect(overwriteDetails().map((detail) => detail.kind)).toEqual([
       'canvas-edit',
-      'canvas-edit'
+      'canvas-edit',
     ])
   })
 
@@ -438,7 +441,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
     expect(overwriteDetails()[0]).toMatchObject({
       name: 'model.prompt',
       agent_value: { type: 'string', length: 27 },
-      new_value: { type: 'string', length: 24 }
+      new_value: { type: 'string', length: 24 },
     })
     const serialized = JSON.stringify(overwriteEvents())
     expect(serialized).not.toContain('Agent wrote this prompt')
@@ -461,9 +464,9 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
         level: 'warning',
         tags: expect.objectContaining({
           overwrite_kind: 'canvas-edit',
-          widget: 'model.generate_audio'
-        })
-      })
+          widget: 'model.generate_audio',
+        }),
+      }),
     )
   })
 
@@ -493,7 +496,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
   it('ignores a frame another tab’s person authored', () => {
     const s = setup()
     s.remoteWrites('model.generate_audio', false, {
-      actor: 'human:someone-else:tab2'
+      actor: 'human:someone-else:tab2',
     })
 
     s.edits('local', () => {
@@ -524,7 +527,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
       () => {
         s.widget('model.generate_audio').value = true
       },
-      { restoring: true }
+      { restoring: true },
     )
 
     expect(overwriteDetails()).toHaveLength(1)
@@ -604,7 +607,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
       .mock.calls.filter(
         ([, context]) =>
           (context as { errorType?: string } | undefined)?.errorType ===
-          'agent_write_overwritten'
+          'agent_write_overwritten',
       )
     expect(reports).toHaveLength(32)
   })
@@ -613,7 +616,7 @@ describe('recording which edit overwrote an Agent write (PM-2379)', () => {
     const s = setup()
     const extra = attachAgentWriteOverwriteWatch({
       isEnabled: () => true,
-      isRestoringState: () => false
+      isRestoringState: () => false,
     })
     s.agentWrites('model.generate_audio', false)
     extra.detach()

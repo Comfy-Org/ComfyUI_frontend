@@ -15,7 +15,7 @@ describe('OrbitSphere', () => {
     expect(mesh.position.y).toBe(SUBJECT_CENTER.y)
     mesh.geometry.computeBoundingSphere()
     expect(mesh.geometry.boundingSphere!.radius).toBeCloseTo(
-      ORBIT_SPHERE_RADIUS
+      ORBIT_SPHERE_RADIUS,
     )
 
     sphere.setVisible(false)
@@ -40,7 +40,7 @@ describe('CameraMarker', () => {
     expect(group.position.z).toBeCloseTo(SUBJECT_CENTER.z)
 
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(
-      group.quaternion
+      group.quaternion,
     )
     expect(forward.x).toBeCloseTo(-1)
   })

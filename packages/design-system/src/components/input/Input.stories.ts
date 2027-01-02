@@ -9,8 +9,8 @@ const meta: Meta<typeof Input> = {
   render: (args) => ({
     components: { Input },
     setup: () => ({ args }),
-    template: '<Input v-bind="args" placeholder="Enter text..." />'
-  })
+    template: '<Input v-bind="args" placeholder="Enter text..." />',
+  }),
 }
 
 export default meta
@@ -20,14 +20,14 @@ export const Default: Story = {}
 
 export const WithValue: Story = {
   args: {
-    modelValue: 'Hello, world!'
-  }
+    modelValue: 'Hello, world!',
+  },
 }
 
 export const Disabled: Story = {
   render: (args) => ({
     components: { Input },
     setup: () => ({ args }),
-    template: '<Input v-bind="args" placeholder="Disabled input" disabled />'
-  })
+    template: '<Input v-bind="args" placeholder="Disabled input" disabled />',
+  }),
 }

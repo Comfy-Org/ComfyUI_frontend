@@ -21,7 +21,7 @@ const IMAGE_EXTENSIONS = new Set([
   'svg',
   'webp',
   'avif',
-  'ico'
+  'ico',
 ])
 
 function extractUrl(message: string): string | null {
@@ -82,7 +82,7 @@ export function parsePreloadError(error: unknown): PreloadErrorInfo {
     url,
     fileType: url ? detectFileType(url) : 'unknown',
     chunkName: url ? extractChunkName(url) : null,
-    message
+    message,
   }
 }
 
@@ -91,7 +91,7 @@ const APP_CHUNK_PATH_RE = /(^|\/)assets\/[^/]+$/
 /** Returns whether the preload failure is a first-party bundled JS chunk. */
 export function isAppChunkLoadFailure(
   info: PreloadErrorInfo,
-  pageUrl: string = window.location.href
+  pageUrl: string = window.location.href,
 ): boolean {
   if (info.url === null || info.fileType !== 'js') return false
   try {

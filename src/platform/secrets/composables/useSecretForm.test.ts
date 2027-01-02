@@ -1,14 +1,15 @@
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
 
 import type {
   SecretMetadata,
   FirstClassSecretProvider,
   SecretProviderInfo,
-  SecretErrorCode
+  SecretErrorCode,
 } from '@/platform/secrets/types'
+
 import { useSecretForm as useSecretFormComposable } from './useSecretForm'
 
 const mockCreate = vi.fn()
@@ -21,19 +22,19 @@ vi.mock(import('@/platform/secrets/api/secretsApi'), () => ({
     constructor(
       message: string,
       public readonly status?: number,
-      public readonly code?: SecretErrorCode
+      public readonly code?: SecretErrorCode,
     ) {
       super(message)
       this.name = 'SecretsApiError'
     }
-  }
+  },
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function useSecretForm(
@@ -44,14 +45,14 @@ function useSecretForm(
     setup() {
       result = useSecretFormComposable(...options)
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return result
 }
 
 function createMockSecret(
-  overrides: Partial<SecretMetadata> = {}
+  overrides: Partial<SecretMetadata> = {},
 ): SecretMetadata {
   return {
     id: 'secret-1',
@@ -59,7 +60,7 @@ function createMockSecret(
     provider: 'huggingface',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -70,15 +71,15 @@ const geminiProviders: SecretProviderInfo[] = [
       {
         credential_type: 'api_key',
         input_type: 'text',
-        label: 'API key (Google AI Studio)'
+        label: 'API key (Google AI Studio)',
       },
       {
         credential_type: 'gcp_service_account',
         input_type: 'json_file',
-        label: 'Service account (Vertex AI)'
-      }
-    ]
-  }
+        label: 'Service account (Vertex AI)',
+      },
+    ],
+  },
 ]
 
 const vertexProviders: SecretProviderInfo[] = [
@@ -88,10 +89,10 @@ const vertexProviders: SecretProviderInfo[] = [
       {
         credential_type: 'gcp_service_account',
         input_type: 'json_file',
-        label: 'Service account (Vertex AI)'
-      }
-    ]
-  }
+        label: 'Service account (Vertex AI)',
+      },
+    ],
+  },
 ]
 
 describe('useSecretForm', () => {
@@ -102,7 +103,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = ''
@@ -121,7 +122,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'a'.repeat(256)
@@ -140,7 +141,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'My Secret'
@@ -159,7 +160,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'My Secret'
@@ -181,7 +182,7 @@ describe('useSecretForm', () => {
         secret: () => secret,
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -203,7 +204,7 @@ describe('useSecretForm', () => {
         secret: () => secret,
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'Updated Name'
@@ -223,11 +224,11 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => ['huggingface'],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       const huggingface = providerOptions.value.find(
-        (o) => o.value === 'huggingface'
+        (o) => o.value === 'huggingface',
       )
       const civitai = providerOptions.value.find((o) => o.value === 'civitai')
 
@@ -242,12 +243,12 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => null,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value.map((o) => o.value)).toEqual([
         'huggingface',
-        'civitai'
+        'civitai',
       ])
     })
 
@@ -258,7 +259,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value).toEqual([])
@@ -271,7 +272,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'civitai' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value.map((o) => o.value)).toEqual(['civitai'])
@@ -285,15 +286,15 @@ describe('useSecretForm', () => {
         availableProviders: () => [
           { id: 'civitai' },
           { id: 'civitai' },
-          { id: 'huggingface' }
+          { id: 'huggingface' },
         ],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value.map((o) => o.value)).toEqual([
         'civitai',
-        'huggingface'
+        'huggingface',
       ])
     })
 
@@ -304,7 +305,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'runway' }, { id: 'gemini' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value).toEqual([
@@ -312,14 +313,14 @@ describe('useSecretForm', () => {
           value: 'runway',
           label: 'Runway',
           logo: '/assets/images/runway.svg',
-          disabled: false
+          disabled: false,
         },
         {
           value: 'gemini',
           label: 'Google Gemini',
           logo: '/assets/images/gemini.svg',
-          disabled: false
-        }
+          disabled: false,
+        },
       ])
     })
 
@@ -330,7 +331,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'brand-new-provider' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value).toEqual([
@@ -338,8 +339,8 @@ describe('useSecretForm', () => {
           value: 'brand-new-provider',
           label: 'brand-new-provider',
           logo: undefined,
-          disabled: false
-        }
+          disabled: false,
+        },
       ])
       expect(providerOptions.value[0]?.logo).toBeUndefined()
     })
@@ -351,7 +352,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'huggingface' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       const values = providerOptions.value.map((o) => o.value)
@@ -368,7 +369,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => availableProviders.value,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value).toHaveLength(2)
@@ -386,7 +387,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => availableProviders.value,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'civitai'
@@ -405,7 +406,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => availableProviders.value,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'huggingface'
@@ -423,12 +424,12 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'civitai' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(providerOptions.value.map((o) => o.value)).toEqual([
         'huggingface',
-        'civitai'
+        'civitai',
       ])
     })
 
@@ -439,17 +440,17 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => existingProviders.value,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(
-        providerOptions.value.find((o) => o.value === 'huggingface')?.disabled
+        providerOptions.value.find((o) => o.value === 'huggingface')?.disabled,
       ).toBe(true)
 
       existingProviders.value = []
 
       expect(
-        providerOptions.value.find((o) => o.value === 'huggingface')?.disabled
+        providerOptions.value.find((o) => o.value === 'huggingface')?.disabled,
       ).toBe(false)
     })
   })
@@ -461,7 +462,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       // t() is mocked to echo the key.
@@ -475,7 +476,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'runway' }, { id: 'gemini' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'runway'
@@ -491,7 +492,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'huggingface'
@@ -507,11 +508,11 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'gemini', label: 'Gemini (Vertex)' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(
-        providerOptions.value.find((o) => o.value === 'gemini')?.label
+        providerOptions.value.find((o) => o.value === 'gemini')?.label,
       ).toBe('Gemini (Vertex)')
     })
 
@@ -522,7 +523,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => [{ id: 'gemini' }],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       expect(selectedInputType.value).toBe('text')
@@ -537,7 +538,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'gemini'
@@ -550,7 +551,7 @@ describe('useSecretForm', () => {
       const visible = ref(false)
       const secret = createMockSecret({
         provider: 'gemini',
-        credential_type: 'gcp_service_account'
+        credential_type: 'gcp_service_account',
       })
 
       const { selectedInputType } = useSecretForm({
@@ -559,7 +560,7 @@ describe('useSecretForm', () => {
         existingProviders: () => ['gemini'],
         availableProviders: () => geminiProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -573,7 +574,7 @@ describe('useSecretForm', () => {
       const secret = createMockSecret({
         id: 'secret-sa',
         provider: 'gemini',
-        credential_type: 'gcp_service_account'
+        credential_type: 'gcp_service_account',
       })
       mockUpdate.mockResolvedValue({})
 
@@ -583,7 +584,7 @@ describe('useSecretForm', () => {
         existingProviders: () => ['gemini'],
         availableProviders: () => geminiProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -600,7 +601,7 @@ describe('useSecretForm', () => {
 
       expect(mockUpdate).toHaveBeenCalledWith('secret-sa', {
         name: secret.name,
-        secret_value: '{"type":"service_account"}'
+        secret_value: '{"type":"service_account"}',
       })
     })
 
@@ -609,7 +610,7 @@ describe('useSecretForm', () => {
       const secret = createMockSecret({
         id: 'secret-sa',
         provider: 'gemini',
-        credential_type: 'gcp_service_account'
+        credential_type: 'gcp_service_account',
       })
       mockUpdate.mockResolvedValue({})
 
@@ -619,7 +620,7 @@ describe('useSecretForm', () => {
         existingProviders: () => ['gemini'],
         availableProviders: () => geminiProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -632,7 +633,7 @@ describe('useSecretForm', () => {
 
       expect(errors.secretValue).toBe('')
       expect(mockUpdate).toHaveBeenCalledWith('secret-sa', {
-        name: 'Renamed SA'
+        name: 'Renamed SA',
       })
     })
 
@@ -641,7 +642,7 @@ describe('useSecretForm', () => {
       const secret = createMockSecret({
         id: 'secret-key',
         provider: 'gemini',
-        credential_type: 'api_key'
+        credential_type: 'api_key',
       })
       mockUpdate.mockResolvedValue({})
 
@@ -651,7 +652,7 @@ describe('useSecretForm', () => {
         existingProviders: () => ['gemini'],
         availableProviders: () => geminiProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -664,7 +665,7 @@ describe('useSecretForm', () => {
 
       expect(mockUpdate).toHaveBeenCalledWith('secret-key', {
         name: secret.name,
-        secret_value: 'plain-api-key'
+        secret_value: 'plain-api-key',
       })
     })
 
@@ -678,7 +679,7 @@ describe('useSecretForm', () => {
         existingProviders: () => ['gemini'],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -695,11 +696,11 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       const file = new File(['{"type":"service_account"}'], 'sa.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       await loadSecretFromFile(file)
 
@@ -714,7 +715,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'Vertex SA'
@@ -735,7 +736,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'Vertex SA'
@@ -755,11 +756,11 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       const oversized = new File(['x'.repeat(1024 * 1024 + 1)], 'big.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       await loadSecretFromFile(oversized)
 
@@ -774,13 +775,13 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       const unreadable = {
         name: 'sa.json',
         size: 20,
-        text: () => Promise.reject(new Error('read failed'))
+        text: () => Promise.reject(new Error('read failed')),
       } as unknown as File
       await loadSecretFromFile(unreadable)
 
@@ -794,13 +795,13 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'gemini'
       await nextTick()
       const file = new File(['{"type":"service_account"}'], 'sa.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       await loadSecretFromFile(file)
       expect(form.secretValue).toBe('{"type":"service_account"}')
@@ -819,7 +820,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'gemini'
@@ -832,7 +833,7 @@ describe('useSecretForm', () => {
         text: () =>
           new Promise<string>((resolve) => {
             resolveRead = resolve
-          })
+          }),
       } as unknown as File
 
       const pending = loadSecretFromFile(slowFile)
@@ -853,7 +854,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => vertexProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'Vertex SA'
@@ -867,7 +868,7 @@ describe('useSecretForm', () => {
         name: 'Vertex SA',
         secret_value: '{"type":"service_account"}',
         provider: 'gemini',
-        credential_type: 'gcp_service_account'
+        credential_type: 'gcp_service_account',
       })
     })
   })
@@ -883,7 +884,7 @@ describe('useSecretForm', () => {
           existingProviders: () => [],
           availableProviders: () => geminiProviders,
           visible,
-          onSaved: vi.fn()
+          onSaved: vi.fn(),
         })
 
       form.provider = 'gemini'
@@ -900,7 +901,7 @@ describe('useSecretForm', () => {
         name: 'Gemini key',
         secret_value: 'AIza-test-key',
         provider: 'gemini',
-        credential_type: 'api_key'
+        credential_type: 'api_key',
       })
     })
 
@@ -911,7 +912,7 @@ describe('useSecretForm', () => {
         existingProviders: () => [],
         availableProviders: () => geminiProviders,
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.provider = 'gemini'
@@ -936,7 +937,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved
+        onSaved,
       })
 
       form.name = 'My Secret'
@@ -948,7 +949,7 @@ describe('useSecretForm', () => {
       expect(mockCreate).toHaveBeenCalledWith({
         name: 'My Secret',
         secret_value: 'secret123',
-        provider: 'civitai'
+        provider: 'civitai',
       })
       expect(onSaved).toHaveBeenCalled()
       expect(visible.value).toBe(false)
@@ -965,7 +966,7 @@ describe('useSecretForm', () => {
         secret: () => secret,
         existingProviders: () => [],
         visible,
-        onSaved
+        onSaved,
       })
 
       visible.value = true
@@ -978,7 +979,7 @@ describe('useSecretForm', () => {
 
       expect(mockUpdate).toHaveBeenCalledWith('secret-123', {
         name: 'Updated Name',
-        secret_value: 'newvalue'
+        secret_value: 'newvalue',
       })
       expect(onSaved).toHaveBeenCalled()
     })
@@ -993,7 +994,7 @@ describe('useSecretForm', () => {
         secret: () => secret,
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       visible.value = true
@@ -1005,7 +1006,7 @@ describe('useSecretForm', () => {
       await handleSubmit()
 
       expect(mockUpdate).toHaveBeenCalledWith('secret-123', {
-        name: 'Updated Name'
+        name: 'Updated Name',
       })
     })
 
@@ -1014,14 +1015,14 @@ describe('useSecretForm', () => {
         await import('@/platform/secrets/api/secretsApi')
       const visible = ref(true)
       mockCreate.mockRejectedValue(
-        new SecretsApiError('Duplicate', 400, 'DUPLICATE_NAME')
+        new SecretsApiError('Duplicate', 400, 'DUPLICATE_NAME'),
       )
 
       const { form, apiError, handleSubmit } = useSecretForm({
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'My Secret'
@@ -1042,7 +1043,7 @@ describe('useSecretForm', () => {
         mode: 'create',
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'Some Name'
@@ -1062,14 +1063,14 @@ describe('useSecretForm', () => {
       const visible = ref(false)
       const secret = createMockSecret({
         name: 'Original Name',
-        provider: 'civitai'
+        provider: 'civitai',
       })
       const { form } = useSecretForm({
         mode: 'edit',
         secret: () => secret,
         existingProviders: () => [],
         visible,
-        onSaved: vi.fn()
+        onSaved: vi.fn(),
       })
 
       form.name = 'Changed Name'

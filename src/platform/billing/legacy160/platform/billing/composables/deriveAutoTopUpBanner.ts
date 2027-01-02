@@ -12,7 +12,7 @@ export interface AutoTopUpBannerInput {
 }
 
 export function deriveAutoTopUpBanner(
-  input: AutoTopUpBannerInput
+  input: AutoTopUpBannerInput,
 ): AutoTopUpBannerKind | null {
   if (!input.enabled || !input.canManageAutoTopUp) return null
   if (input.isPaused || !input.hasActivePlan) return null

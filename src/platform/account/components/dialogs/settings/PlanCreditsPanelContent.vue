@@ -11,7 +11,7 @@
             'flex w-full gap-3',
             isHeaderCollapsed
               ? 'min-w-0 flex-1 flex-row items-center gap-9'
-              : 'mb-4 flex-col @2xl:flex-row @2xl:items-center @2xl:gap-9'
+              : 'mb-4 flex-col @2xl:flex-row @2xl:items-center @2xl:gap-9',
           )
         "
       >
@@ -50,19 +50,19 @@
 </template>
 
 <script setup lang="ts">
-import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import SubscriptionPanelContentWorkspace from '@/platform/account/components/SubscriptionPanelContentWorkspace.vue'
 import CreditsPanel from '@/platform/billing/components/settings/CreditsPanel.vue'
 import UsageLogsTable from '@/platform/billing/components/settings/UsageLogsTable.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import SubscriptionFooterLinks from '@/platform/billing/subscription/components/SubscriptionFooterLinks.vue'
-import { isCloud } from '@/platform/distribution/types'
-import SubscriptionPanelContentWorkspace from '@/platform/account/components/SubscriptionPanelContentWorkspace.vue'
 import WorkspaceInvoicesContent from '@/platform/billing/components/settings/WorkspaceInvoicesContent.vue'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import SubscriptionFooterLinks from '@/platform/billing/subscription/components/SubscriptionFooterLinks.vue'
+import { isCloud } from '@/platform/distribution/types'
+import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
 
 type View = 'overview' | 'activity' | 'invoices'
 
@@ -75,7 +75,7 @@ const { permissions } = useBillingUI()
 // Invoices covers a workspace-wide charge, so it is billing-manager only, and
 // the upcoming amount and Stripe portal only exist on cloud.
 const canSeeInvoices = computed(
-  () => isCloud && permissions.value.canManageSubscription
+  () => isCloud && permissions.value.canManageSubscription,
 )
 
 const tabs = computed<{ key: View; label: string }[]>(() => [
@@ -85,10 +85,10 @@ const tabs = computed<{ key: View; label: string }[]>(() => [
     ? [
         {
           key: 'invoices' as const,
-          label: t('workspacePanel.planCredits.tabs.invoices')
-        }
+          label: t('workspacePanel.planCredits.tabs.invoices'),
+        },
       ]
-    : [])
+    : []),
 ])
 
 const activeView = ref<View>('overview')

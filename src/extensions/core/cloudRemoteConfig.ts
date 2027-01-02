@@ -1,6 +1,6 @@
 import { watchDebounced } from '@vueuse/core'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import type { ComfyExtension } from '@/types/comfy'
@@ -25,10 +25,10 @@ export const cloudRemoteConfigExtension: ComfyExtension = {
         if (!isLoggedIn.value) return
         void refreshRemoteConfig()
       },
-      { debounce: 256, immediate: true }
+      { debounce: 256, immediate: true },
     )
 
     // Poll for config updates every 10 minutes (with auth)
     setInterval(() => void refreshRemoteConfig(), 600_000)
-  }
+  },
 }

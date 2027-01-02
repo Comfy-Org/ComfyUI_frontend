@@ -2,13 +2,13 @@ import { z } from 'zod'
 
 import {
   DEFAULT_DARK_THEME_PRESET,
-  DEFAULT_LIGHT_THEME_PRESET
+  DEFAULT_LIGHT_THEME_PRESET,
 } from './builtInThemePresets'
 import type {
   Colors,
   CompletedThemePreset,
   ThemePreset,
-  ThemeTokens
+  ThemeTokens,
 } from './themePresetSchema'
 
 export function usesThemeAliases(id: string) {
@@ -17,7 +17,7 @@ export function usesThemeAliases(id: string) {
 
 function deriveLegacyTheme({
   comfy_base,
-  litegraph_base
+  litegraph_base,
 }: Colors): ThemeTokens {
   const surface =
     comfy_base['interface-panel-surface'] ?? comfy_base['comfy-menu-bg']
@@ -41,7 +41,7 @@ function deriveLegacyTheme({
     node: litegraph_base.NODE_DEFAULT_BGCOLOR,
     'node-foreground': litegraph_base.NODE_TEXT_COLOR,
     'node-header': litegraph_base.NODE_DEFAULT_COLOR,
-    'node-border': litegraph_base.WIDGET_OUTLINE_COLOR
+    'node-border': litegraph_base.WIDGET_OUTLINE_COLOR,
   }
 }
 
@@ -56,13 +56,13 @@ const DERIVED_THEME_DEFAULTS: ThemeTokens = {
   'node-header-height': '28px',
   'node-slot-inset': '0px',
   'node-slot-block-margin-bottom': '0px',
-  'node-socket-row-overlap': '2px'
+  'node-socket-row-overlap': '2px',
 }
 
 const legacyTriangleIconsSchema = z.object({
   colors: z.object({
-    theme: z.object({ 'node-icon-style': z.literal('triangle') })
-  })
+    theme: z.object({ 'node-icon-style': z.literal('triangle') }),
+  }),
 })
 
 function resolveStylesheet(preset: ThemePreset) {
@@ -89,14 +89,14 @@ export function resolveTheme(preset: ThemePreset) {
       node_slot: { ...defaults.colors.node_slot, ...preset.colors.node_slot },
       litegraph_base: {
         ...defaults.colors.litegraph_base,
-        ...preset.colors.litegraph_base
+        ...preset.colors.litegraph_base,
       },
       comfy_base: {
         ...defaults.colors.comfy_base,
         ...authoredLegacy,
-        ...secondaryBackground
-      }
-    }
+        ...secondaryBackground,
+      },
+    },
   }
   const legacy = usesThemeAliases(preset.id)
     ? {}
@@ -106,7 +106,7 @@ export function resolveTheme(preset: ThemePreset) {
     ...DERIVED_THEME_DEFAULTS,
     ...defaults.colors.theme,
     ...legacy,
-    ...preset.colors.theme
+    ...preset.colors.theme,
   }
   return {
     id: preset.id,
@@ -117,7 +117,7 @@ export function resolveTheme(preset: ThemePreset) {
     cssTokens,
     legacyCss: completedPreset.colors.comfy_base,
     controls: {
-      inputTextColor: completedPreset.colors.comfy_base['input-text']
+      inputTextColor: completedPreset.colors.comfy_base['input-text'],
     },
     dataTypeColors: completedPreset.colors.node_slot,
     canvas: {
@@ -134,8 +134,8 @@ export function resolveTheme(preset: ThemePreset) {
       widgetSecondaryTextColor: canvas.WIDGET_SECONDARY_TEXT_COLOR,
       linkColor: canvas.LINK_COLOR,
       badgeForegroundColor: canvas.BADGE_FG_COLOR,
-      badgeBackgroundColor: canvas.BADGE_BG_COLOR
-    }
+      badgeBackgroundColor: canvas.BADGE_BG_COLOR,
+    },
   }
 }
 

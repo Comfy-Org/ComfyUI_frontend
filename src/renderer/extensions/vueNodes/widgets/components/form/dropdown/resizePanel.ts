@@ -19,7 +19,7 @@ const HANDLE_AXES: Record<ResizeHandle, { x: -1 | 0 | 1; y: boolean }> = {
   'left-corner': { x: -1, y: true },
   'right-corner': { x: 1, y: true },
   'left-edge': { x: -1, y: false },
-  'free-edge': { x: 0, y: true }
+  'free-edge': { x: 0, y: true },
 }
 
 /**
@@ -32,8 +32,8 @@ export function resizePanel(
   {
     handle,
     growsUp,
-    max
-  }: { handle: ResizeHandle; growsUp: boolean; max: PanelSize }
+    max,
+  }: { handle: ResizeHandle; growsUp: boolean; max: PanelSize },
 ): PanelSize {
   const axes = HANDLE_AXES[handle]
   const dy = axes.y ? (growsUp ? -pointer.y : pointer.y) : 0
@@ -41,9 +41,9 @@ export function resizePanel(
     width: clamp(
       start.width + axes.x * pointer.x,
       MIN_PANEL_SIZE.width,
-      max.width
+      max.width,
     ),
-    height: clamp(start.height + dy, MIN_PANEL_SIZE.height, max.height)
+    height: clamp(start.height + dy, MIN_PANEL_SIZE.height, max.height),
   }
 }
 
@@ -51,13 +51,13 @@ export function resizePanel(
 export function roomInViewport(
   rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
   viewport: PanelSize,
-  { handle, growsUp }: { handle: ResizeHandle; growsUp: boolean }
+  { handle, growsUp }: { handle: ResizeHandle; growsUp: boolean },
 ): PanelSize {
   const axes = HANDLE_AXES[handle]
   const widthRoom = {
     [-1]: rect.right - VIEWPORT_PADDING,
     0: Infinity,
-    1: viewport.width - VIEWPORT_PADDING - rect.left
+    1: viewport.width - VIEWPORT_PADDING - rect.left,
   }[axes.x]
   const heightRoom = !axes.y
     ? Infinity
@@ -71,7 +71,7 @@ export function roomInViewport(
 export function atLeastMinimumSize(size: PanelSize): PanelSize {
   return {
     width: Math.max(size.width, MIN_PANEL_SIZE.width),
-    height: Math.max(size.height, MIN_PANEL_SIZE.height)
+    height: Math.max(size.height, MIN_PANEL_SIZE.height),
   }
 }
 

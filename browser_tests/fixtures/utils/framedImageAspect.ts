@@ -11,7 +11,7 @@ export async function framedImageAspect(target: Locator): Promise<number> {
     await image.decode()
     const { width, height } = image
     const ctx = new OffscreenCanvas(width, height).getContext('2d', {
-      willReadFrequently: true
+      willReadFrequently: true,
     })
     if (!ctx) throw new Error('Cannot decode PNG')
     ctx.drawImage(image, 0, 0)

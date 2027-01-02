@@ -6,7 +6,7 @@ import {
   MAX_REPORT_BYTES,
   buildErrorReportFile,
   errorReportFileName,
-  produceErrorReport
+  produceErrorReport,
 } from './errorReportAttachment'
 
 function context(label: string): AgentErrorContext {
@@ -16,13 +16,13 @@ function context(label: string): AgentErrorContext {
 describe('errorReportFileName', () => {
   it('names the file after the error so the chip is recognisable', () => {
     expect(errorReportFileName(context('KSampler failed'))).toBe(
-      'ksampler-failed-report.md'
+      'ksampler-failed-report.md',
     )
   })
 
   it('keeps a filesystem-safe name for punctuation and unicode labels', () => {
     expect(errorReportFileName(context('Node #3: "boom"/retry'))).toBe(
-      'node-3-boom-retry-report.md'
+      'node-3-boom-retry-report.md',
     )
   })
 
@@ -67,11 +67,11 @@ describe('produceErrorReport', () => {
     await expect(
       produceErrorReport(
         async () => ({ status: 'ready', text: '# Report' }),
-        1000
-      )
+        1000,
+      ),
     ).resolves.toEqual({
       status: 'ready',
-      report: { status: 'ready', text: '# Report' }
+      report: { status: 'ready', text: '# Report' },
     })
   })
 

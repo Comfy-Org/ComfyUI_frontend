@@ -7,7 +7,7 @@ describe('billing RUM action names', () => {
     ...Object.values(BILLING_ACTION_NAME),
     planCtaActionName('standard'),
     planCtaActionName('creator'),
-    planCtaActionName('pro')
+    planCtaActionName('pro'),
   ]
 
   it('keeps every billing CTA under the prefix the frustration monitor matches', () => {

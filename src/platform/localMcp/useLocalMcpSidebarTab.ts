@@ -12,5 +12,5 @@ export const useLocalMcpSidebarTab = (): SidebarTabExtension => ({
   tooltip: 'localMcp.title',
   label: 'localMcp.label',
   component: markRaw(LocalMcpSidebarTab),
-  type: 'vue'
+  type: 'vue',
 })

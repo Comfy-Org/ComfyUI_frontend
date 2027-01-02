@@ -16,8 +16,8 @@ function createMockElement() {
       },
       set cursor(value: string) {
         setter(value)
-      }
-    }
+      },
+    },
   })
 
   return { element, setter }

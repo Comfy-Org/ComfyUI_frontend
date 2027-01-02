@@ -7,16 +7,16 @@ export const test = comfyPageFixture.extend<{ legacyGraphPatches: void }>({
   initialLocalStorage: {
     'Comfy.DevTools.LegacyGraphInstancePatches': 'true',
     'Comfy.DevTools.ReplayGraphPatches': String(
-      process.env.GRAPH_PATCH_REPLAY === '1'
-    )
+      process.env.GRAPH_PATCH_REPLAY === '1',
+    ),
   },
   legacyGraphPatches: [
     async ({ page }, use) => {
       await page.route('**/scripts/app.js', (route) =>
         route.fulfill({
           body: "export const app = window.comfyAPI?.app?.app ?? (await import('/src/scripts/appRegistry.ts')).useApp()",
-          contentType: 'text/javascript'
-        })
+          contentType: 'text/javascript',
+        }),
       )
       await page.route(
         '**/extensions/ComfyUI_devtools/legacyCompatibility.js*',
@@ -25,20 +25,20 @@ export const test = comfyPageFixture.extend<{ legacyGraphPatches: void }>({
             body: await readFile(
               resolve(
                 import.meta.dirname,
-                '../../tools/devtools/web/legacyCompatibility.js'
+                '../../tools/devtools/web/legacyCompatibility.js',
               ),
-              'utf8'
+              'utf8',
             ),
-            contentType: 'text/javascript'
-          })
+            contentType: 'text/javascript',
+          }),
       )
       await page.route('**/api/extensions', (route) =>
         route.fulfill({
-          json: ['/extensions/ComfyUI_devtools/legacyCompatibility.js']
-        })
+          json: ['/extensions/ComfyUI_devtools/legacyCompatibility.js'],
+        }),
       )
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

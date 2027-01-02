@@ -1,18 +1,16 @@
-import { expect } from '@playwright/test'
-
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
+import { Tooltip } from '@e2e/fixtures/components/Tooltip'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   AGENT_ATTACH_ACCEPT,
-  agentAttachCapability
+  agentAttachCapability,
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 import type { AgentAttachCapability } from '@/workbench/extensions/agent/utils/attachableFiles'
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
-import { Tooltip } from '@e2e/fixtures/components/Tooltip'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const ACCEPTED: ReadonlyArray<{
   tier: AgentAttachCapability
@@ -22,7 +20,7 @@ const ACCEPTED: ReadonlyArray<{
   { tier: 'probe', file: 'clip.mp4' },
   { tier: 'read', file: 'notes.md' },
   { tier: 'reference', file: 'mesh.glb' },
-  { tier: 'retain', file: 'photo.avif' }
+  { tier: 'retain', file: 'photo.avif' },
 ]
 
 const REJECTED = [
@@ -36,11 +34,11 @@ const REJECTED = [
   'env.hdr',
   'track.aac',
   'track.aiff',
-  'track.wma'
+  'track.wma',
 ] as const
 
 const VIDEO_HEADERS: Partial<Record<string, Buffer>> = {
-  mp4: Buffer.from('\0\0\0\x18ftypisom', 'latin1')
+  mp4: Buffer.from('\0\0\0\x18ftypisom', 'latin1'),
 }
 
 function syntheticFile(name: string) {
@@ -48,7 +46,7 @@ function syntheticFile(name: string) {
   return {
     name,
     mimeType: 'application/octet-stream',
-    buffer: VIDEO_HEADERS[extension] ?? Buffer.from(name)
+    buffer: VIDEO_HEADERS[extension] ?? Buffer.from(name),
   }
 }
 
@@ -65,7 +63,7 @@ test.describe(
         const response: UploadImageResponse = {
           name: 'uploaded',
           subfolder: '',
-          type: 'input'
+          type: 'input',
         }
         return route.fulfill(jsonRoute(response))
       })
@@ -74,19 +72,19 @@ test.describe(
     })
 
     test('advertises extensions only, so the OS picker cannot offer a rejected type', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await agentPanel.open()
 
       await expect(agentPanel.fileInput).toHaveAttribute(
         'accept',
-        AGENT_ATTACH_ACCEPT
+        AGENT_ATTACH_ACCEPT,
       )
       expect(AGENT_ATTACH_ACCEPT).not.toContain('/*')
       for (const rejected of REJECTED) {
         expect(
           AGENT_ATTACH_ACCEPT.split(','),
-          `${rejected} must not be offered by the picker`
+          `${rejected} must not be offered by the picker`,
         ).not.toContain(rejected.slice(rejected.lastIndexOf('.')))
       }
     })
@@ -94,13 +92,13 @@ test.describe(
     for (const { tier, file } of ACCEPTED) {
       test(`uploads a ${tier}-tier file (${file}) and leaves no status on its chip`, async ({
         agentPanel,
-        comfyPage
+        comfyPage,
       }) => {
         await agentPanel.open()
         const upload = comfyPage.page.waitForRequest(
           (request) =>
             request.method() === 'POST' &&
-            request.url().endsWith('/api/upload/image')
+            request.url().endsWith('/api/upload/image'),
         )
 
         await agentPanel.fileInput.setInputFiles(syntheticFile(file))
@@ -109,17 +107,17 @@ test.describe(
         await expect(chip).toBeVisible()
         await expect(
           chip.getByRole('status'),
-          `${file} must finish uploading with no validation status`
+          `${file} must finish uploading with no validation status`,
         ).toHaveCount(0)
         expect((await upload).postDataBuffer()?.toString('latin1')).toContain(
-          `filename="${file}"`
+          `filename="${file}"`,
         )
       })
     }
 
     test('stages every rejected format as an invalid chip that is never uploaded', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const uploads: string[] = []
       comfyPage.page.on('request', (request) => {
@@ -131,7 +129,7 @@ test.describe(
       for (const file of REJECTED) {
         expect(
           agentAttachCapability(file),
-          `${file} must not be on any tier`
+          `${file} must not be on any tier`,
         ).toBeUndefined()
 
         await agentPanel.fileInput.setInputFiles(syntheticFile(file))
@@ -139,14 +137,14 @@ test.describe(
         const chip = agentPanel.attachmentChip(file)
         await expect(
           chip.getByRole('status', { name: unsupportedTypeMessage(file) }),
-          `${file} must be staged as an invalid chip`
+          `${file} must be staged as an invalid chip`,
         ).toBeVisible()
         await expect(comfyPage.toast.withText(file)).toHaveCount(0)
         await chip.hover()
         await chip
           .getByRole('button', {
             name: enMessages.agent.removeAsset.replace('{name}', file),
-            exact: true
+            exact: true,
           })
           .click()
         await expect(chip).toHaveCount(0)
@@ -156,7 +154,7 @@ test.describe(
 
     test('blocks Send for refused files from any path until they are removed', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await agentPanel.open()
@@ -166,7 +164,7 @@ test.describe(
       const dataTransfer = await page.evaluateHandle(() => {
         const transfer = new DataTransfer()
         transfer.items.add(
-          new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' })
+          new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' }),
         )
         return transfer
       })
@@ -178,35 +176,35 @@ test.describe(
       await expect(
         agentPanel
           .attachmentChip('doc.pdf')
-          .getByRole('status', { name: unsupportedTypeMessage('doc.pdf') })
+          .getByRole('status', { name: unsupportedTypeMessage('doc.pdf') }),
       ).toBeVisible()
       await agentPanel.sendButton.hover()
       await expect(
         new Tooltip(page).named(
           enMessages.agent.sendBlockedByUnsupportedType.replace(
             '{name}',
-            'doc.pdf'
-          )
-        )
+            'doc.pdf',
+          ),
+        ),
       ).toBeVisible()
 
       await agentPanel.fileInput.setInputFiles({
         name: 'renamed.mp4',
         mimeType: 'video/mp4',
-        buffer: Buffer.from('plain text')
+        buffer: Buffer.from('plain text'),
       })
       await expect(
-        agentPanel.attachmentChip('renamed.mp4').getByRole('status')
+        agentPanel.attachmentChip('renamed.mp4').getByRole('status'),
       ).toBeVisible()
-      await page.mouse.move(0, 0)
+      await page.mouse.move(-1, -1)
       await agentPanel.sendButton.hover()
       await expect(
         new Tooltip(page).named(
           enMessages.agent.sendBlockedByInvalidAttachments.replace(
             '{count}',
-            '2'
-          )
-        )
+            '2',
+          ),
+        ),
       ).toBeVisible()
       await agentPanel.composer.press('Enter')
       await expect(agentPanel.composer).toHaveText('Describe these files')
@@ -224,7 +222,7 @@ test.describe(
 
     test('attaches a .json dropped on the panel instead of opening it as a workflow', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await agentPanel.open()
       await expect(agentPanel.composerAssetSection).toHaveCount(0)
@@ -237,50 +235,50 @@ test.describe(
 
     test('still opens a .json dropped on the CANVAS as a workflow', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await agentPanel.open()
       await expect(agentPanel.composerAssetSection).toHaveCount(0)
 
       await comfyPage.dragDrop.dragAndDropFile('default.json', {
-        preserveNativePropagation: true
+        preserveNativePropagation: true,
       })
 
       await comfyPage.expectNodeCount(7)
       expect(
-        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler'),
       ).toHaveLength(1)
       await expect(
         agentPanel.composerAssetSection,
-        'a canvas drop must not attach to the chat'
+        'a canvas drop must not attach to the chat',
       ).toHaveCount(0)
     })
 
     test('attaches the real fixtures that exist on disk through the picker', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await agentPanel.open()
 
       for (const file of [
         'default.json',
         'animated_triangle.glb',
-        'cube.obj'
+        'cube.obj',
       ]) {
         await agentPanel.fileInput.setInputFiles(assetPath(file))
         const chip = agentPanel.attachmentChip(file)
         await expect(chip, `${file} must attach`).toBeVisible()
         await expect(
-          chip.getByRole('status', { name: enMessages.agent.uploading })
+          chip.getByRole('status', { name: enMessages.agent.uploading }),
         ).toHaveCount(0)
         await chip.hover()
         await chip
           .getByRole('button', {
             name: enMessages.agent.removeAsset.replace('{name}', file),
-            exact: true
+            exact: true,
           })
           .click()
         await expect(chip).toHaveCount(0)
       }
     })
-  }
+  },
 )

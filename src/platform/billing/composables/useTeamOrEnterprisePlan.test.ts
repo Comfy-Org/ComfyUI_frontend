@@ -8,13 +8,13 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 function onPlan(
   isTeamPlan: boolean,
-  tier: 'STANDARD' | 'PRO' | 'TEAM' | 'ENTERPRISE' | null
+  tier: 'STANDARD' | 'PRO' | 'TEAM' | 'ENTERPRISE' | null,
 ) {
   const unplanned = useBillingContext()
   vi.mocked(useBillingContext).mockReturnValue({
     ...unplanned,
     isTeamPlan: computed(() => isTeamPlan),
-    tier: computed(() => tier)
+    tier: computed(() => tier),
   })
 }
 
@@ -25,32 +25,32 @@ describe(useTeamOrEnterprisePlan, () => {
       plan: 'a Team tier without a team slug',
       isTeamPlan: false,
       tier: 'TEAM',
-      expected: true
+      expected: true,
     },
     {
       plan: 'an Enterprise plan',
       isTeamPlan: false,
       tier: 'ENTERPRISE',
-      expected: true
+      expected: true,
     },
     {
       plan: 'an individual plan',
       isTeamPlan: false,
       tier: 'PRO',
-      expected: false
+      expected: false,
     },
     {
       plan: 'a plan that has not loaded',
       isTeamPlan: false,
       tier: null,
-      expected: false
-    }
+      expected: false,
+    },
   ] as const)(
     'answers $expected on $plan',
     ({ isTeamPlan, tier, expected }) => {
       onPlan(isTeamPlan, tier)
 
       expect(useTeamOrEnterprisePlan().value).toBe(expected)
-    }
+    },
   )
 })

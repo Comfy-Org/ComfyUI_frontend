@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import { useClipboard } from '@vueuse/core'
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
+import ButtonGroup from '@comfyorg/design-system/button-group/ButtonGroup'
 import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
-import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
-import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 
 const { markdown, assets = [] } = defineProps<{
   markdown: string
@@ -22,7 +23,10 @@ const { markdown, assets = [] } = defineProps<{
 const emit = defineEmits<{ feedback: [vote: 'up' | 'down' | null] }>()
 
 const { t } = useI18n()
-const { copy, copied } = useClipboard({ copiedDuring: 2000, legacy: true })
+const { copied, copyToClipboard } = useCopyToClipboard({
+  copiedDuring: 2000,
+  showSuccessToast: false,
+})
 const { downloadFiles } = useAssetDownload()
 
 const vote = ref<'up' | 'down' | null>(null)
@@ -35,17 +39,17 @@ function setVote(next: 'up' | 'down'): void {
 function copyPlainText(): void {
   const doc = new DOMParser().parseFromString(
     renderAgentMarkdownToHtml(markdown),
-    'text/html'
+    'text/html',
   )
-  void copy(doc.body.textContent?.trim() ?? '')
+  void copyToClipboard(doc.body.textContent?.trim() ?? '')
 }
 
 const downloading = ref(false)
 const copyMenuItems = computed<MenuItem[]>(() => [
   {
     label: t('agent.copyMarkdown'),
-    command: () => copy(markdown)
-  }
+    command: () => copyToClipboard(markdown),
+  },
 ])
 
 async function downloadAssets(): Promise<void> {
@@ -53,7 +57,7 @@ async function downloadAssets(): Promise<void> {
   downloading.value = true
   try {
     await downloadFiles(
-      await Promise.all(assets.map(resolveReplyAssetDownload))
+      await Promise.all(assets.map(resolveReplyAssetDownload)),
     )
   } finally {
     downloading.value = false
@@ -70,7 +74,6 @@ async function downloadAssets(): Promise<void> {
       size="icon-sm"
       :aria-label="t('agent.helpful')"
       :aria-pressed="vote === 'up'"
-      class="size-6"
       @click="setVote('up')"
     >
       <i aria-hidden="true" class="icon-[lucide--thumbs-up] size-3" />
@@ -82,7 +85,6 @@ async function downloadAssets(): Promise<void> {
       size="icon-sm"
       :aria-label="t('agent.notHelpful')"
       :aria-pressed="vote === 'down'"
-      class="size-6"
       @click="setVote('down')"
     >
       <i aria-hidden="true" class="icon-[lucide--thumbs-down] size-3" />
@@ -95,27 +97,18 @@ async function downloadAssets(): Promise<void> {
       size="icon-sm"
       :aria-label="t('agent.downloadAssets')"
       :disabled="downloading"
-      class="size-6 rounded-lg"
       @click="downloadAssets"
     >
       <i aria-hidden="true" class="icon-[lucide--download] size-3" />
     </Button>
-    <div
-      class="flex h-6 w-14 rounded-lg transition-colors hover:bg-accent hover:text-foreground has-data-[state=open]:bg-accent has-data-[state=open]:text-foreground"
-    >
+    <ButtonGroup class="overflow-visible">
       <Tooltip disable-closing-trigger>
         <TooltipTrigger as-child>
           <Button
             type="button"
-            variant="muted-textonly"
-            size="unset"
+            :variant="copied ? 'textonly' : 'muted-textonly'"
+            size="icon-sm"
             :aria-label="copied ? t('agent.copied') : t('agent.copy')"
-            :class="
-              cn(
-                'h-6 w-8 rounded-l-lg rounded-r-none focus-visible:z-10',
-                copied ? 'text-foreground' : 'text-inherit'
-              )
-            "
             @click="copyPlainText()"
           >
             <i
@@ -123,7 +116,7 @@ async function downloadAssets(): Promise<void> {
               :class="
                 cn(
                   'size-3',
-                  copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                  copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
                 )
               "
             />
@@ -144,12 +137,11 @@ async function downloadAssets(): Promise<void> {
             variant="muted-textonly"
             size="icon-sm"
             :aria-label="t('agent.copyMarkdown')"
-            class="size-6 rounded-l-none rounded-r-lg text-inherit focus-visible:z-10"
           >
             <i aria-hidden="true" class="icon-[lucide--chevron-down] size-3" />
           </Button>
         </template>
       </Menu>
-    </div>
+    </ButtonGroup>
   </div>
 </template>

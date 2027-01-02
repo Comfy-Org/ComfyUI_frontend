@@ -1,5 +1,11 @@
 <template>
+  <PlatformPlansLinkDialog
+    v-if="signupPlansLink"
+    v-bind="signupPlansLink"
+    :on-close
+  />
   <div
+    v-else
     class="relative flex h-full max-h-[90vh] w-[calc(100vw-1rem)] flex-col gap-6 overflow-y-auto rounded-2xl border bg-secondary p-4 pt-8 shadow-2xl sm:max-w-7xl md:px-16 md:py-8"
   >
     <Button
@@ -20,7 +26,7 @@
         :class="
           cn(
             'flex size-10 items-center justify-center rounded-xl text-lg font-semibold text-white',
-            isPersonal ? 'bg-muted-foreground/30' : 'bg-primary'
+            isPersonal ? 'bg-muted-foreground/30' : 'bg-primary',
           )
         "
         aria-hidden="true"
@@ -85,6 +91,7 @@
       :action-url="activeCheckoutActionUrl"
       :authentication-state
       :parked-checkout-recovery
+      :reconciliation-operation-id="reconcilingSignupOperationId"
       @add-credit-card="handleAddCreditCard"
       @back="handleBackToPricing"
     />
@@ -119,16 +126,17 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { onMounted } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import { onMounted } from 'vue'
+
 import type { SubscriptionCheckoutSelection } from '@/platform/billing/composables/types'
 import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubscriptionCheckout'
 
 import CreditsLockedNotice from './CreditsLockedNotice.vue'
+import PlatformPlansLinkDialog from './PlatformPlansLinkDialog.vue'
 import PricingTableWorkspace from './PricingTableWorkspace.vue'
 import SubscriptionAddPaymentPreviewWorkspace from './SubscriptionAddPaymentPreviewWorkspace.vue'
 import SubscriptionSuccessWorkspace from './SubscriptionSuccessWorkspace.vue'
@@ -140,7 +148,8 @@ const {
   paymentIntentSource,
   creditsLocked,
   isPersonal = false,
-  initialCheckout
+  initialCheckout,
+  resumingCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -148,6 +157,7 @@ const {
   creditsLocked?: boolean
   isPersonal?: boolean
   initialCheckout?: SubscriptionCheckoutSelection
+  resumingCheckout?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -156,6 +166,7 @@ const emit = defineEmits<{
 
 const {
   checkoutStep,
+  signupPlansLink,
   isLoadingPreview,
   loadingTier,
   isSubscribing,
@@ -166,6 +177,7 @@ const {
   activeCheckoutActionUrl,
   authenticationState,
   parkedCheckoutRecovery,
+  reconcilingSignupOperationId,
   isPolling,
   paymentCancelable,
   isCancelingPayment,
@@ -176,9 +188,10 @@ const {
   handleAddCreditCard,
   handleConfirmTransition,
   handleResubscribe,
-  handleSuccessClose
+  handleSuccessClose,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
-  tierPlanType: isPersonal ? 'personal' : 'team'
+  tierPlanType: isPersonal ? 'personal' : 'team',
+  resumingCheckout,
 })
 
 onMounted(() => {

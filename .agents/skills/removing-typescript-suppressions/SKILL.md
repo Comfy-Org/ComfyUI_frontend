@@ -140,7 +140,7 @@ and similar APIs. Pass an object instead of asserting a tuple:
 await page.evaluate(
   ({ nodeName, inputNames }) =>
     inputNames.map((inputName) => `${nodeName}.${inputName}`),
-  { nodeName, inputNames }
+  { nodeName, inputNames },
 )
 ```
 

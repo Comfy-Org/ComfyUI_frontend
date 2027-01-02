@@ -1,11 +1,10 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { onboardingFixture } from '@e2e/fixtures/tourFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 import {
   COACH_IDS,
-  TOUR_SEEN_SETTING
+  TOUR_SEEN_SETTING,
 } from '@/platform/onboarding/onboardingTours'
 
 const test = mergeTests(comfyPageFixture, onboardingFixture)
@@ -15,19 +14,19 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
   test.describe('app-mode tour', () => {
     // With no tour pre-seeded as seen, entering the app auto-opens it.
     test.use({
-      initialSettings: { [TOUR_SEEN_SETTING]: [] }
+      initialSettings: { [TOUR_SEEN_SETTING]: [] },
     })
 
     test('auto-opens on the welcome landing, focuses Start, and Skip dismisses it', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       await comfyPage.appMode.enterAppModeWithInputs([])
       const coach = onboarding
 
       await expect(coach.landing).toBeVisible()
       await expect(coach.landing.getByRole('heading')).toHaveText(
-        'Welcome to Apps'
+        'Welcome to Apps',
       )
       await expect(coach.landingStartButton).toBeFocused()
 
@@ -38,7 +37,7 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
 
     test('Escape dismisses the welcome landing and marks it seen', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       await comfyPage.appMode.enterAppModeWithInputs([])
       const coach = onboarding
@@ -52,7 +51,7 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
 
     test('ends the tour when the viewport narrows below desktop size', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       await comfyPage.appMode.enterAppModeWithInputs([])
       await expect(onboarding.landing).toBeVisible()
@@ -67,13 +66,13 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
   test.describe('coach anchors', () => {
     test('every registry id resolves to an element (drift guard)', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       const coach = onboarding
       await comfyPage.appMode.enterAppModeWithInputs([])
       // The assets panel only mounts once the assets sidebar tab is open.
       for (const id of Object.values(COACH_IDS).filter(
-        (id) => id !== COACH_IDS.assetsPanel
+        (id) => id !== COACH_IDS.assetsPanel,
       )) {
         await expect(coach.coachAnchor(id)).toBeVisible()
       }
@@ -85,7 +84,7 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
   test.describe('spotlight focus', () => {
     test('focuses the primary action, traps Tab in the card, and re-focuses per step', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       const coach = onboarding
       await comfyPage.page.emulateMedia({ reducedMotion: 'reduce' })
@@ -120,7 +119,7 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
   test.describe('reduced motion', () => {
     test('honours prefers-reduced-motion on every animated tour surface', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       const coach = onboarding
       await comfyPage.page.emulateMedia({ reducedMotion: 'reduce' })
@@ -135,8 +134,8 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
         const unguarded = await surface.evaluate((el) =>
           [...el.classList].filter(
             (name) =>
-              name.includes('transition') && !name.startsWith('motion-safe:')
-          )
+              name.includes('transition') && !name.startsWith('motion-safe:'),
+          ),
         )
         expect(unguarded).toEqual([])
         await expect(surface).toHaveCSS('transition-duration', '0s')
@@ -147,7 +146,7 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
   test.describe('spotlight placement', () => {
     test('every spotlight card stays fully within the viewport and Done completes the tour', async ({
       comfyPage,
-      onboarding
+      onboarding,
     }) => {
       const coach = onboarding
       // Read settled placements, not a transient mid-animation frame.

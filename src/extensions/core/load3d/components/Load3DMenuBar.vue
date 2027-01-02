@@ -30,7 +30,7 @@
             :class="
               cn(
                 menuButtonClass,
-                activeCategory === c.key && selectedMenuButtonClass
+                activeCategory === c.key && selectedMenuButtonClass,
               )
             "
             :aria-pressed="activeCategory === c.key"
@@ -191,38 +191,14 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import AnimationMenuStrip from '@/extensions/core/load3d/components/menubar/AnimationMenuStrip.vue'
-import CameraMenuGroup from '@/extensions/core/load3d/components/menubar/CameraMenuGroup.vue'
-import GizmoMenuGroup from '@/extensions/core/load3d/components/menubar/GizmoMenuGroup.vue'
-import HdriMenuGroup from '@/extensions/core/load3d/components/menubar/HdriMenuGroup.vue'
-import LightMenuGroup from '@/extensions/core/load3d/components/menubar/LightMenuGroup.vue'
-import {
-  chipClass,
-  menuPanelClass
-} from '@/extensions/core/load3d/components/menubar/menuBarStyles'
-import ModelMenuGroup from '@/extensions/core/load3d/components/menubar/ModelMenuGroup.vue'
-import ModelStatsOverlay from '@/extensions/core/load3d/components/menubar/ModelStatsOverlay.vue'
-import RecordMenuControl from '@/extensions/core/load3d/components/menubar/RecordMenuControl.vue'
-import SceneMenuGroup from '@/extensions/core/load3d/components/menubar/SceneMenuGroup.vue'
-import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
-import ViewerControls from '@/extensions/core/load3d/components/controls/ViewerControls.vue'
 import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   menuButtonClass,
-  selectedMenuButtonClass
+  selectedMenuButtonClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
 import { getExportFormatOptions } from '@comfyorg/viewport3d/load3d/constants'
-import { hasGeometry } from '@comfyorg/viewport3d/load3d/modelStats'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import type {
   AnimationItem,
   CameraConfig,
@@ -230,8 +206,31 @@ import type {
   LightConfig,
   MaterialMode,
   ModelConfig,
-  SceneConfig
+  SceneConfig,
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import { hasGeometry } from '@comfyorg/viewport3d/load3d/modelStats'
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
+import { useElementSize } from '@vueuse/core'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import ViewerControls from '@/extensions/core/load3d/components/controls/ViewerControls.vue'
+import AnimationMenuStrip from '@/extensions/core/load3d/components/menubar/AnimationMenuStrip.vue'
+import CameraMenuGroup from '@/extensions/core/load3d/components/menubar/CameraMenuGroup.vue'
+import GizmoMenuGroup from '@/extensions/core/load3d/components/menubar/GizmoMenuGroup.vue'
+import HdriMenuGroup from '@/extensions/core/load3d/components/menubar/HdriMenuGroup.vue'
+import LightMenuGroup from '@/extensions/core/load3d/components/menubar/LightMenuGroup.vue'
+import {
+  chipClass,
+  menuPanelClass,
+} from '@/extensions/core/load3d/components/menubar/menuBarStyles'
+import ModelMenuGroup from '@/extensions/core/load3d/components/menubar/ModelMenuGroup.vue'
+import ModelStatsOverlay from '@/extensions/core/load3d/components/menubar/ModelStatsOverlay.vue'
+import RecordMenuControl from '@/extensions/core/load3d/components/menubar/RecordMenuControl.vue'
+import SceneMenuGroup from '@/extensions/core/load3d/components/menubar/SceneMenuGroup.vue'
+import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 const {
   animations = [],
@@ -249,7 +248,7 @@ const {
   materialModes = ['original', 'clay', 'normal', 'wireframe'],
   hasSkeleton = false,
   modelStats = null,
-  sourceFormat = null
+  sourceFormat = null,
 } = defineProps<{
   animations?: AnimationItem[]
   animationDuration?: number
@@ -305,44 +304,44 @@ const categoryDefs = computed(() =>
       key: 'scene',
       label: t('load3d.scene'),
       icon: 'icon-[lucide--layers]',
-      show: !!sceneConfig.value
+      show: !!sceneConfig.value,
     },
     {
       key: 'model',
       label: t('load3d.model3d'),
       icon: 'icon-[lucide--box]',
-      show: !!modelConfig.value
+      show: !!modelConfig.value,
     },
     {
       key: 'camera',
       label: t('load3d.camera'),
       icon: 'icon-[lucide--camera]',
-      show: !!cameraConfig.value
+      show: !!cameraConfig.value,
     },
     {
       key: 'light',
       label: t('load3d.light'),
       icon: 'icon-[lucide--sun]',
-      show: canUseLighting && !!lightConfig.value && !!modelConfig.value
+      show: canUseLighting && !!lightConfig.value && !!modelConfig.value,
     },
     {
       key: 'hdri',
       label: t('load3d.hdri.label'),
       icon: 'icon-[lucide--globe]',
-      show: canUseHdri && !!lightConfig.value
+      show: canUseHdri && !!lightConfig.value,
     },
     {
       key: 'gizmo',
       label: t('load3d.gizmo.label'),
       icon: 'icon-[lucide--axis-3d]',
-      show: canUseGizmo && !!modelConfig.value
-    }
-  ].filter((c) => c.show)
+      show: canUseGizmo && !!modelConfig.value,
+    },
+  ].filter((c) => c.show),
 )
 
 const activeCategory = ref('scene')
 const activeDef = computed(() =>
-  categoryDefs.value.find((c) => c.key === activeCategory.value)
+  categoryDefs.value.find((c) => c.key === activeCategory.value),
 )
 const activeLabel = computed(() => activeDef.value?.label ?? '')
 const activeIcon = computed(() => activeDef.value?.icon ?? '')
@@ -359,20 +358,20 @@ const exportOpen = exclusivePopover('export')
 const sceneHasImage = computed(
   () =>
     !!sceneConfig.value?.backgroundImage &&
-    sceneConfig.value.backgroundImage !== ''
+    sceneConfig.value.backgroundImage !== '',
 )
 const hdriActive = computed(
   () =>
-    !!lightConfig.value?.hdri?.hdriPath && !!lightConfig.value?.hdri?.enabled
+    !!lightConfig.value?.hdri?.hdriPath && !!lightConfig.value?.hdri?.enabled,
 )
 const isOriginalMaterial = computed(
-  () => modelConfig.value?.materialMode === 'original'
+  () => modelConfig.value?.materialMode === 'original',
 )
 const cameraFov = computed({
   get: () => cameraConfig.value?.fov ?? 0,
   set: (value) => {
     if (cameraConfig.value) cameraConfig.value.fov = value
-  }
+  },
 })
 
 const exportFormats = computed(() => getExportFormatOptions(sourceFormat))
@@ -381,7 +380,7 @@ const topBarRef = ref<HTMLElement | null>(null)
 const { width: topW } = useElementSize(topBarRef)
 const compactWidthThreshold = 480
 const compact = computed(
-  () => topW.value > 0 && topW.value < compactWidthThreshold
+  () => topW.value > 0 && topW.value < compactWidthThreshold,
 )
 
 function selectCategory(key: string) {

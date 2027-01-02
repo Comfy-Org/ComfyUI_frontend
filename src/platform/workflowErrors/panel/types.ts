@@ -1,5 +1,6 @@
-import type { ResolvedErrorMessage } from '@/platform/workflowErrors/errorCatalog/types'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+
+import type { ResolvedErrorMessage } from '@/platform/workflowErrors/errorCatalog/types'
 
 export interface ErrorItem extends ResolvedErrorMessage {
   /** Raw source/API-compatible message. */
@@ -22,7 +23,7 @@ export interface ErrorCardData {
   errors: ErrorItem[]
 }
 
-export type ErrorGroupSeverity = 'error' | 'missing'
+export type ErrorGroupSeverity = 'error' | 'missing' | 'warning'
 
 interface ErrorGroupBase extends Omit<ResolvedErrorMessage, 'displayTitle'> {
   /** Stable structural key used for rendering, collapse state, and cache identity. */

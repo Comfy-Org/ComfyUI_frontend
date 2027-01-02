@@ -11,11 +11,11 @@ const { gltfParseMock, objParseMock, stlParseMock, fbxParseAsyncMock } =
     gltfParseMock: vi.fn(),
     objParseMock: vi.fn(),
     stlParseMock: vi.fn(),
-    fbxParseAsyncMock: vi.fn()
+    fbxParseAsyncMock: vi.fn(),
   }))
 
 vi.mock(import('./downloadBlob'), () => ({
-  downloadBlob: vi.fn()
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock(import('./previewTextures'), { spy: true })
@@ -24,37 +24,37 @@ vi.mock(import('three/examples/jsm/exporters/GLTFExporter'), () => ({
   GLTFExporter: fromAny(
     class {
       parse = gltfParseMock
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('three/examples/jsm/exporters/OBJExporter'), () => ({
   OBJExporter: fromAny(
     class {
       parse = objParseMock
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('three/examples/jsm/exporters/STLExporter'), () => ({
   STLExporter: fromAny(
     class {
       parse = stlParseMock
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('@comfyorg/fbx-exporter-three'), () => ({
   FBXExporter: fromAny(
     class {
       parseAsync = fbxParseAsyncMock
-    }
-  )
+    },
+  ),
 }))
 
 const rejectedWith = (message: string) => ({
   status: 'rejected',
-  reason: { message }
+  reason: { message },
 })
 
 describe('ModelExporter', () => {
@@ -62,20 +62,22 @@ describe('ModelExporter', () => {
     it('extracts the lowercase extension from the filename query parameter', () => {
       expect(
         ModelExporter.detectFormatFromURL(
-          'http://example.com/api/view?filename=model.GLB'
-        )
+          'http://example.com/api/view?filename=model.GLB',
+        ),
       ).toBe('glb')
     })
 
     it('returns null when there is no filename parameter', () => {
       expect(
-        ModelExporter.detectFormatFromURL('http://example.com/api/view?foo=bar')
+        ModelExporter.detectFormatFromURL(
+          'http://example.com/api/view?foo=bar',
+        ),
       ).toBeNull()
     })
 
     it('returns null when there is no query string at all', () => {
       expect(
-        ModelExporter.detectFormatFromURL('http://example.com/file.glb')
+        ModelExporter.detectFormatFromURL('http://example.com/file.glb'),
       ).toBeNull()
     })
 
@@ -83,8 +85,8 @@ describe('ModelExporter', () => {
       // split('.').pop() returns the only segment when no dot is present.
       expect(
         ModelExporter.detectFormatFromURL(
-          'http://example.com/api/view?filename=cube'
-        )
+          'http://example.com/api/view?filename=cube',
+        ),
       ).toBe('cube')
     })
   })
@@ -98,8 +100,8 @@ describe('ModelExporter', () => {
       expect(
         ModelExporter.canUseDirectURL(
           'http://example.com/api/view?filename=cube.GLB',
-          'glb'
-        )
+          'glb',
+        ),
       ).toBe(true)
     })
 
@@ -107,14 +109,14 @@ describe('ModelExporter', () => {
       expect(
         ModelExporter.canUseDirectURL(
           'http://example.com/api/view?filename=cube.obj',
-          'glb'
-        )
+          'glb',
+        ),
       ).toBe(false)
     })
 
     it('returns false when the URL has no detectable format', () => {
       expect(
-        ModelExporter.canUseDirectURL('http://example.com/file.glb', 'glb')
+        ModelExporter.canUseDirectURL('http://example.com/file.glb', 'glb'),
       ).toBe(false)
     })
   })
@@ -126,7 +128,7 @@ describe('ModelExporter', () => {
 
       await ModelExporter.downloadFromURL(
         'http://example.com/cube.glb',
-        'cube.glb'
+        'cube.glb',
       )
 
       expect(downloadBlob).toHaveBeenCalledWith('cube.glb', blob)
@@ -137,18 +139,24 @@ describe('ModelExporter', () => {
       vi.mocked(fetch).mockRejectedValue(new Error('network'))
 
       await expect(
-        ModelExporter.downloadFromURL('http://example.com/cube.glb', 'cube.glb')
+        ModelExporter.downloadFromURL(
+          'http://example.com/cube.glb',
+          'cube.glb',
+        ),
       ).rejects.toThrow('network')
       vi.unstubAllGlobals()
     })
 
     it('rethrows when the response status is not ok', async () => {
       vi.mocked(fetch).mockImplementation(
-        async () => new Response(new Blob(['x']), { status: 404 })
+        async () => new Response(new Blob(['x']), { status: 404 }),
       )
 
       await expect(
-        ModelExporter.downloadFromURL('http://example.com/cube.glb', 'cube.glb')
+        ModelExporter.downloadFromURL(
+          'http://example.com/cube.glb',
+          'cube.glb',
+        ),
       ).rejects.toThrow('HTTP 404')
       expect(downloadBlob).not.toHaveBeenCalled()
       vi.unstubAllGlobals()
@@ -164,7 +172,7 @@ describe('ModelExporter', () => {
       await ModelExporter.exportGLB(
         model,
         'out.glb',
-        'http://example.com/api/view?filename=src.glb'
+        'http://example.com/api/view?filename=src.glb',
       )
 
       expect(downloadBlob).toHaveBeenCalledWith('out.glb', blob)
@@ -178,11 +186,11 @@ describe('ModelExporter', () => {
           _model: unknown,
           onDone: (gltf: ArrayBuffer) => void,
           _onError: unknown,
-          options: { binary: boolean }
+          options: { binary: boolean },
         ) => {
           expect(options.binary).toBe(true)
           onDone(new ArrayBuffer(8))
-        }
+        },
       )
 
       const promise = ModelExporter.exportGLB(new THREE.Object3D(), 'out.glb')
@@ -196,7 +204,7 @@ describe('ModelExporter', () => {
     it('rethrows when GLTFExporter rejects', async () => {
       gltfParseMock.mockImplementation(
         (_model: unknown, _onDone: unknown, onError: (e: Error) => void) =>
-          onError(new Error('parse fail'))
+          onError(new Error('parse fail')),
       )
 
       const promise = ModelExporter.exportGLB(new THREE.Object3D(), 'out.glb')
@@ -214,7 +222,7 @@ describe('ModelExporter', () => {
       await ModelExporter.exportOBJ(
         new THREE.Object3D(),
         'out.obj',
-        'http://example.com/api/view?filename=src.obj'
+        'http://example.com/api/view?filename=src.obj',
       )
 
       expect(downloadBlob).toHaveBeenCalledWith('out.obj', blob)
@@ -253,7 +261,7 @@ describe('ModelExporter', () => {
       await ModelExporter.exportSTL(
         new THREE.Object3D(),
         'out.stl',
-        'http://example.com/api/view?filename=src.stl'
+        'http://example.com/api/view?filename=src.stl',
       )
 
       expect(downloadBlob).toHaveBeenCalledWith('out.stl', blob)
@@ -288,18 +296,18 @@ describe('ModelExporter', () => {
     it.for([
       {
         format: 'glb',
-        run: (model: THREE.Object3D) => ModelExporter.exportGLB(model)
+        run: (model: THREE.Object3D) => ModelExporter.exportGLB(model),
       },
       {
         format: 'fbx',
-        run: (model: THREE.Object3D) => ModelExporter.exportFBX(model)
-      }
+        run: (model: THREE.Object3D) => ModelExporter.exportFBX(model),
+      },
     ])(
       'serializes a converted $format with full resolution textures',
       async ({ run }) => {
         gltfParseMock.mockImplementation(
           (_model: unknown, onDone: (gltf: ArrayBuffer) => void) =>
-            onDone(new ArrayBuffer(8))
+            onDone(new ArrayBuffer(8)),
         )
         fbxParseAsyncMock.mockResolvedValue(new Uint8Array([1]))
         vi.mocked(withFullResolutionTextures).mockClear()
@@ -311,9 +319,9 @@ describe('ModelExporter', () => {
 
         expect(withFullResolutionTextures).toHaveBeenCalledWith(
           model,
-          expect.any(Function)
+          expect.any(Function),
         )
-      }
+      },
     )
 
     it('downloads a matching source file without decoding textures', async () => {
@@ -323,7 +331,7 @@ describe('ModelExporter', () => {
       await ModelExporter.exportGLB(
         new THREE.Object3D(),
         'out.glb',
-        'http://example.com/api/view?filename=src.glb'
+        'http://example.com/api/view?filename=src.glb',
       )
 
       expect(withFullResolutionTextures).not.toHaveBeenCalled()
@@ -339,7 +347,7 @@ describe('ModelExporter', () => {
       await ModelExporter.exportDirect(
         'http://example.com/api/view?filename=src.ply',
         'out.ply',
-        'ply'
+        'ply',
       )
 
       expect(downloadBlob).toHaveBeenCalledWith('out.ply', blob)
@@ -348,7 +356,7 @@ describe('ModelExporter', () => {
 
     it('throws when there is no source URL', async () => {
       await expect(
-        ModelExporter.exportDirect(null, 'out.spz', 'spz')
+        ModelExporter.exportDirect(null, 'out.spz', 'spz'),
       ).rejects.toThrow('No source file available to export as spz')
       expect(downloadBlob).not.toHaveBeenCalled()
     })
@@ -361,12 +369,12 @@ describe('ModelExporter', () => {
       { source: 'model.obj', scale: 100 },
       { source: 'model.stl', scale: 100 },
       { source: 'rigged.fbx', scale: 1 },
-      { source: 'RIGGED.FBX', scale: 1 }
+      { source: 'RIGGED.FBX', scale: 1 },
     ])('$source exports at unitScale $scale', ({ source, scale }) => {
       expect(
         ModelExporter.fbxUnitScaleFor(
-          `http://example.com/api/view?filename=${source}`
-        )
+          `http://example.com/api/view?filename=${source}`,
+        ),
       ).toBe(scale)
     })
 
@@ -384,7 +392,7 @@ describe('ModelExporter', () => {
       await ModelExporter.exportFBX(
         new THREE.Object3D(),
         'out.fbx',
-        'http://example.com/api/view?filename=src.fbx'
+        'http://example.com/api/view?filename=src.fbx',
       )
 
       expect(downloadBlob).toHaveBeenCalledWith('out.fbx', blob)
@@ -408,21 +416,21 @@ describe('ModelExporter', () => {
       { source: 'model.glb' },
       { source: 'model.obj' },
       { source: 'model.stl' },
-      { source: 'model.unknown' }
+      { source: 'model.unknown' },
     ])('scales $source to FBX centimetres', async ({ source }) => {
       fbxParseAsyncMock.mockResolvedValue(new Uint8Array([1]))
 
       const promise = ModelExporter.exportFBX(
         new THREE.Object3D(),
         'out.fbx',
-        `http://example.com/api/view?filename=${source}`
+        `http://example.com/api/view?filename=${source}`,
       )
       await vi.runAllTimersAsync()
       await promise
 
       expect(fbxParseAsyncMock).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ unitScale: 100 })
+        expect.objectContaining({ unitScale: 100 }),
       )
     })
 
@@ -435,7 +443,7 @@ describe('ModelExporter', () => {
 
       expect(fbxParseAsyncMock).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ unitScale: 100 })
+        expect.objectContaining({ unitScale: 100 }),
       )
     })
 

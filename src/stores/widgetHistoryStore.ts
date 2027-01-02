@@ -1,9 +1,8 @@
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cloneDeep, maxBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
-
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 export const WIDGET_HISTORY_LIMIT = 10
 
@@ -16,7 +15,7 @@ const NODE_HISTORY_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'lightinfo',
   'painter',
   'range',
-  'videoedit'
+  'videoedit',
 ])
 
 export function ownsNodeHistory(widget: { type?: string }): boolean {
@@ -94,7 +93,7 @@ const EMPTY_HISTORY: WidgetHistory = { past: [], future: [] }
 function recordStep(
   history: WidgetHistory,
   previous: unknown,
-  mergeKey: string | undefined
+  mergeKey: string | undefined,
 ): WidgetHistory {
   if (
     mergeKey !== undefined &&
@@ -107,8 +106,8 @@ function recordStep(
           ...history,
           past: [
             ...history.past.slice(0, -1),
-            { ...merged, order: nextHistoryOrder() }
-          ]
+            { ...merged, order: nextHistoryOrder() },
+          ],
         }
       : history
   }
@@ -116,13 +115,13 @@ function recordStep(
     ...history,
     past: [...history.past, storedStep(previous)].slice(-WIDGET_HISTORY_LIMIT),
     future: [],
-    mergeKey
+    mergeKey,
   }
 }
 
 export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
   const workflows = shallowReactive(
-    new Map<string, Map<WidgetId, WidgetHistory>>()
+    new Map<string, Map<WidgetId, WidgetHistory>>(),
   )
 
   const travelers = new Set<WidgetHistoryTraveler>()
@@ -138,7 +137,7 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
 
   function save(
     { rootGraphId, widgetId }: WidgetHistoryScope,
-    history: WidgetHistory
+    history: WidgetHistory,
   ) {
     const histories = new Map(workflows.get(rootGraphId))
     histories.set(widgetId, history)
@@ -148,14 +147,14 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
   function record(
     scope: WidgetHistoryScope,
     previous: unknown,
-    mergeKey?: string
+    mergeKey?: string,
   ): void {
     save(scope, recordStep(historyOf(scope), previous, mergeKey))
   }
 
   function undo(
     scope: WidgetHistoryScope,
-    current: unknown
+    current: unknown,
   ): HistoryStep | undefined {
     const history = historyOf(scope)
     const { past, future } = history
@@ -165,14 +164,14 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
       ...history,
       mergeKey: undefined,
       past: past.slice(0, -1),
-      future: [...future, storedStep(current)]
+      future: [...future, storedStep(current)],
     })
     return { value: snapshot(step.value) }
   }
 
   function redo(
     scope: WidgetHistoryScope,
-    current: unknown
+    current: unknown,
   ): HistoryStep | undefined {
     const history = historyOf(scope)
     const { past, future } = history
@@ -182,7 +181,7 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
       ...history,
       mergeKey: undefined,
       past: [...past, storedStep(current)],
-      future: future.slice(0, -1)
+      future: future.slice(0, -1),
     })
     return { value: snapshot(step.value) }
   }
@@ -197,7 +196,7 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
 
   function peek(
     scope: WidgetHistoryScope,
-    direction: HistoryDirection
+    direction: HistoryDirection,
   ): HistoryStep | undefined {
     const step = nextStep(scope, direction)
     return step ? { value: snapshot(step.value) } : undefined
@@ -222,7 +221,7 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
           ? [{ order: step.order, travel: () => traveler.travel(direction) }]
           : []
       }),
-      ({ order }) => order
+      ({ order }) => order,
     )
   }
 
@@ -236,12 +235,12 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
 
   function retainLive(
     rootGraphId: string,
-    liveWidgetIds: Pick<ReadonlySet<WidgetId>, 'has'>
+    liveWidgetIds: Pick<ReadonlySet<WidgetId>, 'has'>,
   ): void {
     const histories = workflows.get(rootGraphId)
     if (!histories) return
     const kept = new Map(
-      [...histories].filter(([widgetId]) => liveWidgetIds.has(widgetId))
+      [...histories].filter(([widgetId]) => liveWidgetIds.has(widgetId)),
     )
     if (kept.size === histories.size) return
     if (kept.size) workflows.set(rootGraphId, kept)
@@ -266,9 +265,9 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
       [...histories].flatMap(([widgetId, { past, future }]) =>
         [...past, ...future].map(({ value }) => ({
           scope: { rootGraphId, widgetId },
-          value
-        }))
-      )
+          value,
+        })),
+      ),
     )
   }
 
@@ -277,7 +276,7 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
     save(scope, {
       ...history,
       past: history.past.filter((step) => step.value !== value),
-      future: history.future.filter((step) => step.value !== value)
+      future: history.future.filter((step) => step.value !== value),
     })
   }
 
@@ -296,6 +295,6 @@ export const useWidgetHistoryStore = defineStore('widgetHistory', () => {
     forget,
     clearWorkflow,
     storedSteps,
-    dropStep
+    dropStep,
   }
 })

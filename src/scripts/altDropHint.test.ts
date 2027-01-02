@@ -41,8 +41,8 @@ describe('altDropHint', () => {
       expect.objectContaining({
         kind: 'info',
         title: t('toastMessages.altDropHint'),
-        duration: 6000
-      })
+        duration: 6000,
+      }),
     ])
   })
 

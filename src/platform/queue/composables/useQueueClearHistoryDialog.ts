@@ -11,12 +11,12 @@ export const useQueueClearHistoryDialog = () => {
       dialogComponentProps: {
         headless: true,
         closable: false,
-        dismissOnPointerDownOutside: true
-      }
+        dismissOnPointerDownOutside: true,
+      },
     })
   }
 
   return {
-    showQueueClearHistoryDialog
+    showQueueClearHistoryDialog,
   }
 }

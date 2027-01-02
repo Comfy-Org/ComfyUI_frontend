@@ -15,7 +15,7 @@ describe('useShortcutsTab', () => {
       setup() {
         tabs = useShortcutsTab()
         return () => null
-      }
+      },
     })
     render(Wrapper, {
       global: {
@@ -23,10 +23,10 @@ describe('useShortcutsTab', () => {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
     })
 
     expect(tabs).toEqual([
@@ -36,7 +36,7 @@ describe('useShortcutsTab', () => {
         titleKey: 'shortcuts.essentials',
         component: EssentialsPanel,
         type: 'vue',
-        targetPanel: 'shortcuts'
+        targetPanel: 'shortcuts',
       }),
       expect.objectContaining({
         id: 'shortcuts-view-controls',
@@ -44,8 +44,8 @@ describe('useShortcutsTab', () => {
         titleKey: 'shortcuts.viewControls',
         component: ViewControlsPanel,
         type: 'vue',
-        targetPanel: 'shortcuts'
-      })
+        targetPanel: 'shortcuts',
+      }),
     ])
   })
 })

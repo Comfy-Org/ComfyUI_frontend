@@ -1,6 +1,6 @@
 import type {
   Size2D,
-  CompactRect as Rect
+  CompactRect as Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { modeUniforms } from './modeCodes'
 import type {
@@ -8,7 +8,7 @@ import type {
   CompositeInput,
   CompositorInit,
   FBOHandle,
-  NodeTexture
+  NodeTexture,
 } from '#/compositor'
 import LAYER_BLEND_FRAG from './shaders/layerBlend.frag?raw'
 
@@ -194,7 +194,7 @@ interface Target extends Size2D {
 function compile(
   gl: WebGL2RenderingContext,
   type: number,
-  src: string
+  src: string,
 ): WebGLShader {
   const sh = gl.createShader(type)!
   gl.shaderSource(sh, src)
@@ -210,7 +210,7 @@ function compile(
 function link(
   gl: WebGL2RenderingContext,
   vs: WebGLShader,
-  fs: WebGLShader
+  fs: WebGLShader,
 ): WebGLProgram {
   const p = gl.createProgram()
   gl.attachShader(p, vs)
@@ -280,7 +280,7 @@ export function createWebGLCompositor(): Compositor {
       0,
       g.RGBA,
       g.HALF_FLOAT,
-      null
+      null,
     )
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR)
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR)
@@ -293,7 +293,7 @@ export function createWebGLCompositor(): Compositor {
       g.COLOR_ATTACHMENT0,
       g.TEXTURE_2D,
       tex,
-      0
+      0,
     )
     const complete =
       g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE
@@ -317,7 +317,7 @@ export function createWebGLCompositor(): Compositor {
 
   function resolveTexture(
     nt: NodeTexture,
-    temps: WebGLTexture[]
+    temps: WebGLTexture[],
   ): WebGLTexture {
     if (nt.source instanceof WebGLTexture) return nt.source
     if (nt.key) {
@@ -350,7 +350,7 @@ export function createWebGLCompositor(): Compositor {
   function partialUploadAll(
     tex: WebGLTexture,
     src: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
-    rects: Rect[]
+    rects: Rect[],
   ): boolean {
     let area = 0
     for (const r of rects) area += Math.max(0, r.w) * Math.max(0, r.h)
@@ -364,7 +364,7 @@ export function createWebGLCompositor(): Compositor {
   function partialUpload(
     tex: WebGLTexture,
     src: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
-    rect: Rect
+    rect: Rect,
   ): boolean {
     const g = gl!
     const x = Math.max(0, Math.floor(rect.x))
@@ -388,7 +388,7 @@ export function createWebGLCompositor(): Compositor {
       src.height - (y + h),
       g.RGBA,
       g.UNSIGNED_BYTE,
-      scratch2d
+      scratch2d,
     )
     g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false)
     return true
@@ -396,7 +396,7 @@ export function createWebGLCompositor(): Compositor {
 
   function uploadInto(
     tex: WebGLTexture,
-    src: HTMLCanvasElement | ImageBitmap | OffscreenCanvas
+    src: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
   ): void {
     const g = gl!
     g.bindTexture(g.TEXTURE_2D, tex)
@@ -417,7 +417,7 @@ export function createWebGLCompositor(): Compositor {
   }
 
   function uploadSource(
-    src: HTMLCanvasElement | ImageBitmap | OffscreenCanvas
+    src: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
   ): WebGLTexture {
     const g = gl!
     const tex = g.createTexture()
@@ -446,7 +446,7 @@ export function createWebGLCompositor(): Compositor {
         0,
         g.RGBA,
         g.UNSIGNED_BYTE,
-        new Uint8Array([0, 0, 0, 0])
+        new Uint8Array([0, 0, 0, 0]),
       )
     }
     return fallback
@@ -474,7 +474,7 @@ export function createWebGLCompositor(): Compositor {
       0,
       g.RGBA,
       g.UNSIGNED_BYTE,
-      lut
+      lut,
     )
     return lutTex
   }
@@ -513,7 +513,7 @@ export function createWebGLCompositor(): Compositor {
       const attributes: WebGLContextAttributes = {
         alpha: true,
         premultipliedAlpha: false,
-        preserveDrawingBuffer: true
+        preserveDrawingBuffer: true,
       }
       // Same call either way, but made per concrete type: through the union,
       // TypeScript 6 resolves getContext to the generic string overload and
@@ -541,7 +541,7 @@ export function createWebGLCompositor(): Compositor {
       blendProg = link(
         gl,
         vs,
-        compile(gl, gl.FRAGMENT_SHADER, LAYER_BLEND_FRAG)
+        compile(gl, gl.FRAGMENT_SHADER, LAYER_BLEND_FRAG),
       )
       presentProg = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, PRESENT_FRAG))
       copyProg = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, COPY_FRAG))
@@ -614,7 +614,7 @@ export function createWebGLCompositor(): Compositor {
     composite(
       inputs: CompositeInput[],
       target?: FBOHandle | null,
-      region?: Rect
+      region?: Rect,
     ): void {
       if (!ensureHealthy()) return
       if (!gl || !blendProg || !ping || !pong) return
@@ -654,7 +654,7 @@ export function createWebGLCompositor(): Compositor {
           g.activeTexture(g.TEXTURE2)
           g.bindTexture(
             g.TEXTURE_2D,
-            input.mask ? resolveTexture(input.mask, temps) : getFallback()
+            input.mask ? resolveTexture(input.mask, temps) : getFallback(),
           )
           g.uniform1i(loc(adjustProg, 'u_mask'), 2)
           g.uniform1i(loc(adjustProg, 'u_hasMask'), input.mask ? 1 : 0)
@@ -666,21 +666,21 @@ export function createWebGLCompositor(): Compositor {
             p[0] ?? 0,
             p[1] ?? 0,
             p[2] ?? 0,
-            p[3] ?? 0
+            p[3] ?? 0,
           )
           g.uniform4f(
             loc(adjustProg, 'u_p1'),
             p[4] ?? 0,
             p[5] ?? 0,
             p[6] ?? 0,
-            p[7] ?? 0
+            p[7] ?? 0,
           )
           g.uniform4f(
             loc(adjustProg, 'u_p2'),
             p[8] ?? 0,
             p[9] ?? 0,
             p[10] ?? 0,
-            p[11] ?? 0
+            p[11] ?? 0,
           )
           g.activeTexture(g.TEXTURE1)
           g.bindTexture(g.TEXTURE_2D, getLutTex(input.adjust.lut))
@@ -698,14 +698,14 @@ export function createWebGLCompositor(): Compositor {
           g.activeTexture(g.TEXTURE2)
           g.bindTexture(
             g.TEXTURE_2D,
-            input.mask ? resolveTexture(input.mask, temps) : getFallback()
+            input.mask ? resolveTexture(input.mask, temps) : getFallback(),
           )
           g.uniform1i(loc(blendProg, 'u_mask'), 2)
           g.uniform1i(loc(blendProg, 'u_hasMask'), input.mask ? 1 : 0)
 
           g.uniform1i(
             loc(blendProg, 'u_srgbLayer'),
-            input.texture.linear ? 0 : 1
+            input.texture.linear ? 0 : 1,
           )
           g.uniform1f(loc(blendProg, 'u_opacity'), input.opacity)
           const u = modeUniforms(input.mode)
@@ -764,7 +764,7 @@ export function createWebGLCompositor(): Compositor {
     },
 
     upload(
-      source: HTMLCanvasElement | ImageBitmap | OffscreenCanvas
+      source: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
     ): WebGLTexture {
       return uploadSource(source)
     },
@@ -795,7 +795,7 @@ export function createWebGLCompositor(): Compositor {
           clip.h,
           g.RGBA,
           g.UNSIGNED_BYTE,
-          px
+          px,
         )
         flipRows(px, clip.w, clip.h)
         return new ImageData(px, clip.w, clip.h)
@@ -815,8 +815,8 @@ export function createWebGLCompositor(): Compositor {
       return await new Promise<Blob>((res, rej) =>
         c.toBlob(
           (b) => (b ? res(b) : rej(new Error('toBlob failed'))),
-          'image/png'
-        )
+          'image/png',
+        ),
       )
     },
 
@@ -845,7 +845,7 @@ export function createWebGLCompositor(): Compositor {
       ping = pong = result = null
       lutTex = null
       fallback = blendProg = presentProg = copyProg = adjustProg = null
-    }
+    },
   }
 
   function presentToDefault(src: Target, clip?: Rect | null): void {

@@ -1,9 +1,9 @@
+import type { ModelFile } from '@comfyorg/assets-core/schema'
 import { debounce } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { ModelFile } from '@comfyorg/assets-core/schema'
 import { assetService } from '@/platform/assets/services/assetService'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -65,8 +65,8 @@ export class ComfyModelDef {
   has_loaded_metadata: boolean = false
   /** If true, a metadata load request has been triggered, but may or may not yet have finished loading */
   is_load_requested: boolean = false
-  /** A string full of auto-computed lowercase-only searchable text for this model */
-  searchable: string = ''
+  /** The text fields that model library search matches against */
+  searchable: string[] = []
 
   constructor(name: string, directory: string, pathIndex: number) {
     this.path_index = pathIndex
@@ -76,7 +76,7 @@ export class ComfyModelDef {
     if (this.simplified_file_name.endsWith('.safetensors')) {
       this.simplified_file_name = this.simplified_file_name.slice(
         0,
-        -'.safetensors'.length
+        -'.safetensors'.length,
       )
     }
     this.title = this.simplified_file_name
@@ -92,10 +92,8 @@ export class ComfyModelDef {
       this.author,
       this.description,
       this.trigger_phrase,
-      this.tags.join(', ')
+      ...this.tags,
     ]
-      .join('\n')
-      .toLowerCase()
   }
 
   /** Loads the model metadata from the server, filling in this object if data is available */
@@ -120,7 +118,7 @@ export class ComfyModelDef {
           'modelspec.title',
           'title',
           'display_name',
-          'name'
+          'name',
         ) || this.title
       this.architecture_id =
         _findInMetadata(metadata, 'modelspec.architecture', 'architecture') ||
@@ -137,7 +135,7 @@ export class ComfyModelDef {
         _findInMetadata(
           metadata,
           'modelspec.trigger_phrase',
-          'trigger_phrase'
+          'trigger_phrase',
         ) || ''
       this.image =
         _findInMetadata(
@@ -145,7 +143,7 @@ export class ComfyModelDef {
           'modelspec.thumbnail',
           'thumbnail',
           'image',
-          'icon'
+          'icon',
         ) || ''
       const tagsCommaSeparated =
         _findInMetadata(metadata, 'modelspec.tags', 'tags') || ''
@@ -161,7 +159,7 @@ export class ComfyModelDef {
 export enum ResourceState {
   Uninitialized,
   Loading,
-  Loaded
+  Loaded,
 }
 
 /**
@@ -193,7 +191,7 @@ const DEFAULT_MODEL_EXTENSIONS = [
   '.pth',
   '.safetensors',
   '.pkl',
-  '.sft'
+  '.sft',
 ]
 
 /**
@@ -213,7 +211,7 @@ function realExtensions(extensions: string[]): string[] {
  * so nothing that used to be hidden starts showing.
  */
 export function effectiveModelExtensions(
-  extensions: string[] | undefined
+  extensions: string[] | undefined,
 ): string[] {
   if (extensions && realExtensions(extensions).length > 0) return extensions
   return DEFAULT_MODEL_EXTENSIONS
@@ -225,7 +223,7 @@ export function effectiveModelExtensions(
  */
 export function matchesModelExtension(
   fileName: string,
-  extensions: string[]
+  extensions: string[],
 ): boolean {
   const real = realExtensions(extensions)
   if (real.length === 0) return true
@@ -241,7 +239,7 @@ export class ModelFolder {
   constructor(
     public directory: string,
     private getModelsFunc: (folder: string) => Promise<ModelFile[]>,
-    public readonly extensions: string[] = []
+    public readonly extensions: string[] = [],
   ) {}
 
   get key(): string {
@@ -263,7 +261,7 @@ export class ModelFolder {
         this.models[`${model.pathIndex}/${model.name}`] = new ComfyModelDef(
           model.name,
           this.directory,
-          model.pathIndex
+          model.pathIndex,
         )
       }
       this.state = ResourceState.Loaded
@@ -282,17 +280,17 @@ export const useModelStore = defineStore('models', () => {
   const { flags } = useFeatureFlags()
   const deploymentPick = isCloud ? useDeploymentPickStore() : undefined
   const useAssetModels = computed(
-    () => flags.assetsEnabled && !deploymentPick?.bootDeployment
+    () => flags.assetsEnabled && !deploymentPick?.bootDeployment,
   )
   const modelFolderNames = ref<string[]>([])
   const modelFolderByName = ref<Record<string, ModelFolder>>({})
   const modelFolders = computed<ModelFolder[]>(() =>
     modelFolderNames.value.map(
-      (folderName) => modelFolderByName.value[folderName]
-    )
+      (folderName) => modelFolderByName.value[folderName],
+    ),
   )
   const models = computed<ComfyModelDef[]>(() =>
-    modelFolders.value.flatMap((folder) => Object.values(folder.models))
+    modelFolders.value.flatMap((folder) => Object.values(folder.models)),
   )
   /**
    * Folders worth showing in the sidebar. Asset mode hides folders that
@@ -306,9 +304,9 @@ export const useModelStore = defineStore('models', () => {
       ? modelFolders.value.filter(
           (folder) =>
             folder.state !== ResourceState.Loaded ||
-            Object.keys(folder.models).length > 0
+            Object.keys(folder.models).length > 0,
         )
-      : modelFolders.value
+      : modelFolders.value,
   )
 
   function createGetModelsFunc(): (folder: string) => Promise<ModelFile[]> {
@@ -322,7 +320,7 @@ export const useModelStore = defineStore('models', () => {
       ? 'legacy-api'
       : flags.supportsModelTypeTags
         ? 'asset-model-type-tags'
-        : 'asset-legacy-tags'
+        : 'asset-legacy-tags',
   )
   let committedSource = modelSource.value
   let modelFoldersRequestId = 0
@@ -363,21 +361,21 @@ export const useModelStore = defineStore('models', () => {
         getModelsFunc,
         // Display filtering applies to the asset walk only; the legacy
         // listing keeps its historical server-side (global-set) filtering.
-        useAssetModels.value ? effectiveModelExtensions(folder.extensions) : []
+        useAssetModels.value ? effectiveModelExtensions(folder.extensions) : [],
       )
     }
     return {
       requestId,
       source: modelSource.value,
       names: resData.map((folder) => folder.name),
-      folders
+      folders,
     }
   }
 
   function commitModelFolders({
     names,
     folders,
-    source
+    source,
   }: PreparedModelFolders): void {
     modelFolderNames.value = names
     modelFolderByName.value = folders
@@ -393,7 +391,7 @@ export const useModelStore = defineStore('models', () => {
         .filter(
           (folder) =>
             folder.state !== ResourceState.Uninitialized &&
-            folder.directory in prepared.folders
+            folder.directory in prepared.folders,
         )
         .map((folder) => prepared.folders[folder.directory])
         .filter((folder) => folder.state === ResourceState.Uninitialized)
@@ -408,7 +406,7 @@ export const useModelStore = defineStore('models', () => {
   }
 
   async function getLoadedModelFolder(
-    folderName: string
+    folderName: string,
   ): Promise<ModelFolder | null> {
     modelDataConsumed = true
     const folder = Object.hasOwn(modelFolderByName.value, folderName)
@@ -459,7 +457,7 @@ export const useModelStore = defineStore('models', () => {
     const folder = new ModelFolder(
       folderName,
       createGetModelsFunc(),
-      priorFolder.extensions
+      priorFolder.extensions,
     )
     await folder.load()
     // A full reload may have rebuilt the folder structure while this folder
@@ -549,6 +547,6 @@ export const useModelStore = defineStore('models', () => {
     loadModels,
     getLoadedModelFolder,
     refreshModelFolder,
-    refresh
+    refresh,
   }
 })

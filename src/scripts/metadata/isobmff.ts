@@ -1,14 +1,15 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
+import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { ASCII, ComfyMetadataTags } from '@/types/metadataTypes'
 import type {
   ComfyMetadata,
-  IsobmffBoxContentRange
+  IsobmffBoxContentRange,
 } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
-import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const MAX_READ_BYTES = 64 * 1024 * 1024
@@ -22,19 +23,19 @@ const BOX_TYPES = {
   DATA: [0x64, 0x61, 0x74, 0x61],
   MOVIE: [0x6d, 0x6f, 0x6f, 0x76],
   // QuickTime/iTunes '©cmt' item, keyed by atom type rather than a keys index
-  COMMENT: [0xa9, 0x63, 0x6d, 0x74]
+  COMMENT: [0xa9, 0x63, 0x6d, 0x74],
 }
 const SIZES = {
   HEADER: 8,
   VERSION: 4,
   LOCALE: 4,
-  ITEM_MIN: 8
+  ITEM_MIN: 8,
 }
 
 const bufferMatchesBoxType = (
   data: Uint8Array,
   pos: number,
-  boxType: number[]
+  boxType: number[],
 ): boolean => {
   if (pos + 4 > data.length) return false
 
@@ -58,7 +59,7 @@ const findIsobmffBoxByType = (
   data: Uint8Array,
   startPos: number,
   endPos: number,
-  boxType: number[]
+  boxType: number[],
 ): IsobmffBoxContentRange => {
   for (let pos = startPos; pos < endPos - 8; pos++) {
     const size = readUint32(data, pos)
@@ -78,7 +79,7 @@ const findIsobmffBoxByType = (
 const extractJson = (
   data: Uint8Array,
   start: number,
-  end: number
+  end: number,
 ): ComfyWorkflowJSON | ComfyApiWorkflow | null => {
   let jsonStart = start
   while (jsonStart < end && data[jsonStart] !== ASCII.OPEN_BRACE) {
@@ -89,7 +90,7 @@ const extractJson = (
   try {
     const jsonText = new TextDecoder().decode(data.slice(jsonStart, end))
     return parseJsonWithNonFinite<ComfyWorkflowJSON | ComfyApiWorkflow>(
-      jsonText
+      jsonText,
     )
   } catch {
     return null
@@ -102,7 +103,7 @@ const readUtf8String = (data: Uint8Array, start: number, end: number): string =>
 const parseKeysBox = (
   data: Uint8Array,
   keysBoxStart: number,
-  keysBoxEnd: number
+  keysBoxEnd: number,
 ): Map<number, string> => {
   const keysMap = new Map<number, string>()
   let pos = keysBoxStart + 4 // Skip version/flags
@@ -132,7 +133,7 @@ const extractMetadataValueFromDataBox = (
   data: Uint8Array,
   dataBoxStart: number,
   dataBoxEnd: number,
-  keyName: string
+  keyName: string,
 ): ComfyWorkflowJSON | ComfyApiWorkflow | null => {
   const valueStart = dataBoxStart + SIZES.VERSION + SIZES.LOCALE
   if (valueStart >= dataBoxEnd) return null
@@ -152,7 +153,7 @@ const parseIlstItem = (
   itemStart: number,
   itemEnd: number,
   keysMap: Map<number, string>,
-  metadata: ComfyMetadata
+  metadata: ComfyMetadata,
 ) => {
   if (itemStart + SIZES.HEADER > itemEnd) return
 
@@ -168,14 +169,14 @@ const parseIlstItem = (
     data,
     itemStart + SIZES.HEADER,
     itemEnd,
-    BOX_TYPES.DATA
+    BOX_TYPES.DATA,
   )
   if (dataBox) {
     const value = extractMetadataValueFromDataBox(
       data,
       dataBox.start,
       dataBox.end,
-      keyName
+      keyName,
     )
     if (value !== null) {
       metadata[keyName.toLowerCase() as keyof ComfyMetadata] = value
@@ -187,13 +188,13 @@ const readCommentItem = (
   data: Uint8Array,
   itemStart: number,
   itemEnd: number,
-  metadata: ComfyMetadata
+  metadata: ComfyMetadata,
 ) => {
   const dataBox = findIsobmffBoxByType(
     data,
     itemStart + SIZES.HEADER,
     itemEnd,
-    BOX_TYPES.DATA
+    BOX_TYPES.DATA,
   )
   if (!dataBox) return
   const valueStart = dataBox.start + SIZES.VERSION + SIZES.LOCALE
@@ -206,7 +207,7 @@ const parseIlstBox = (
   ilstStart: number,
   ilstEnd: number,
   keysMap: Map<number, string>,
-  metadata: ComfyMetadata
+  metadata: ComfyMetadata,
 ) => {
   let pos = ilstStart
   while (pos < ilstEnd - SIZES.HEADER) {
@@ -223,7 +224,7 @@ const findUserDataBox = (data: Uint8Array): IsobmffBoxContentRange => {
     data,
     0,
     data.length,
-    BOX_TYPES.USER_DATA
+    BOX_TYPES.USER_DATA,
   )
   if (topLevelBox) return topLevelBox
 
@@ -233,7 +234,7 @@ const findUserDataBox = (data: Uint8Array): IsobmffBoxContentRange => {
     data,
     moovBox.start,
     moovBox.end,
-    BOX_TYPES.USER_DATA
+    BOX_TYPES.USER_DATA,
   )
 }
 
@@ -246,7 +247,7 @@ const parseIsobmffMetadata = (data: Uint8Array): ComfyMetadata => {
     data,
     userDataBox.start,
     userDataBox.end,
-    BOX_TYPES.META_DATA
+    BOX_TYPES.META_DATA,
   )
   if (!metaBox) return metadata
 
@@ -255,7 +256,7 @@ const parseIsobmffMetadata = (data: Uint8Array): ComfyMetadata => {
     data,
     metaContentStart,
     metaBox.end,
-    BOX_TYPES.KEYS
+    BOX_TYPES.KEYS,
   )
   // Files without a keys box (e.g. no `use_metadata_tags`) can still carry
   // classic ilst items such as '©cmt'.
@@ -267,7 +268,7 @@ const parseIsobmffMetadata = (data: Uint8Array): ComfyMetadata => {
     data,
     metaContentStart,
     metaBox.end,
-    BOX_TYPES.ITEM_LIST
+    BOX_TYPES.ITEM_LIST,
   )
   if (!ilstBox) return metadata
 
@@ -279,10 +280,10 @@ const parseIsobmffMetadata = (data: Uint8Array): ComfyMetadata => {
 const readFileRange = async (
   file: File,
   start: number,
-  end: number
+  end: number,
 ): Promise<Uint8Array | null> => {
   const buffer = await readFileAsArrayBuffer(
-    new File([file.slice(start, end)], file.name)
+    new File([file.slice(start, end)], file.name),
   )
   return buffer ? new Uint8Array(buffer) : null
 }
@@ -298,7 +299,7 @@ const readBoxSize = (header: Uint8Array): number | null => {
 }
 
 const findTopLevelMetadataBox = async (
-  file: File
+  file: File,
 ): Promise<IsobmffBoxContentRange> => {
   let movieBox: IsobmffBoxContentRange = null
   let pos = 0

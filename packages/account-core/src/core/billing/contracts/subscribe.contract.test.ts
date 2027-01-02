@@ -1,6 +1,6 @@
 import {
   zSubscribeRequest,
-  zSubscribeResponse
+  zSubscribeResponse,
 } from '@comfyorg/ingest-types/zod'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
@@ -11,13 +11,13 @@ type SubscribeResponseBody = z.input<typeof zSubscribeResponse>
 type SubscribeResponse = z.infer<typeof zSubscribeResponse>
 
 function subscribeRequest(
-  overrides: Partial<SubscribeRequestBody> = {}
+  overrides: Partial<SubscribeRequestBody> = {},
 ): SubscribeRequestBody {
   return { plan_slug: 'pro_monthly', ...overrides }
 }
 
 function subscribeResponse(
-  overrides: Partial<SubscribeResponseBody> = {}
+  overrides: Partial<SubscribeResponseBody> = {},
 ): SubscribeResponseBody {
   return { billing_op_id: 'op-1', status: 'subscribed', ...overrides }
 }
@@ -26,7 +26,7 @@ function subscribeResponse(
 const SUBSCRIBE_STATUSES = [
   'subscribed',
   'needs_payment_method',
-  'pending_payment'
+  'pending_payment',
 ] as const satisfies readonly SubscribeResponse['status'][]
 
 // Compile-time pins: a regen that moves these fails the package typecheck.
@@ -56,7 +56,7 @@ expectTypeOf<SubscribeResponse['payment_method_url']>().toEqualTypeOf<
 describe('subscribe contract', () => {
   it('accepts a request carrying only the plan slug', () => {
     expect(zSubscribeRequest.safeParse(subscribeRequest())).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
@@ -66,7 +66,7 @@ describe('subscribe contract', () => {
 
     expect(zSubscribeRequest.safeParse(rejected).success).toBe(false)
     expect(zSubscribeRequest.safeParse(accepted)).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
@@ -78,13 +78,13 @@ describe('subscribe contract', () => {
 
   it.for(SUBSCRIBE_STATUSES)('accepts the %s outcome', (status) => {
     expect(
-      zSubscribeResponse.safeParse(subscribeResponse({ status }))
+      zSubscribeResponse.safeParse(subscribeResponse({ status })),
     ).toMatchObject({ success: true })
   })
 
   it('leaves the hosted payment page optional, which the command reads as a missing url', () => {
     const parsed = zSubscribeResponse.safeParse(
-      subscribeResponse({ status: 'needs_payment_method' })
+      subscribeResponse({ status: 'needs_payment_method' }),
     )
 
     expect(parsed.success && parsed.data.payment_method_url).toBeUndefined()

@@ -12,7 +12,6 @@ export function useFeatureFlags() {
       hostedBillingWebEnabled: false,
       oauthConsentSwitchAccountEnabled: true,
       v1PaymentRecovery: true,
-      projectsEnabled: false
-    }
+    },
   }
 }

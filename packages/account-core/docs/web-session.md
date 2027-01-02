@@ -3,7 +3,7 @@
 Behind the `unified_web_session` flag, every Comfy site shares one sign-in:
 the host-only `__Host-comfy_session` cookie that ingest sets at `/api/auth/session`.
 The decision and its trade-offs are in
-[ADR-AUTH-SESSION-0037](../../../docs/adr/AUTH-SESSION-0037-shared-web-session-on-a-host-only-cookie.md).
+[ADR-AUTH-SESSION-shared-web-session-on-a-host-only-cookie](../../../docs/adr/AUTH-SESSION-shared-web-session-on-a-host-only-cookie.md).
 This package holds the parts every host reuses. Each host still decides when to
 start, and stays on its own sign-in while the flag is off.
 
@@ -81,16 +81,16 @@ A mint's 404 means the workspace is unknown, deleted, or not the user's; the
 server does not tell these apart, and the remedy is the same: drop the
 workspace. `httpStatus` (404) and `serverCode` still tell it from a 403.
 
-| Code                      | Source                                                            | Retryable |
-| ------------------------- | ----------------------------------------------------------------- | --------- |
-| `NO_SESSION`              | 401 with another code, or no live session at mint time            | no        |
-| `SESSION_EXPIRED`         | 401 `session_expired`                                             | no        |
-| `SESSION_REVOKED`         | 401 `session_revoked` or `TOKEN_REVOKED`                          | no        |
-| `CSRF_STALE`              | 403 `csrf_invalid`                                                | no        |
-| `WORKSPACE_ACCESS_DENIED` | 403 `workspace_access_denied`, or a mint's 404 `NOT_FOUND`        | no        |
-| `IDENTITY_CHANGED`        | The signed-in user differs from the one the call started for      | no        |
-| `SESSION_REQUEST_REFUSED` | Any other 4xx, or a 403 with another code                         | no        |
-| `SESSION_UNAVAILABLE`     | 429, 5xx, a network error, an abort or timeout, or an unread body | yes       |
+| Code                      | Source                                                                         | Retryable |
+| ------------------------- | ------------------------------------------------------------------------------ | --------- |
+| `NO_SESSION`              | 401 with another code, or no live session at mint time                         | no        |
+| `SESSION_EXPIRED`         | 401 `session_expired`                                                          | no        |
+| `SESSION_REVOKED`         | 401 `session_revoked` or `TOKEN_REVOKED`; session creation's `SESSION_REVOKED` | no        |
+| `CSRF_STALE`              | 403 `csrf_invalid`                                                             | no        |
+| `WORKSPACE_ACCESS_DENIED` | 403 `workspace_access_denied`, or a mint's 404 `NOT_FOUND`                     | no        |
+| `IDENTITY_CHANGED`        | The signed-in user differs from the one the call started for                   | no        |
+| `SESSION_REQUEST_REFUSED` | Any other 4xx, or a 403 with another code                                      | no        |
+| `SESSION_UNAVAILABLE`     | 429, 5xx, a network error, an abort or timeout, or an unread body              | yes       |
 
 ## Per app
 

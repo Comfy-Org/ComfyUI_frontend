@@ -1,9 +1,10 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
 
@@ -11,13 +12,13 @@ const resolveMock = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'),
   () => ({
-    resolveWidgetFromHostNode: resolveMock
-  })
+    resolveWidgetFromHostNode: resolveMock,
+  }),
 )
 
 const isDOMWidgetMock = vi.hoisted(() => vi.fn(() => true))
 vi.mock<unknown>(import('@/scripts/domWidget'), () => ({
-  isDOMWidget: isDOMWidgetMock
+  isDOMWidget: isDOMWidgetMock,
 }))
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -37,7 +38,7 @@ function addRootNode(): LGraphNode {
 
 function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
   resolveMock.mockImplementation((node) =>
-    node === host ? { node, widget: { element, name: 'dom' } } : undefined
+    node === host ? { node, widget: { element, name: 'dom' } } : undefined,
   )
 }
 
@@ -54,10 +55,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: host.id
-      }
+        nodeId: host.id,
+      },
     })
   }
 
@@ -80,10 +81,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: toNodeId('missing')
-      }
+        nodeId: toNodeId('missing'),
+      },
     })
 
     // oxlint-disable-next-line testing-library/no-node-access
@@ -106,10 +107,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: host.id
-      }
+        nodeId: host.id,
+      },
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -119,7 +120,7 @@ describe('WidgetDOM', () => {
   it('mounts the DOM widget of a root graph owner while the canvas shows a subgraph', () => {
     const owner = addRootNode()
     useCanvasStore().currentGraph = createTestSubgraph({
-      rootGraph: app.rootGraph
+      rootGraph: app.rootGraph,
     })
     const owned = document.createElement('div')
     owned.setAttribute('data-testid', 'owned-dom')
@@ -130,10 +131,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: owner.id
-      }
+        nodeId: owner.id,
+      },
     })
 
     expect(screen.getByTestId('owned-dom')).toBe(owned)

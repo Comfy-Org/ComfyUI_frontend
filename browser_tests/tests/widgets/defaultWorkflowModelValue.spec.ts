@@ -1,10 +1,10 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 
 const test = comfyPageFixture.extend({
@@ -16,8 +16,8 @@ const test = comfyPageFixture.extend({
           objectInfo,
           'CheckpointLoaderSimple',
           'ckpt_name',
-          ['another_checkpoint.safetensors']
-        )
+          ['another_checkpoint.safetensors'],
+        ),
     )
 
     try {
@@ -25,15 +25,15 @@ const test = comfyPageFixture.extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 test.describe('Default workflow model values', { tag: ['@widget'] }, () => {
   test('the default workflow keeps its checkpoint when the server lists only a different one', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const checkpointLoader = await comfyPage.nodeOps.getNodeRefByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     const checkpointWidget = await checkpointLoader.getWidgetByName('ckpt_name')
 

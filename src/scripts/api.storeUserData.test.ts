@@ -1,6 +1,6 @@
+import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
 import { describe, expect, it, vi } from 'vitest'
 
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 
 const { reportError } = await import('@comfyorg/telemetry/reportError')
@@ -10,7 +10,7 @@ describe('api.storeUserData', () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(Response.json({}))
 
     await expect(
-      api.storeUserData('workflows/My Workflow.json', { nodes: [] })
+      api.storeUserData('workflows/My Workflow.json', { nodes: [] }),
     ).resolves.toBeInstanceOf(Response)
 
     expect(reportError).not.toHaveBeenCalled()
@@ -25,7 +25,7 @@ describe('api.storeUserData', () => {
   // `context.file` for debugging a specific occurrence).
   it('reports status and write options on a non-200, without the file name in the message', async () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
-      new Response(null, { status: 405, statusText: 'Method Not Allowed' })
+      new Response(null, { status: 405, statusText: 'Method Not Allowed' }),
     )
 
     await expect(
@@ -36,16 +36,16 @@ describe('api.storeUserData', () => {
           overwrite: true,
           stringify: true,
           throwOnError: true,
-          full_info: false
-        }
-      )
+          full_info: false,
+        },
+      ),
     ).rejects.toThrow(
-      "Error storing user data file 'workflows/Unsaved Workflow.json': 405 Method Not Allowed"
+      "Error storing user data file 'workflows/Unsaved Workflow.json': 405 Method Not Allowed",
     )
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Error storing user data file: 405 Method Not Allowed'
+        message: 'Error storing user data file: 405 Method Not Allowed',
       }),
       {
         errorType: 'userdata_store_failure',
@@ -53,13 +53,13 @@ describe('api.storeUserData', () => {
         tags: {
           status: 405,
           overwrite: true,
-          full_info: false
+          full_info: false,
         },
         context: {
           file: 'workflows/Unsaved Workflow.json',
-          route: '/userdata/{file}?overwrite=true&full_info=false'
-        }
-      }
+          route: '/userdata/{file}?overwrite=true&full_info=false',
+        },
+      },
     )
   })
 
@@ -70,7 +70,7 @@ describe('api.storeUserData', () => {
     const fetchApiSpy = vi
       .spyOn(api, 'fetchApi')
       .mockResolvedValue(
-        new Response(null, { status: 500, statusText: 'Server Error' })
+        new Response(null, { status: 500, statusText: 'Server Error' }),
       )
 
     await expect(
@@ -78,52 +78,52 @@ describe('api.storeUserData', () => {
         'workflows/My Workflow.json',
         { nodes: [] },
         {
-          throwOnError: false
-        }
-      )
+          throwOnError: false,
+        },
+      ),
     ).resolves.toBeInstanceOf(Response)
 
     expect(fetchApiSpy).toHaveBeenCalledExactlyOnceWith(
       '/userdata/workflows%2FMy%20Workflow.json?overwrite=true&full_info=false',
-      expect.anything()
+      expect.anything(),
     )
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        tags: { status: 500, overwrite: true, full_info: false }
-      })
+        tags: { status: 500, overwrite: true, full_info: false },
+      }),
     )
   })
 
   it('still reports a non-200 when the caller opts out of throwing', async () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
-      new Response(null, { status: 409, statusText: 'Conflict' })
+      new Response(null, { status: 409, statusText: 'Conflict' }),
     )
 
     const resp = await api.storeUserData(
       'workflows/My Workflow.json',
       { nodes: [] },
-      { overwrite: false, throwOnError: false }
+      { overwrite: false, throwOnError: false },
     )
 
     expect(resp.status).toBe(409)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'userdata_store_failure' })
+      expect.objectContaining({ errorType: 'userdata_store_failure' }),
     )
   })
 
   it('throws UserDataExistsError without reporting when the caller handles a create-only conflict', async () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
-      new Response(null, { status: 409, statusText: 'Conflict' })
+      new Response(null, { status: 409, statusText: 'Conflict' }),
     )
 
     await expect(
       api.storeUserData(
         'workflows/My Workflow.json',
         { nodes: [] },
-        { overwrite: false, throwOnError: true, reportConflict: false }
-      )
+        { overwrite: false, throwOnError: true, reportConflict: false },
+      ),
     ).rejects.toBeInstanceOf(UserDataExistsError)
 
     expect(reportError).not.toHaveBeenCalled()
@@ -131,13 +131,13 @@ describe('api.storeUserData', () => {
 
   it('still reports a 409 on an overwrite write', async () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
-      new Response(null, { status: 409, statusText: 'Conflict' })
+      new Response(null, { status: 409, statusText: 'Conflict' }),
     )
 
     const write = api.storeUserData(
       'workflows/My Workflow.json',
       { nodes: [] },
-      { overwrite: true, throwOnError: true, reportConflict: false }
+      { overwrite: true, throwOnError: true, reportConflict: false },
     )
 
     await expect(write).rejects.toThrow('409 Conflict')

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { deriveSessionTitle } from '@/workbench/extensions/agent/utils/sessionTitle'
@@ -15,7 +14,7 @@ const {
   sessionId = null,
   chatKey,
   customTitle,
-  entries
+  entries,
 } = defineProps<{
   blocked?: boolean
   sessionId?: string | null
@@ -35,7 +34,7 @@ const { t } = useI18n()
 const activeChatKey = computed(() => chatKey ?? sessionId ?? '')
 const sessionTitle = computed(() => customTitle || deriveSessionTitle(entries))
 const displayTitle = computed(
-  () => sessionTitle.value || t('agent.newChatTitle')
+  () => sessionTitle.value || t('agent.newChatTitle'),
 )
 
 const renaming = ref(false)
@@ -51,7 +50,7 @@ watch(
     renaming.value = false
     renameChatKey = null
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 
 async function startRename(): Promise<void> {
@@ -102,15 +101,15 @@ const chatMenuItems = computed<MenuItem[]>(() => [
   {
     label: t('g.rename'),
     icon: 'icon-[lucide--pencil]',
-    command: startRename
+    command: startRename,
   },
   { separator: true },
   {
     label: t('g.delete'),
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
-    command: onDeleteChat
-  }
+    command: onDeleteChat,
+  },
 ])
 </script>
 
@@ -128,7 +127,7 @@ const chatMenuItems = computed<MenuItem[]>(() => [
       variant="muted-textonly"
       size="icon-sm"
       :aria-label="t('agent.showChatHistory')"
-      class="size-6 shrink-0 data-coach-hover:bg-accent"
+      class="shrink-0 data-coach-hover:bg-accent"
       @click="emit('openHistory')"
     >
       <i aria-hidden="true" class="icon-[lucide--history]" />
@@ -139,7 +138,7 @@ const chatMenuItems = computed<MenuItem[]>(() => [
         v-model="renameDraft"
         type="text"
         :aria-label="t('g.rename')"
-        class="h-6 flex-1 px-2 py-1 text-xs"
+        class="flex-1"
         @keydown="onRenameKeydown"
         @blur="commitRename"
       />
@@ -175,7 +174,7 @@ const chatMenuItems = computed<MenuItem[]>(() => [
             variant="muted-textonly"
             size="icon-sm"
             :aria-label="t('agent.chatOptions')"
-            class="size-6 shrink-0"
+            class="shrink-0"
           >
             <i aria-hidden="true" class="icon-[lucide--chevron-down] size-3" />
           </Button>

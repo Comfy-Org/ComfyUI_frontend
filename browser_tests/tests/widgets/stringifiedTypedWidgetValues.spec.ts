@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 
@@ -11,13 +11,13 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://linear.app/comfyorg/issue/PM-2173/templates-load-with-a-widget-type-bug-and-fail-validation-costing'
-    }
+        'https://linear.app/comfyorg/issue/PM-2173/templates-load-with-a-widget-type-bug-and-fail-validation-costing',
+    },
   },
   () => {
     test('load and queue with declared types', async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'widgets/stringified_typed_widget_values'
+        'widgets/stringified_typed_widget_values',
       )
 
       const latent = await comfyPage.nodeOps.getNodeRefById(5)
@@ -26,7 +26,7 @@ test.describe(
         width: await (await latent.getWidgetByName('width')).getValue(),
         height: await (await latent.getWidgetByName('height')).getValue(),
         steps: await (await sampler.getWidgetByName('steps')).getValue(),
-        cfg: await (await sampler.getWidgetByName('cfg')).getValue()
+        cfg: await (await sampler.getWidgetByName('cfg')).getValue(),
       }).toEqual({ width: 512, height: 768, steps: 20, cfg: 7.5 })
 
       let requestBody: unknown
@@ -34,16 +34,16 @@ test.describe(
       await execution.run({
         onPromptRequest: (body) => {
           requestBody = body
-        }
+        },
       })
 
       expect(requestBody).toMatchObject({
         prompt: {
           '5': { inputs: { width: 512, height: 768 } },
           '3': { inputs: { steps: 20, cfg: 7.5 } },
-          '10': { inputs: { boolean_input: false } }
-        }
+          '10': { inputs: { boolean_input: false } },
+        },
       })
     })
-  }
+  },
 )

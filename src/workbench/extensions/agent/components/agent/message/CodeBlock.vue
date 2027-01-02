@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { useClipboard, watchDebounced } from '@vueuse/core'
+import Button from '@comfyorg/design-system/button/Button'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import { cn } from '@comfyorg/tailwind-utils'
+import { watchDebounced } from '@vueuse/core'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
-import Button from '@comfyorg/design-system/button/Button'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 
 const { code, lang = 'text' } = defineProps<{
   code: string
@@ -14,30 +14,33 @@ const { code, lang = 'text' } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { copy, copied } = useClipboard({ copiedDuring: 2000, legacy: true })
+const { copied, copyToClipboard } = useCopyToClipboard({
+  copiedDuring: 2000,
+  showSuccessToast: false,
+})
 
 const highlighted = ref<string | null>(null)
 
 watchDebounced(
   () => [code, lang] as const,
   async ([currentCode, currentLang], _prev, onCleanup) => {
-    let cancelled = false
+    let canceled = false
     onCleanup(() => {
-      cancelled = true
+      canceled = true
     })
     try {
       const { codeToHtml } = await import('shiki')
       const html = await codeToHtml(currentCode, {
         lang: currentLang,
         theme: 'github-dark',
-        colorReplacements: { '#24292e': 'transparent' }
+        colorReplacements: { '#24292e': 'transparent' },
       })
-      if (!cancelled) highlighted.value = html
+      if (!canceled) highlighted.value = html
     } catch {
-      if (!cancelled) highlighted.value = null
+      if (!canceled) highlighted.value = null
     }
   },
-  { immediate: true, debounce: 100 }
+  { immediate: true, debounce: 100 },
 )
 </script>
 
@@ -56,15 +59,14 @@ watchDebounced(
         type="button"
         variant="outline"
         size="sm"
-        class="gap-1 font-mono"
-        @click="copy(code)"
+        @click="copyToClipboard(code)"
       >
         <i
           aria-hidden="true"
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />

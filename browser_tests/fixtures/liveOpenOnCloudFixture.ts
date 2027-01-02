@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
 import type { CloudWorkflowCompatibility } from '@comfyorg/ingest-types'
 import { zCloudCompatibility } from '@comfyorg/ingest-types/zod'
-import { z } from 'zod'
-
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { LoginButton } from '@e2e/fixtures/components/LoginButton'
 import { OpenOnCloudDialog } from '@e2e/fixtures/components/OpenOnCloudDialog'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { getLiveCloudCustomerOrigin } from '@e2e/fixtures/utils/liveCloudBillingConfig'
+import { expect } from '@playwright/test'
+import { z } from 'zod'
 
 const cloudOriginSchema = z
   .url()
@@ -17,7 +16,7 @@ const cloudOriginSchema = z
       url.protocol === 'https:' &&
       url.href === `${url.origin}/` &&
       /^(testcloud\.comfy\.org|stagingcloud\.comfy\.org|(?:fe-)?pr-\d+\.testenvs\.comfy\.org)$/.test(
-        url.hostname
+        url.hostname,
       )
     )
   }, 'OPEN_ON_CLOUD_URL must be a test, staging, or PR preview origin')
@@ -30,7 +29,7 @@ const liveOpenOnCloudFixture = base.extend<{
   baseURL: process.env.PLAYWRIGHT_TEST_URL,
   cloudOrigin: [
     process.env.OPEN_ON_CLOUD_URL?.replace(/\/$/, '') ?? '',
-    { option: true }
+    { option: true },
   ],
   liveNetworkOrigins: async ({ cloudOrigin }, use) => {
     await use([
@@ -47,7 +46,7 @@ const liveOpenOnCloudFixture = base.extend<{
       'https://www.gstatic.com',
       'https://fonts.googleapis.com',
       'https://fonts.gstatic.com',
-      'https://huggingface.co'
+      'https://huggingface.co',
     ])
   },
   comfyPage: async ({ page, request }, use) => {
@@ -56,7 +55,7 @@ const liveOpenOnCloudFixture = base.extend<{
     await comfyPage.waitForAppReady()
     const templates = page.getByRole('dialog', {
       name: 'Get Started with a Template',
-      exact: true
+      exact: true,
     })
     if (await templates.isVisible()) {
       await templates
@@ -65,7 +64,7 @@ const liveOpenOnCloudFixture = base.extend<{
     }
     await expect(comfyPage.canvas).toBeVisible()
     await use(comfyPage)
-  }
+  },
 })
 
 export const liveOpenOnCloudLoginFixture = liveOpenOnCloudFixture.extend<{
@@ -76,14 +75,14 @@ export const liveOpenOnCloudLoginFixture = liveOpenOnCloudFixture.extend<{
     const password = process.env.CLOUD_ACCOUNT_PASSWORD
     if (!email || !password) {
       throw new Error(
-        `Set CLOUD_ACCOUNT_EMAIL and CLOUD_ACCOUNT_PASSWORD for an onboarded Cloud account at ${cloudOrigin}. See docs/testing/open-on-cloud-e2e.md.`
+        `Set CLOUD_ACCOUNT_EMAIL and CLOUD_ACCOUNT_PASSWORD for an onboarded Cloud account at ${cloudOrigin}. See docs/testing/open-on-cloud-e2e.md.`,
       )
     }
     await use({ email, password })
   },
   liveNetworkOrigins: async ({ liveNetworkOrigins, cloudOrigin }, use) => {
     const customerOrigin = getLiveCloudCustomerOrigin(
-      cloudOriginSchema.parse(cloudOrigin)
+      cloudOriginSchema.parse(cloudOrigin),
     )
     await use([
       ...liveNetworkOrigins,
@@ -101,9 +100,9 @@ export const liveOpenOnCloudLoginFixture = liveOpenOnCloudFixture.extend<{
       'https://cdn.sy-d.io',
       'https://t.comfy.org',
       'https://o4507954455314432.ingest.us.sentry.io',
-      'https://cdp.customer.io'
+      'https://cdp.customer.io',
     ])
-  }
+  },
 })
 
 export const liveOpenOnCloudAcceptanceFixture = liveOpenOnCloudFixture.extend<{
@@ -124,13 +123,13 @@ export const liveOpenOnCloudAcceptanceFixture = liveOpenOnCloudFixture.extend<{
         page.waitForResponse(
           (response) =>
             response.url() === `${cloudOrigin}/api/cloud/compatibility` &&
-            response.request().method() === 'POST'
+            response.request().method() === 'POST',
         ),
-        actionbar.checkCloudCompatibility()
+        actionbar.checkCloudCompatibility(),
       ])
       expect(response.status()).toBe(200)
       expect(await response.serverAddr()).not.toBeNull()
       return zCloudCompatibility.parse(await response.json()).cloud
     })
-  }
+  },
 })

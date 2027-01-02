@@ -1,22 +1,22 @@
-import type { RectTarget } from '@/platform/onboarding/coachmarkRegistry'
 import type { Ref } from 'vue'
 
+import type { RectTarget } from '@/platform/onboarding/coachmarkRegistry'
 import {
   registerCoachmark,
-  unregisterCoachmark
+  unregisterCoachmark,
 } from '@/platform/onboarding/coachmarkRegistry'
 import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
 import type {
   CoachId,
   CoachStep,
-  TourResolution
+  TourResolution,
 } from '@/platform/onboarding/onboardingTours'
-import { useApp } from '@/scripts/appInstance'
-
 import { resolveTourRoles } from '@/renderer/extensions/firstRunTour/roles/resolveTourRoles'
 import type { ResolvedRoles } from '@/renderer/extensions/firstRunTour/roles/resolveTourRoles'
 import { sequenceBuilder } from '@/renderer/extensions/firstRunTour/roles/tourSequence'
 import type { TourStep } from '@/renderer/extensions/firstRunTour/roles/tourSequence'
+import { useApp } from '@/scripts/appInstance'
+
 import { frameNode } from './cameraFraming'
 import { canvasNodeTarget } from './canvasCoachTarget'
 
@@ -33,7 +33,7 @@ const COACH_ID: Record<TourStep['kind'], CoachId> = {
   upload: FIRST_RUN_COACH_IDS.source,
   prompt: FIRST_RUN_COACH_IDS.prompt,
   run: FIRST_RUN_COACH_IDS.runButton,
-  result: FIRST_RUN_COACH_IDS.sink
+  result: FIRST_RUN_COACH_IDS.sink,
 }
 
 /** Undoes the last registration; the tour holds one target set at a time. */
@@ -66,7 +66,7 @@ function tourShape({
   source,
   promptHost,
   sink,
-  mediaKind
+  mediaKind,
 }: ResolvedRoles): TourShape {
   if (!promptHost || !sink) return 'other'
   if (!source) return 't2i'
@@ -85,14 +85,14 @@ interface StepContext {
 function toCoachStep(
   step: TourStep,
   index: number,
-  { shape, runState }: StepContext
+  { shape, runState }: StepContext,
 ): CoachStep {
   const common = {
     kind: 'spotlight' as const,
     coachId: COACH_ID[step.kind],
     deferTarget: true,
     cursor: true,
-    interactive: step.kind !== 'result'
+    interactive: step.kind !== 'result',
   }
 
   if (step.kind === 'run')
@@ -102,7 +102,7 @@ function toCoachStep(
     ...common,
     placement: 'auto' as const,
     onEnter: (signal: AbortSignal) =>
-      frameNode(step.nodeId, signal, { glide: index > 0 })
+      frameNode(step.nodeId, signal, { glide: index > 0 }),
   }
 
   // The run outlives the step that starts it, so Result is where it reports.
@@ -113,7 +113,7 @@ function toCoachStep(
         if (runState.value === 'generating') return 'result.generating'
         if (runState.value === 'failed') return 'result.failed'
         return `result.${step.mediaKind}`
-      }
+      },
     }
 
   return { ...framed, name: `${step.kind}.${shape}` }
@@ -127,7 +127,7 @@ function toCoachStep(
  */
 export async function firstRunTourSteps(
   templateId: string | undefined,
-  runState: Readonly<Ref<RunState>>
+  runState: Readonly<Ref<RunState>>,
 ): Promise<TourResolution> {
   releaseFirstRunTargets()
   const graph = useApp().rootGraphOrUndefined
@@ -142,6 +142,6 @@ export async function firstRunTourSteps(
   registerCanvasTargets(sequence)
   const context: StepContext = { shape: tourShape(roles), runState }
   return {
-    steps: sequence.map((step, index) => toCoachStep(step, index, context))
+    steps: sequence.map((step, index) => toCoachStep(step, index, context)),
   }
 }

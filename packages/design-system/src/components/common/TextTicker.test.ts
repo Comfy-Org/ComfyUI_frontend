@@ -1,14 +1,14 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { nextTick } from 'vue'
+import { render, screen } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import TextTicker from './TextTicker.vue'
 
 function mockScrollWidth(el: HTMLElement, scrollWidth: number) {
   Object.defineProperty(el, 'scrollWidth', {
     value: scrollWidth,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -33,7 +33,7 @@ describe(TextTicker, () => {
 
   it('renders slot content', () => {
     const { unmount } = render(TextTicker, {
-      slots: { default: 'Hello World' }
+      slots: { default: 'Hello World' },
     })
     cleanup = unmount
     expect(screen.getByText('Hello World')).toBeInTheDocument()
@@ -42,7 +42,7 @@ describe(TextTicker, () => {
   it('scrolls on hover after delay', async () => {
     const { unmount } = render(TextTicker, {
       slots: { default: 'Very long text that overflows' },
-      props: { speed: 100 }
+      props: { speed: 100 },
     })
     cleanup = unmount
 
@@ -66,7 +66,7 @@ describe(TextTicker, () => {
   it('cancels delayed scroll on mouse leave before delay elapses', async () => {
     const { unmount } = render(TextTicker, {
       slots: { default: 'Very long text that overflows' },
-      props: { speed: 100 }
+      props: { speed: 100 },
     })
     cleanup = unmount
 
@@ -89,7 +89,7 @@ describe(TextTicker, () => {
   it('resets scroll position on mouse leave', async () => {
     const { unmount } = render(TextTicker, {
       slots: { default: 'Very long text that overflows' },
-      props: { speed: 100 }
+      props: { speed: 100 },
     })
     cleanup = unmount
 
@@ -113,7 +113,7 @@ describe(TextTicker, () => {
 
   it('does not scroll when content fits', async () => {
     const { unmount } = render(TextTicker, {
-      slots: { default: 'Short' }
+      slots: { default: 'Short' },
     })
     cleanup = unmount
 

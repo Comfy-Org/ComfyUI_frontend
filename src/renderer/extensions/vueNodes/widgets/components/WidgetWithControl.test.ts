@@ -1,20 +1,20 @@
-import { render, screen } from '@testing-library/vue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, markRaw, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import en from '@/locales/en/main.json'
 import { app } from '@/scripts/app'
-import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
+import { addControlledWidget } from './controlledWidgetFixture'
 import WidgetInputNumberGradientSlider from './WidgetInputNumberGradientSlider.vue'
 import WidgetInputNumberSlider from './WidgetInputNumberSlider.vue'
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
 import WidgetWithControl from './WidgetWithControl.vue'
-import { addControlledWidget } from './controlledWidgetFixture'
 
 vi.mock(import('@/scripts/app'))
 
@@ -22,7 +22,7 @@ const ValueControlButtonStub = defineComponent({
   name: 'ValueControlButton',
   props: { mode: { type: String, default: '' } },
   template:
-    '<button data-testid="control-button" :data-mode="mode">{{ mode }}</button>'
+    '<button data-testid="control-button" :data-mode="mode">{{ mode }}</button>',
 })
 
 const ValueControlPopoverStub = defineComponent({
@@ -36,14 +36,14 @@ const ValueControlPopoverStub = defineComponent({
         @click="$emit('update:modelValue', 'fixed')"
       >fixed</button>
     </div>
-  `
+  `,
 })
 
 const RenderedComponent = defineComponent({
   name: 'RenderedComponent',
   props: {
     widgetId: { type: String, required: true },
-    modelValue: { type: Number, default: 0 }
+    modelValue: { type: Number, default: 0 },
   },
   template: `
     <div
@@ -53,7 +53,7 @@ const RenderedComponent = defineComponent({
     >
       <slot name="between" />
     </div>
-  `
+  `,
 })
 
 const makeControlWidget = (mode: ControlOptions = 'randomize') => {
@@ -67,27 +67,27 @@ const mount = (widgetId: WidgetId, modelValue = 0) =>
     global: {
       stubs: {
         ValueControlButton: ValueControlButtonStub,
-        ValueControlPopover: ValueControlPopoverStub
-      }
+        ValueControlPopover: ValueControlPopoverStub,
+      },
     },
-    props: { widgetId, modelValue, component: markRaw(RenderedComponent) }
+    props: { widgetId, modelValue, component: markRaw(RenderedComponent) },
   })
 
 describe('WidgetWithControl', () => {
   it.for([
     { name: 'select', component: WidgetSelectDefault },
     { name: 'slider', component: WidgetInputNumberSlider },
-    { name: 'gradient slider', component: WidgetInputNumberGradientSlider }
+    { name: 'gradient slider', component: WidgetInputNumberGradientSlider },
   ])(
     'changes the generation mode for a unified $name',
     async ({ component }) => {
       const {
         graph,
         widgetId,
-        control: controlWidget
+        control: controlWidget,
       } = addControlledWidget({
         value: 1,
-        options: { values: [1, 2], min: 0, max: 10 }
+        options: { values: [1, 2], min: 0, max: 10 },
       })
       vi.mocked(app).rootGraph = graph
       const onNodePointer = vi.fn()
@@ -102,14 +102,14 @@ describe('WidgetWithControl', () => {
           >
             <WidgetWithControl :widget-id :component :model-value="1" />
           </div>
-        `
+        `,
       })
       render(Harness, {
         global: {
           plugins: [
-            createI18n({ legacy: false, locale: 'en', messages: { en } })
-          ]
-        }
+            createI18n({ legacy: false, locale: 'en', messages: { en } }),
+          ],
+        },
       })
       const user = userEvent.setup()
 
@@ -117,18 +117,18 @@ describe('WidgetWithControl', () => {
       await user.pointer([
         { target: control, keys: '[MouseLeft>]', coords: { x: 10, y: 10 } },
         { target: control, coords: { x: 30, y: 10 } },
-        { target: control, keys: '[/MouseLeft]' }
+        { target: control, keys: '[/MouseLeft]' },
       ])
       expect(onNodePointer).not.toHaveBeenCalled()
       await user.click(await screen.findByRole('radio', { name: /fixed/i }))
 
       expect(controlWidget.value).toBe('fixed')
-    }
+    },
   )
 
   it.for([
     { type: 'combo', mode: 'increment-wrap', offered: true },
-    { type: 'number', mode: 'increment', offered: false }
+    { type: 'number', mode: 'increment', offered: false },
   ] as const)(
     'offers increment-wrap only when a $type control lists it',
     async ({ type, mode, offered }) => {
@@ -136,35 +136,35 @@ describe('WidgetWithControl', () => {
         type,
         value: 'a',
         options: { values: ['a', 'b'] },
-        mode
+        mode,
       })
       vi.mocked(app).rootGraph = graph
       render(WidgetWithControl, {
         props: {
           widgetId,
           modelValue: 'a',
-          component: markRaw(WidgetSelectDefault)
+          component: markRaw(WidgetSelectDefault),
         },
         global: {
           plugins: [
-            createI18n({ legacy: false, locale: 'en', messages: { en } })
-          ]
-        }
+            createI18n({ legacy: false, locale: 'en', messages: { en } }),
+          ],
+        },
       })
       const user = userEvent.setup()
 
       await user.click(screen.getByTestId('value-control'))
       const wrapRadio = screen.queryByRole('radio', {
-        name: /increment and wrap/i
+        name: /increment and wrap/i,
       })
 
       expect(wrapRadio !== null).toBe(offered)
       expect(screen.getByRole('radio', { checked: true })).toHaveAttribute(
         'value',
-        mode
+        mode,
       )
       expect(control.value).toBe(mode)
-    }
+    },
   )
 
   it('renders the passed component with the widgetId and modelValue', () => {
@@ -179,7 +179,7 @@ describe('WidgetWithControl', () => {
     mount(makeControlWidget('increment').widgetId)
     expect(screen.getByTestId('control-button')).toHaveAttribute(
       'data-mode',
-      'increment'
+      'increment',
     )
   })
 
@@ -193,7 +193,7 @@ describe('WidgetWithControl', () => {
 
     expect(screen.getByTestId('control-button')).toHaveAttribute(
       'data-mode',
-      'decrement'
+      'decrement',
     )
     const user = userEvent.setup()
     await user.click(screen.getByTestId('control-button'))
@@ -201,7 +201,7 @@ describe('WidgetWithControl', () => {
     expect(control.value).toBe('fixed')
     expect(screen.getByTestId('control-button')).toHaveAttribute(
       'data-mode',
-      'fixed'
+      'fixed',
     )
   })
 
@@ -213,7 +213,7 @@ describe('WidgetWithControl', () => {
     await rerender({ widgetId: replacement.widgetId })
     expect(screen.getByTestId('control-button')).toHaveAttribute(
       'data-mode',
-      'increment'
+      'increment',
     )
     const user = userEvent.setup()
     await user.click(screen.getByTestId('control-button'))

@@ -10,7 +10,7 @@ const meta: Meta<
   title: 'Components/Spinner',
   component: Spinner,
   tags: ['autodocs'],
-  args: { 'aria-label': 'Loading' }
+  args: { 'aria-label': 'Loading' },
 }
 
 export default meta
@@ -25,6 +25,6 @@ export const Sizes: Story = {
         <Spinner class="size-4" aria-label="Loading" />
         <Spinner class="size-8" aria-label="Loading" />
         <Spinner class="size-12" aria-label="Loading" />
-      </div>`
-  })
+      </div>`,
+  }),
 }

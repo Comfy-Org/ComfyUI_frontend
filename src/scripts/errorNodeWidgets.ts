@@ -1,7 +1,8 @@
-import { useChainCallback } from '@/composables/functional/useChainCallback'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useBooleanWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBooleanWidget'
 import { useFloatWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useFloatWidget'
 import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useStringWidget'
@@ -23,25 +24,25 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
     widget = StringWidget(node, {
       type: 'STRING',
       name,
-      multiline: value.length > 20
+      multiline: value.length > 20,
     })
   } else if (typeof value === 'number') {
     widget = FloatWidget(node, {
       type: 'FLOAT',
       name,
-      default: value
+      default: value,
     })
   } else if (typeof value === 'boolean') {
     widget = BooleanWidget(node, {
       type: 'BOOLEAN',
       name,
-      default: value
+      default: value,
     })
   } else {
     widget = StringWidget(node, {
       type: 'STRING',
       name,
-      multiline: true
+      multiline: true,
     })
     widget.value = JSON.stringify(value)
     widget.label = 'UNKNOWN'
@@ -52,9 +53,9 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
   widget.label = 'UNKNOWN'
 }
 
-function addWidgetsFromSerialisedValues(
+function addWidgetsFromSerializedValues(
   this: LGraphNode,
-  info: ISerialisedNode
+  info: ISerialisedNode,
 ) {
   if (!this.has_errors || !info.widgets_values) return
 
@@ -76,6 +77,6 @@ export function installErrorNodeWidgets() {
   installed = true
   LGraphNode.prototype.onConfigure = useChainCallback(
     LGraphNode.prototype.onConfigure,
-    addWidgetsFromSerialisedValues
+    addWidgetsFromSerializedValues,
   )
 }

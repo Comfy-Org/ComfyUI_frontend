@@ -1,7 +1,7 @@
 import type {
   GraphOrSubgraph,
   LGraphNode,
-  LiteGraphGlobal
+  LiteGraphGlobal,
 } from '@comfyorg/graph-model/entityRegistry'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
@@ -47,7 +47,7 @@ export interface NodeConstructionCapability {
       registered: LiteGraphGlobal['registered_node_types'][string]
       title: string
       graph?: GraphOrSubgraph
-    }
+    },
   ) => NodeCreationRefusal | NodeConstructionPlan
   definitionFor: (node: LGraphNode) => NodeDefinition | undefined
 }
@@ -82,7 +82,7 @@ export function nodeDefinition(node: LGraphNode): NodeDefinition | undefined {
 
 function prepare(
   registry: Pick<LiteGraphGlobal, 'registered_node_types'>,
-  request: CreationRequest & { graph?: GraphOrSubgraph }
+  request: CreationRequest & { graph?: GraphOrSubgraph },
 ): NodeConstructionPreparation {
   const { type, options } = request
   const registered = Object.hasOwn(registry.registered_node_types, type)
@@ -98,7 +98,7 @@ function prepare(
         kind: 'ready' as const,
         construct: () => new registered(title),
         isCurrent: () => true,
-        cancel: () => {}
+        cancel: () => {},
       }
   if (plan.kind === 'refused') return plan
   const isCurrent = () =>
@@ -136,15 +136,15 @@ function prepare(
         kind: 'created',
         node,
         isCurrent,
-        cancelUnattachedSubscriptions: plan.cancel
+        cancelUnattachedSubscriptions: plan.cancel,
       }
-    }
+    },
   }
 }
 
 export function prepareNodeConstruction(
   registry: Pick<LiteGraphGlobal, 'registered_node_types'>,
-  request: CreationRequest & { graph: GraphOrSubgraph }
+  request: CreationRequest & { graph: GraphOrSubgraph },
 ): NodeConstructionPreparation {
   return prepare(registry, request)
 }
@@ -156,14 +156,14 @@ export function createLegacyNode(
   >,
   type: string,
   title?: string,
-  options?: CreateNodeOptions
+  options?: CreateNodeOptions,
 ): LGraphNode | null {
   const { targetGraph: graph, ...nodeOptions } = options ?? {}
   const prepared = prepare(registry, {
     type,
     title,
     graph,
-    options: nodeOptions
+    options: nodeOptions,
   })
   const result = prepared.kind === 'ready' ? prepared.construct() : prepared
   switch (result.kind) {

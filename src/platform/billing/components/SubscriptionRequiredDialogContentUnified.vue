@@ -1,10 +1,16 @@
 <template>
+  <PlatformPlansLinkDialog
+    v-if="signupPlansLink"
+    v-bind="signupPlansLink"
+    :on-close
+  />
   <div
+    v-else
     :class="
       cn(
         'relative flex h-full max-h-[90vh] max-w-[min(1280px,95vw)] flex-col gap-4 overflow-y-auto rounded-2xl border bg-secondary p-4 pt-6 shadow-2xl',
         checkoutStep === 'pricing' &&
-          'xl:min-h-[min(740px,90vh)] xl:w-[min(1280px,95vw)]'
+          'xl:min-h-[min(740px,90vh)] xl:w-[min(1280px,95vw)]',
       )
     "
   >
@@ -50,6 +56,7 @@
          confirm step and back. -->
     <UnifiedPricingTable
       v-show="checkoutStep === 'pricing'"
+      :visible="checkoutStep === 'pricing'"
       class="xl:flex-1"
       :initial-plan-mode="initialPlanMode"
       :is-loading="isLoadingPreview || isResubscribing"
@@ -72,6 +79,7 @@
         :is-loading="isPreviewLoading"
         :action-url="activeCheckoutActionUrl"
         :authentication-state
+        :reconciliation-operation-id="reconcilingSignupOperationId"
         :payment-cancelable
         :canceling-payment="isCancelingPayment"
         :cancel-payment-error
@@ -96,6 +104,7 @@
         :action-url="activeCheckoutActionUrl"
         :authentication-state
         :parked-checkout-recovery
+        :reconciliation-operation-id="reconcilingSignupOperationId"
         @add-credit-card="
           isTeamPreview ? handleTeamSubscribe() : handleAddCreditCard()
         "
@@ -116,19 +125,20 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import { isCloud } from '@/platform/distribution/types'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import type { SubscriptionCheckoutSelection } from '@/platform/billing/composables/types'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubscriptionCheckout'
+import { isCloud } from '@/platform/distribution/types'
 
 import CreditsLockedNotice from './CreditsLockedNotice.vue'
+import PlatformPlansLinkDialog from './PlatformPlansLinkDialog.vue'
 import SubscriptionAddPaymentPreviewWorkspace from './SubscriptionAddPaymentPreviewWorkspace.vue'
 import SubscriptionSuccessWorkspace from './SubscriptionSuccessWorkspace.vue'
 import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPreviewWorkspace.vue'
@@ -140,7 +150,8 @@ const {
   paymentIntentSource,
   creditsLocked,
   initialPlanMode,
-  initialCheckout
+  initialCheckout,
+  resumingCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -148,6 +159,7 @@ const {
   creditsLocked?: boolean
   initialPlanMode?: 'personal' | 'team'
   initialCheckout?: SubscriptionCheckoutSelection
+  resumingCheckout?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -158,6 +170,7 @@ const { paymentRecoveryLock } = usePaymentRecoveryDialog()
 
 const {
   checkoutStep,
+  signupPlansLink,
   isLoadingPreview,
   loadingTier,
   isSubscribing,
@@ -170,6 +183,7 @@ const {
   activeCheckoutActionUrl,
   authenticationState,
   parkedCheckoutRecovery,
+  reconcilingSignupOperationId,
   isPolling,
   paymentCancelable,
   isCancelingPayment,
@@ -184,21 +198,22 @@ const {
   handleAddCreditCard,
   handleConfirmTransition,
   handleTeamSubscribe,
-  handleResubscribe
+  handleResubscribe,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
-  rendersPastDueNotice: () => isCloud && paymentRecoveryLock.value === 'owner'
+  rendersPastDueNotice: () => isCloud && paymentRecoveryLock.value === 'owner',
+  resumingCheckout,
 })
 
 const isTeamPreview = computed(
   () =>
     previewVariant.value === 'team-new' ||
-    previewVariant.value === 'team-change'
+    previewVariant.value === 'team-change',
 )
 const isPreviewLoading = computed(
   () =>
     isSubscribing.value ||
     isPolling.value ||
-    (isTeamPreview.value && isLoadingPreview.value)
+    (isTeamPreview.value && isLoadingPreview.value),
 )
 
 onMounted(() => {

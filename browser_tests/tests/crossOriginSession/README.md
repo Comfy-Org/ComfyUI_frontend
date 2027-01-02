@@ -96,8 +96,8 @@ that the Firebase recorder saw the sign-in.
 
 ## Test ids
 
-Every other row is a definition-level `test.fixme` with no body, so it skips
-before any fixture runs. Its `blocked-by` annotation names the tickets and
+Each remaining placeholder uses `test.fixme` without a body and skips
+before any fixture runs. Each `blocked-by` annotation names the tickets and
 backend slices it waits for. Write the steps against the API contract in TDD
 section 9 and turn it into a `test` once the blockers are live on testcloud.
 Ids are stable; keep them.
@@ -105,8 +105,11 @@ Ids are stable; keep them.
 - `E2E-01`..`E2E-09`: the section 17 end-to-end rows, including flag off.
 - `FS-xx`: the failure sequences, numbered in TDD order. FS-03, FS-04, FS-05,
   FS-16 and FS-17 are backend-only and are not listed here.
-- `SS1`..`SS6`, `SO1`..`SO6`: the Milestone 2 billing-web handoff cases on the
+- `SS1`..`SS6`, `SO1`..`SO5`: the Milestone 2 billing-web handoff cases on the
   shared session.
+- [SO6](../../../apps/billing-web/e2e/entry.spec.ts) runs in billing-web Chromium CI.
+  It checks a malformed workspace link against a signed-out control with a mocked
+  Cloud session. It needs no testcloud account.
 
 Helpers: `tab.firebaseCalls` and `tab.sessionCalls` record requests per tab
 (`expectNone(label)` once the tab has settled), `tab.sockets.waitForSocket()` and

@@ -4,14 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { createBitmapCache } from './svgBitmapCache'
 
 function mockSvg(
-  overrides: Partial<{ complete: boolean; naturalWidth: number }> = {}
+  overrides: Partial<{ complete: boolean; naturalWidth: number }> = {},
 ) {
   const img = new Image()
   Object.defineProperty(img, 'complete', {
-    value: overrides.complete ?? true
+    value: overrides.complete ?? true,
   })
   Object.defineProperty(img, 'naturalWidth', {
-    value: overrides.naturalWidth ?? 16
+    value: overrides.naturalWidth ?? 16,
   })
   return img
 }
@@ -22,12 +22,12 @@ describe('createBitmapCache', () => {
     return vi
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockImplementation(
-        (() => returnValue) as typeof HTMLCanvasElement.prototype.getContext
+        (() => returnValue) as typeof HTMLCanvasElement.prototype.getContext,
       )
   }
 
   const stubContext = fromPartial<CanvasRenderingContext2D>({
-    drawImage: vi.fn()
+    drawImage: vi.fn(),
   })
 
   it('returns the SVG when image is not yet complete', () => {

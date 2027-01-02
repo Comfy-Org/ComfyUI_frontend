@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import HoverCard from '@comfyorg/design-system/hover-card/HoverCard'
 import HoverCardContent from '@comfyorg/design-system/hover-card/HoverCardContent'
 import HoverCardTrigger from '@comfyorg/design-system/hover-card/HoverCardTrigger'
+import { useI18n } from 'vue-i18n'
 
 const { description, unavailable = false } = defineProps<{
   description: string
@@ -20,7 +19,7 @@ const { t } = useI18n()
       side="top"
       align="start"
       :collision-padding="16"
-      class="w-62.5 max-w-[calc(100vw-2rem)] rounded-[10px] bg-background"
+      class="w-62.5 max-w-[calc(100vw-2rem)]"
     >
       <div
         role="tooltip"

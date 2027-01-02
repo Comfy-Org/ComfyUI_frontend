@@ -17,7 +17,7 @@ const {
   easingLeave = 'ease-in-out',
   opacityClosed = 0,
   opacityOpened = 1,
-  disable
+  disable,
 } = defineProps<Props>()
 
 const closed = '0px'
@@ -26,7 +26,7 @@ const isMounted = ref(false)
 onMounted(() => (isMounted.value = true))
 
 const animationDuration = computed(() =>
-  isMounted.value && !disable ? duration : 0
+  isMounted.value && !disable ? duration : 0,
 )
 
 interface initialStyle {
@@ -55,7 +55,7 @@ function getElementStyle(element: HTMLElement) {
     borderTopWidth: element.style.borderTopWidth,
     borderBottomWidth: element.style.borderBottomWidth,
     marginTop: element.style.marginTop,
-    marginBottom: element.style.marginBottom
+    marginBottom: element.style.marginBottom,
   }
 }
 
@@ -81,7 +81,7 @@ function animateTransition(
   initialStyle: initialStyle,
   done: () => void,
   keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
-  options?: number | KeyframeAnimationOptions
+  options?: number | KeyframeAnimationOptions,
 ) {
   const animation = element.animate(keyframes, options)
   element.style.height = initialStyle.height
@@ -101,7 +101,7 @@ function getEnterKeyframes(height: string, initialStyle: initialStyle) {
       borderTopWidth: closed,
       borderBottomWidth: closed,
       marginTop: closed,
-      marginBottom: closed
+      marginBottom: closed,
     },
     {
       height,
@@ -111,8 +111,8 @@ function getEnterKeyframes(height: string, initialStyle: initialStyle) {
       borderTopWidth: initialStyle.borderTopWidth,
       borderBottomWidth: initialStyle.borderBottomWidth,
       marginTop: initialStyle.marginTop,
-      marginBottom: initialStyle.marginBottom
-    }
+      marginBottom: initialStyle.marginBottom,
+    },
   ]
 }
 

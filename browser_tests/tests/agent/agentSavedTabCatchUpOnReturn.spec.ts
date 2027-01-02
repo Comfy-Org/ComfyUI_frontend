@@ -1,10 +1,8 @@
-import { expect } from '@playwright/test'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
 import type { WorkflowListResponse } from '@comfyorg/ingest-types'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 // https://github.com/Comfy-Org/cloud/issues/21455#issuecomment-7403462366
 // Production sequence: the user saves workflow A, sends the first Agent turn
@@ -31,14 +29,14 @@ const TAB_B = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['Second imported workflow']
-    }
+      widgets_values: ['Second imported workflow'],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: { ds: { scale: 1, offset: [0, 0] } },
-  version: 0.4
+  version: 0.4,
 } satisfies ComfyWorkflowJSON
 
 test.describe(
@@ -51,8 +49,8 @@ test.describe(
       { delivery: 'reached the page live', withholdGraphOpsFrames: false },
       {
         delivery: 'were held by the host for the unsubscribed tab',
-        withholdGraphOpsFrames: true
-      }
+        withholdGraphOpsFrames: true,
+      },
     ])
       for (const saveB of [false, true])
         test(
@@ -73,7 +71,7 @@ test.describe(
                 created_at: '2026-12-03T22:29:33Z',
                 updated_at: '2026-12-03T22:29:33Z',
                 created_by: 'test-user-e2e',
-                latest_version: 1
+                latest_version: 1,
               })
 
             await test.step('user saves workflow A', async () => {
@@ -86,10 +84,10 @@ test.describe(
                       has_more: false,
                       limit: 100,
                       offset: 0,
-                      total: savedWorkflows.length
-                    }
-                  } satisfies WorkflowListResponse)
-                )
+                      total: savedWorkflows.length,
+                    },
+                  } satisfies WorkflowListResponse),
+                ),
               )
               listSaved(workflow.id, TAB_A_NAME)
               await topbar.saveWorkflowAs(TAB_A_NAME)
@@ -108,7 +106,7 @@ test.describe(
                     async ({ json, name }) => {
                       await window.app!.loadGraphData(json, true, true, name)
                     },
-                    { json: TAB_B, name: TAB_B_NAME }
+                    { json: TAB_B, name: TAB_B_NAME },
                   )
                   await expect(tabs).toHaveCount(2)
                   await expect(topbar.getActiveTab()).toContainText(TAB_B_NAME)
@@ -116,21 +114,23 @@ test.describe(
                   agentConversation.serveWorkflow(TAB_B_ID, {
                     ...workflow.seed,
                     nodes: [],
-                    links: []
+                    links: [],
                   })
                   listSaved(TAB_B_ID, TAB_B_NAME)
                   await topbar.saveWorkflow(TAB_B_NAME)
                   await expect(
-                    topbar.getWorkflowTab(TAB_B_NAME).and(topbar.getActiveTab())
+                    topbar
+                      .getWorkflowTab(TAB_B_NAME)
+                      .and(topbar.getActiveTab()),
                   ).toBeVisible()
-                }
+                },
               })
               await agentConversation.waitForTurnComplete()
               await expect(topbar.getActiveTab()).toContainText(TAB_B_NAME)
               for (const id of addedIds)
                 await expect(
                   agentConversation.vueNodes.getNodeLocator(id),
-                  'the build on A must not land on the imported tab B'
+                  'the build on A must not land on the imported tab B',
                 ).toHaveCount(0)
             })
 
@@ -138,18 +138,18 @@ test.describe(
               const postsBeforeReturn = agentConversation.postedTurnCount()
               await topbar.getWorkflowTab(TAB_A_NAME).click()
               await expect(
-                topbar.getWorkflowTab(TAB_A_NAME).and(topbar.getActiveTab())
+                topbar.getWorkflowTab(TAB_A_NAME).and(topbar.getActiveTab()),
               ).toBeVisible()
               for (const id of addedIds)
                 await expect(
                   agentConversation.vueNodes.getNodeLocator(id),
                   'every node the Agent built on A while B was shown must be on A ' +
-                    'when the user returns, without another send'
+                    'when the user returns, without another send',
                 ).toHaveCount(1)
               await agentConversation.expectCanvasReplayed(0)
               expect(
                 agentConversation.postedTurnCount(),
-                'the catch-up must not depend on another message being sent'
+                'the catch-up must not depend on another message being sent',
               ).toBe(postsBeforeReturn)
               await testInfo.attach('client-doc-frames.json', {
                 body: JSON.stringify(
@@ -157,16 +157,16 @@ test.describe(
                     .clientDocFrames()
                     .map(({ type, workflowId }) => ({ type, workflowId })),
                   null,
-                  2
+                  2,
                 ),
-                contentType: 'application/json'
+                contentType: 'application/json',
               })
               await testInfo.attach('returned-to-saved-tab-a.png', {
                 body: await page.screenshot(),
-                contentType: 'image/png'
+                contentType: 'image/png',
               })
             })
-          }
+          },
         )
-  }
+  },
 )

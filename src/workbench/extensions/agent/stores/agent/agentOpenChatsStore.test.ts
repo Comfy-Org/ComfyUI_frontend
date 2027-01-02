@@ -56,7 +56,7 @@ describe('useAgentOpenChatsStore', () => {
 
     expect(chats.versionFor('wf-a')).toBeGreaterThan(versionBeforeReopen)
     expect(
-      chats.rememberIfCurrent('wf-a', 'th-late', versionBeforeReopen)
+      chats.rememberIfCurrent('wf-a', 'th-late', versionBeforeReopen),
     ).toBe(false)
     expect(chats.recall('wf-a')).toBe('th-0')
   })

@@ -1,18 +1,17 @@
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { agentTest } from '@e2e/fixtures/agentPanelFixture'
+import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect, mergeTests } from '@playwright/test'
 import type { Route } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { agentTest } from '@e2e/fixtures/agentPanelFixture'
-import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
-import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 // Story 33 of qa/user-story-test-matrix.md (in-app-agent-program):
 // "Agent refuses the tab I am looking at: 'no workflow selected'. Fresh or
@@ -43,8 +42,8 @@ const test = mergeTests(agentTest, workflowSelectionTest)
 const zDraftContent = z
   .object({
     nodes: z.array(
-      z.object({ id: z.union([z.string(), z.number()]) }).passthrough()
-    )
+      z.object({ id: z.union([z.string(), z.number()]) }).passthrough(),
+    ),
   })
   .passthrough()
 
@@ -59,11 +58,11 @@ test.describe(
 
     test('names the tab as selected-but-unbound and carries its canvas', async ({
       page,
-      workflowSelection
+      workflowSelection,
     }) => {
       test.setTimeout(30_000)
 
-      const posted: AgentPostMessageRequest[] = []
+      const posted: ParsedAgentPostMessageRequest[] = []
       // Registered from the test body so it resolves ahead of the selection
       // fixture's thread-list route, which would otherwise answer the POST
       // with a list instead of an accepted turn.
@@ -74,7 +73,7 @@ test.describe(
         const accepted: AgentTurnAccepted = {
           thread_id: '2f1d9c4a-6b3e-4a70-8c15-9d0e7f2a3b41',
           message_id: '5c7e1a2b-8d4f-4e93-a016-3b8c5d9e0f12',
-          workflow_id: 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f'
+          workflow_id: 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f',
         }
         return route.fulfill({ ...jsonRoute(accepted), status: 202 })
       })
@@ -94,7 +93,7 @@ test.describe(
         await page
           .getByRole('button', {
             name: enMessages.sideToolbar.newBlankWorkflow,
-            exact: true
+            exact: true,
           })
           .click()
         await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
@@ -115,7 +114,7 @@ test.describe(
 
       // What the user can point at on the tab they are looking at.
       const onScreenNodeIds = await page.evaluate(() =>
-        window.app!.graph.nodes.map((node) => String(node.id)).toSorted()
+        window.app!.graph.nodes.map((node) => String(node.id)).toSorted(),
       )
       expect(onScreenNodeIds).toEqual([addedId])
 
@@ -128,12 +127,12 @@ test.describe(
       await test.step('the turn says a tab is selected, it just has no id yet', () => {
         expect(
           posted[0].workflow_id ?? null,
-          'a tab the user never saved has no cloud workflow id to name'
+          'a tab the user never saved has no cloud workflow id to name',
         ).toBeNull()
         expect(posted[0].current_tab).toBeUndefined()
         expect(
           posted[0].current_tab_unbound,
-          'without this the server presents the turn as having no workflow selected'
+          'without this the server presents the turn as having no workflow selected',
         ).toBe(true)
       })
 
@@ -141,13 +140,13 @@ test.describe(
         const content = posted[0].draft?.content
         expect(
           content,
-          'an unbound target sent without its draft mints an empty workflow'
+          'an unbound target sent without its draft mints an empty workflow',
         ).toBeTruthy()
         const { nodes } = zDraftContent.parse(content)
         expect(nodes.map((node) => String(node.id)).toSorted()).toEqual(
-          onScreenNodeIds
+          onScreenNodeIds,
         )
       })
     })
-  }
+  },
 )

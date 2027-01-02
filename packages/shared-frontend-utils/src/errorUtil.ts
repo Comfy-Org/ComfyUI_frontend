@@ -11,8 +11,8 @@ export function toError(value: unknown): Error {
   if (typeof value === 'string') return new Error(value)
   if (value === undefined) return new Error('undefined')
   try {
-    const serialised = JSON.stringify(value)
-    return new Error(serialised)
+    const serialized = JSON.stringify(value)
+    return new Error(serialized)
   } catch {
     return new Error(String(value))
   }

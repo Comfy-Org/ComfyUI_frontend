@@ -13,7 +13,7 @@ export function isCurveData(value: unknown): value is CurveData {
         Array.isArray(p) &&
         p.length === 2 &&
         typeof p[0] === 'number' &&
-        typeof p[1] === 'number'
+        typeof p[1] === 'number',
     ) &&
     typeof v.interpolation === 'string' &&
     CURVE_INTERPOLATIONS.includes(v.interpolation as CurveInterpolation)
@@ -25,7 +25,7 @@ export function isCurveData(value: unknown): value is CurveData {
  * Returns a function that evaluates y for any x in [0, 1].
  */
 export function createLinearInterpolator(
-  points: CurvePoint[]
+  points: CurvePoint[],
 ): (x: number) => number {
   if (points.length === 0) return () => 0
   if (points.length === 1) return () => points[0][1]
@@ -59,7 +59,7 @@ export function createLinearInterpolator(
  */
 export function createInterpolator(
   points: CurvePoint[],
-  interpolation: CurveInterpolation
+  interpolation: CurveInterpolation,
 ): (x: number) => number {
   return interpolation === 'linear'
     ? createLinearInterpolator(points)
@@ -74,7 +74,7 @@ export function createInterpolator(
  * Returns a function that evaluates y for any x in [0, 1].
  */
 export function createMonotoneInterpolator(
-  points: CurvePoint[]
+  points: CurvePoint[],
 ): (x: number) => number {
   if (points.length === 0) return () => 0
   if (points.length === 1) return () => points[0][1]
@@ -152,7 +152,7 @@ export function createMonotoneInterpolator(
 
 export function curvesToLUT(
   points: CurvePoint[],
-  interpolation: CurveInterpolation = 'monotone_cubic'
+  interpolation: CurveInterpolation = 'monotone_cubic',
 ): Uint8Array {
   const lut = new Uint8Array(256)
   const interpolate = createInterpolator(points, interpolation)
@@ -168,7 +168,7 @@ export function curvesToLUT(
 
 export function curveDataToFloatLUT(
   curve: CurveData,
-  size: number = 256
+  size: number = 256,
 ): Float32Array {
   const lut = new Float32Array(size)
   const interpolate = createInterpolator(curve.points, curve.interpolation)

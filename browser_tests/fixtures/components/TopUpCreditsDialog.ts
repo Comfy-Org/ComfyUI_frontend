@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
 import type { BillingBalanceResponse } from '@comfyorg/ingest-types'
-
-import type { WorkspaceStore } from '@e2e/types/globals'
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
 import { APP_URL } from '@e2e/fixtures/utils/cloudAppSetup'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 export class TopUpCreditsDialog extends BaseDialog {
   readonly heading: Locator
@@ -33,18 +32,18 @@ export class TopUpCreditsDialog extends BaseDialog {
     super(
       page,
       page.getByRole('dialog').filter({
-        has: page.getByTestId('add-credits-dialog')
-      })
+        has: page.getByTestId('add-credits-dialog'),
+      }),
     )
     this.heading = this.root.getByRole('heading', { name: 'Add credits' })
     this.openedHeading = this.root.getByRole('heading', {
-      name: /Checkout opened in/
+      name: /Checkout opened in/,
     })
     this.blockedHeading = this.root.getByRole('heading', {
-      name: "Checkout didn't open"
+      name: "Checkout didn't open",
     })
     this.description = this.root.getByText(
-      "You don't have enough credits to run this workflow."
+      "You don't have enough credits to run this workflow.",
     )
     this.presets = this.root.getByRole('radiogroup', { name: 'Add credits' })
     this.preset10 = this.root.getByRole('radio', { name: '$10', exact: true })
@@ -52,7 +51,7 @@ export class TopUpCreditsDialog extends BaseDialog {
     this.preset50 = this.root.getByRole('radio', { name: '$50', exact: true })
     this.preset100 = this.root.getByRole('radio', {
       name: '$100',
-      exact: true
+      exact: true,
     })
     this.amountInput = this.root.getByTestId('add-credits-amount-input')
     this.amountError = this.root.getByTestId('add-credits-amount-error')
@@ -64,13 +63,13 @@ export class TopUpCreditsDialog extends BaseDialog {
     this.openedSummary = this.root.getByTestId('add-credits-opened-summary')
     this.negativeBalance = this.root.getByTestId('add-credits-negative-balance')
     this.verifyPaymentLink = this.root.getByRole('link', {
-      name: 'Verify payment'
+      name: 'Verify payment',
     })
     this.contactSupportLink = this.root.getByRole('link', {
-      name: 'Contact support'
+      name: 'Contact support',
     })
     this.autoTopUpCheckbox = this.root.getByRole('checkbox', {
-      name: /Turn on auto top-up/
+      name: /Turn on auto top-up/,
     })
   }
 
@@ -79,12 +78,27 @@ export class TopUpCreditsDialog extends BaseDialog {
     await expect(this.heading).toBeVisible({ timeout: 45_000 })
   }
 
-  async payAndReturn(checkoutUrl: string, balance: BillingBalanceResponse) {
+  async expectTaxClassificationRefusal() {
+    await expect(this.notice).toContainText(
+      "We can't determine this workspace's tax category",
+    )
+    await expect(
+      this.notice.getByRole('link', { name: 'message support' }),
+    ).toBeVisible()
+    await expect(this.continueButton).toBeDisabled()
+    await expect(this.openedHeading).toBeHidden()
+  }
+
+  async continueToCheckout(checkoutUrl: string) {
     const checkoutPage = this.page.context().waitForEvent('page')
     await this.continueButton.click()
     await expect(await checkoutPage).toHaveURL(checkoutUrl)
+  }
+
+  async payAndReturn(checkoutUrl: string, balance: BillingBalanceResponse) {
+    await this.continueToCheckout(checkoutUrl)
     await this.page.route('**/api/billing/balance', (route) =>
-      route.fulfill({ json: balance })
+      route.fulfill({ json: balance }),
     )
     await this.page.evaluate(() => window.dispatchEvent(new Event('focus')))
   }

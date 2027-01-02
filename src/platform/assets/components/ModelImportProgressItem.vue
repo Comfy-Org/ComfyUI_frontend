@@ -1,18 +1,18 @@
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
-import type { TaskId } from '@/platform/tasks/services/taskService'
 import type { AssetDownload } from '@/platform/assets/stores/assetDownloadStore'
-import { isDownloadCancelled } from '@/platform/assets/stores/assetDownloadStore'
-import { cn } from '@comfyorg/tailwind-utils'
+import { isDownloadCanceled } from '@/platform/assets/stores/assetDownloadStore'
+import type { TaskId } from '@/platform/tasks/services/taskService'
 
-const { job, isCancelling = false } = defineProps<{
+const { job, isCanceling = false } = defineProps<{
   job: AssetDownload
-  isCancelling?: boolean
+  isCanceling?: boolean
 }>()
 const emit = defineEmits<{ cancel: [taskId: TaskId] }>()
 
@@ -23,7 +23,7 @@ const isCompleted = computed(() => job.status === 'completed')
 const isFailed = computed(() => job.status === 'failed')
 const isRunning = computed(() => job.status === 'running')
 const isPending = computed(() => job.status === 'created')
-const isCancelled = computed(() => isDownloadCancelled(job.status))
+const isCanceled = computed(() => isDownloadCanceled(job.status))
 const isBuildModel = computed(() => job.source === 'build')
 const runningLabel = computed(() => {
   const step = job.buildStep
@@ -61,7 +61,7 @@ const runningLabel = computed(() => {
         </Badge>
       </template>
 
-      <template v-else-if="isCancelled">
+      <template v-else-if="isCanceled">
         <Badge variant="label" severity="secondary">
           {{ t('electronFileDownload.cancelled') }}
         </Badge>
@@ -82,7 +82,7 @@ const runningLabel = computed(() => {
         v-if="(isRunning || isPending) && !isBuildModel"
         variant="muted-textonly"
         size="sm"
-        :disabled="isCancelling"
+        :disabled="isCanceling"
         @click="emit('cancel', job.taskId)"
       >
         {{ t('electronFileDownload.cancel') }}

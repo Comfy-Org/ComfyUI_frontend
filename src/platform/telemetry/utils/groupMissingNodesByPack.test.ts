@@ -13,7 +13,7 @@ describe('groupMissingNodesByPack', () => {
     const missing: MissingNodeType[] = [
       { type: 'ImpactSampler', cnrId: 'impact-pack' },
       { type: 'ImpactDetailer', cnrId: 'impact-pack' },
-      { type: 'WASImageBlend', cnrId: 'was-node-suite' }
+      { type: 'WASImageBlend', cnrId: 'was-node-suite' },
     ]
 
     const result = groupMissingNodesByPack(missing)
@@ -23,39 +23,39 @@ describe('groupMissingNodesByPack', () => {
       expect.arrayContaining([
         {
           pack_id: 'impact-pack',
-          node_types: ['ImpactSampler', 'ImpactDetailer']
+          node_types: ['ImpactSampler', 'ImpactDetailer'],
         },
-        { pack_id: 'was-node-suite', node_types: ['WASImageBlend'] }
-      ])
+        { pack_id: 'was-node-suite', node_types: ['WASImageBlend'] },
+      ]),
     )
   })
 
   it('deduplicates the same node type within a pack', () => {
     const missing: MissingNodeType[] = [
       { type: 'ImpactSampler', cnrId: 'impact-pack' },
-      { type: 'ImpactSampler', cnrId: 'impact-pack' }
+      { type: 'ImpactSampler', cnrId: 'impact-pack' },
     ]
 
     expect(groupMissingNodesByPack(missing)).toEqual([
-      { pack_id: 'impact-pack', node_types: ['ImpactSampler'] }
+      { pack_id: 'impact-pack', node_types: ['ImpactSampler'] },
     ])
   })
 
   it('falls back to "unknown" for nodes without a cnrId', () => {
     const missing: MissingNodeType[] = [
       { type: 'MysteryNode' },
-      'LegacyStringNode'
+      'LegacyStringNode',
     ]
 
     expect(groupMissingNodesByPack(missing)).toEqual([
-      { pack_id: 'unknown', node_types: ['MysteryNode', 'LegacyStringNode'] }
+      { pack_id: 'unknown', node_types: ['MysteryNode', 'LegacyStringNode'] },
     ])
   })
 
   it('keeps "unknown" separate from identified packs', () => {
     const missing: MissingNodeType[] = [
       { type: 'ImpactSampler', cnrId: 'impact-pack' },
-      { type: 'MysteryNode' }
+      { type: 'MysteryNode' },
     ]
 
     const result = groupMissingNodesByPack(missing)
@@ -64,8 +64,8 @@ describe('groupMissingNodesByPack', () => {
     expect(result).toEqual(
       expect.arrayContaining([
         { pack_id: 'impact-pack', node_types: ['ImpactSampler'] },
-        { pack_id: 'unknown', node_types: ['MysteryNode'] }
-      ])
+        { pack_id: 'unknown', node_types: ['MysteryNode'] },
+      ]),
     )
   })
 })

@@ -4,7 +4,7 @@ export function installNodeCreatedObserver() {
     name: 'DevTools.NodeCreatedObserver',
     nodeCreated(node) {
       titles.push(node.title)
-    }
+    },
   })
   return titles
 }

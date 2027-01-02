@@ -1,7 +1,6 @@
-import type { Page } from '@playwright/test'
-
 import { AssetsHelper } from '@e2e/fixtures/helpers/AssetsHelper'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Page } from '@playwright/test'
 
 export const assetsStartupFixture = base.extend<{
   assetMocks: {
@@ -17,6 +16,6 @@ export const assetsStartupFixture = base.extend<{
       await use(assets)
       await assets.clearMocks()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

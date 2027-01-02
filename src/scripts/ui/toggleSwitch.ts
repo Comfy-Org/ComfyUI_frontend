@@ -24,17 +24,17 @@ interface ToggleSwitchOptions {
 export function toggleSwitch(
   name: string,
   items: (string | ToggleSwitchItem)[],
-  e?: ToggleSwitchOptions
+  e?: ToggleSwitchOptions,
 ) {
   const onChange = e?.onChange
   const switchItems: ResolvedToggleSwitchItem[] = items.map((item) =>
     typeof item === 'string'
       ? { text: item, value: item }
-      : { ...item, value: item.value ?? item.text }
+      : { ...item, value: item.value ?? item.text },
   )
   const initialIndex = Math.max(
     findLastIndex(switchItems, (item) => item.selected),
-    0
+    0,
   )
 
   let selectedIndex: number | undefined
@@ -45,7 +45,7 @@ export function toggleSwitch(
     }
     onChange?.({
       item: switchItems[index],
-      prev: selectedIndex == null ? undefined : switchItems[selectedIndex]
+      prev: selectedIndex == null ? undefined : switchItems[selectedIndex],
     })
     selectedIndex = index
     elements[selectedIndex].classList.add('comfy-toggle-selected')
@@ -56,7 +56,7 @@ export function toggleSwitch(
       'label',
       {
         textContent: item.text,
-        title: item.tooltip ?? ''
+        title: item.tooltip ?? '',
       },
       $el('input', {
         name,
@@ -65,9 +65,9 @@ export function toggleSwitch(
         checked: i === initialIndex,
         onchange: () => {
           updateSelected(i)
-        }
-      })
-    )
+        },
+      }),
+    ),
   )
 
   const container = $el('div.comfy-toggle-switch', elements)

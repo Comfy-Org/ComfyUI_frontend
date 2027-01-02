@@ -14,6 +14,6 @@ export function reloadFailedMedia(media: HTMLMediaElement) {
       if (media.src === src && media.currentTime === 0)
         media.currentTime = resumeAt
     },
-    { signal }
+    { signal },
   )
 }

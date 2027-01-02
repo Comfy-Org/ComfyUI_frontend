@@ -1,9 +1,10 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+
 import { refreshDownloadedTemplateInputBindings } from './refreshDownloadedTemplateInputBindings'
 
 function graphWith(node: LGraphNode, id: number): LGraph {
@@ -21,13 +22,13 @@ describe('refreshDownloadedTemplateInputBindings', () => {
     const candidate = fromPartial<MissingMediaCandidate>({
       nodeId: '7',
       widgetName: 'image',
-      name: 'subject.png'
+      name: 'subject.png',
     })
 
     refreshDownloadedTemplateInputBindings(
       graphWith(node, 7),
       [candidate, candidate],
-      new Set(['subject.png'])
+      new Set(['subject.png']),
     )
 
     expect(callback).toHaveBeenCalledOnce()
@@ -45,10 +46,10 @@ describe('refreshDownloadedTemplateInputBindings', () => {
         fromPartial<MissingMediaCandidate>({
           nodeId: '99',
           widgetName: 'image',
-          name: 'subject.png'
-        })
+          name: 'subject.png',
+        }),
       ],
-      new Set(['subject.png'])
+      new Set(['subject.png']),
     )
 
     expect(callback).not.toHaveBeenCalled()
@@ -65,10 +66,10 @@ describe('refreshDownloadedTemplateInputBindings', () => {
         fromPartial<MissingMediaCandidate>({
           nodeId: '1',
           widgetName: 'image',
-          name: 'subject.png'
-        })
+          name: 'subject.png',
+        }),
       ],
-      new Set(['subject.png'])
+      new Set(['subject.png']),
     )
 
     expect(callback).not.toHaveBeenCalled()

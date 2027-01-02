@@ -4,11 +4,11 @@ import {
   deriveBillingTabLoad,
   derivePlanRow,
   formatPlanDate,
-  planRowAction
+  planRowAction,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import type {
   PlanRowFacts,
-  PlanRowState
+  PlanRowState,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 
 const baseFacts: PlanRowFacts = {
@@ -21,7 +21,7 @@ const baseFacts: PlanRowFacts = {
   endDate: null,
   scheduledChange: null,
   freeRuns: null,
-  planKind: 'self_serve'
+  planKind: 'self_serve',
 }
 
 describe('derivePlanRow', () => {
@@ -33,22 +33,22 @@ describe('derivePlanRow', () => {
     {
       case: 'an activating plan',
       facts: { subscriptionState: 'activating' },
-      expected: { kind: 'activating', planName: 'Pro' }
+      expected: { kind: 'activating', planName: 'Pro' },
     },
     {
       case: 'an activating plan without a renewal date',
       facts: { subscriptionState: 'activating', renewalDate: null },
-      expected: { kind: 'activating', planName: 'Pro' }
+      expected: { kind: 'activating', planName: 'Pro' },
     },
     {
       case: 'an activating plan the server has paused',
       facts: { subscriptionState: 'activating', billingStatus: 'paused' },
-      expected: { kind: 'activating', planName: 'Pro' }
+      expected: { kind: 'activating', planName: 'Pro' },
     },
     {
       case: 'an activating response with no plan name',
       facts: { subscriptionState: 'activating', planName: null },
-      expected: { kind: 'unknown' }
+      expected: { kind: 'unknown' },
     },
     {
       case: 'a served active state after activating clears',
@@ -58,8 +58,8 @@ describe('derivePlanRow', () => {
         planName: 'Pro',
         cadence: 'monthly',
         nextInvoice: '2026-11-15T00:00:00Z',
-        scheduledChange: null
-      }
+        scheduledChange: null,
+      },
     },
     {
       case: 'an active monthly plan',
@@ -69,8 +69,8 @@ describe('derivePlanRow', () => {
         planName: 'Pro',
         cadence: 'monthly',
         nextInvoice: '2026-11-15T00:00:00Z',
-        scheduledChange: null
-      }
+        scheduledChange: null,
+      },
     },
     {
       case: 'an active yearly plan',
@@ -80,16 +80,16 @@ describe('derivePlanRow', () => {
         planName: 'Pro',
         cadence: 'yearly',
         nextInvoice: '2026-11-15T00:00:00Z',
-        scheduledChange: null
-      }
+        scheduledChange: null,
+      },
     },
     {
       case: 'an active plan with a scheduled change',
       facts: {
         scheduledChange: {
           planName: 'Standard',
-          effectiveAt: '2026-11-15T00:00:00Z'
-        }
+          effectiveAt: '2026-11-15T00:00:00Z',
+        },
       },
       expected: {
         kind: 'active',
@@ -98,22 +98,22 @@ describe('derivePlanRow', () => {
         nextInvoice: '2026-11-15T00:00:00Z',
         scheduledChange: {
           planName: 'Standard',
-          effectiveAt: '2026-11-15T00:00:00Z'
-        }
-      }
+          effectiveAt: '2026-11-15T00:00:00Z',
+        },
+      },
     },
     {
       case: 'a canceled plan with an end date',
       facts: {
         subscriptionStatus: 'canceled',
-        endDate: '2026-12-01T00:00:00Z'
+        endDate: '2026-12-01T00:00:00Z',
       },
       expected: {
         kind: 'ending',
         planName: 'Pro',
         cadence: 'monthly',
-        endsAt: '2026-12-01T00:00:00Z'
-      }
+        endsAt: '2026-12-01T00:00:00Z',
+      },
     },
     {
       case: 'an ended plan with an end date',
@@ -122,46 +122,46 @@ describe('derivePlanRow', () => {
         kind: 'ended',
         planName: 'Pro',
         cadence: 'monthly',
-        endedAt: '2026-09-01T00:00:00Z'
-      }
+        endedAt: '2026-09-01T00:00:00Z',
+      },
     },
     {
       case: 'no subscription status',
       facts: { subscriptionStatus: null },
-      expected: { kind: 'noPlan', freeRuns: null }
+      expected: { kind: 'noPlan', freeRuns: null },
     },
     {
       case: 'no subscription status with free runs',
       facts: {
         subscriptionStatus: null,
-        freeRuns: { remaining: 3, total: 5 }
+        freeRuns: { remaining: 3, total: 5 },
       },
-      expected: { kind: 'noPlan', freeRuns: { remaining: 3, total: 5 } }
+      expected: { kind: 'noPlan', freeRuns: { remaining: 3, total: 5 } },
     },
     {
       case: 'an unrecognised plan',
       facts: { planName: null },
-      expected: { kind: 'unknown' }
+      expected: { kind: 'unknown' },
     },
     {
       case: 'a paused subscription',
       facts: { billingStatus: 'paused' },
-      expected: { kind: 'paused', planName: 'Pro' }
+      expected: { kind: 'paused', planName: 'Pro' },
     },
     {
       case: 'an active plan without a renewal date',
       facts: { renewalDate: null },
-      expected: { kind: 'unknown' }
+      expected: { kind: 'unknown' },
     },
     {
       case: 'an active plan without a duration',
       facts: { duration: null },
-      expected: { kind: 'unknown' }
+      expected: { kind: 'unknown' },
     },
     {
       case: 'a canceled plan without an end date',
       facts: { subscriptionStatus: 'canceled' },
-      expected: { kind: 'unknown' }
+      expected: { kind: 'unknown' },
     },
     {
       case: 'an ended plan without an end date',
@@ -170,50 +170,50 @@ describe('derivePlanRow', () => {
         kind: 'ended',
         planName: 'Pro',
         cadence: 'monthly',
-        endedAt: null
-      }
+        endedAt: null,
+      },
     },
     {
       case: 'an ended plan with a served ended_at over cancel_at',
       facts: {
         subscriptionStatus: 'ended',
         endedAt: '2026-08-20T00:00:00Z',
-        endDate: '2026-09-01T00:00:00Z'
+        endDate: '2026-09-01T00:00:00Z',
       },
       expected: {
         kind: 'ended',
         planName: 'Pro',
         cadence: 'monthly',
-        endedAt: '2026-08-20T00:00:00Z'
-      }
+        endedAt: '2026-08-20T00:00:00Z',
+      },
     },
     {
       case: 'an ended plan whose ended_at is served as null',
       facts: {
         subscriptionStatus: 'ended',
         endedAt: null,
-        endDate: '2026-09-01T00:00:00Z'
+        endDate: '2026-09-01T00:00:00Z',
       },
       expected: {
         kind: 'ended',
         planName: 'Pro',
         cadence: 'monthly',
-        endedAt: null
-      }
+        endedAt: null,
+      },
     },
     {
       case: 'an ended subscription_state with no plan name',
       facts: {
         subscriptionState: 'ended',
         subscriptionStatus: null,
-        planName: null
+        planName: null,
       },
       expected: {
         kind: 'ended',
         planName: null,
         cadence: 'monthly',
-        endedAt: null
-      }
+        endedAt: null,
+      },
     },
     {
       case: 'a served ended subscription_state',
@@ -222,8 +222,8 @@ describe('derivePlanRow', () => {
         kind: 'ended',
         planName: 'Pro',
         cadence: 'monthly',
-        endedAt: null
-      }
+        endedAt: null,
+      },
     },
     {
       case: 'an active sales-managed plan with no served plan name',
@@ -232,8 +232,8 @@ describe('derivePlanRow', () => {
         kind: 'salesManaged',
         planName: null,
         cadence: null,
-        renewsAt: '2026-11-15T00:00:00Z'
-      }
+        renewsAt: '2026-11-15T00:00:00Z',
+      },
     },
     {
       case: 'an active sales-managed plan without a renewal date',
@@ -242,31 +242,31 @@ describe('derivePlanRow', () => {
         kind: 'salesManaged',
         planName: null,
         cadence: 'monthly',
-        renewsAt: null
-      }
+        renewsAt: null,
+      },
     },
     {
       case: 'a paused sales-managed plan with no served plan name',
       facts: {
         planKind: 'sales_managed',
         billingStatus: 'paused',
-        planName: null
+        planName: null,
       },
-      expected: { kind: 'unknown' }
+      expected: { kind: 'unknown' },
     },
     {
       case: 'a canceled sales-managed plan',
       facts: {
         planKind: 'sales_managed',
         subscriptionStatus: 'canceled',
-        endDate: '2026-12-01T00:00:00Z'
+        endDate: '2026-12-01T00:00:00Z',
       },
       expected: {
         kind: 'ending',
         planName: 'Pro',
         cadence: 'monthly',
-        endsAt: '2026-12-01T00:00:00Z'
-      }
+        endsAt: '2026-12-01T00:00:00Z',
+      },
     },
     {
       case: 'an ended sales-managed plan with no served plan name',
@@ -274,14 +274,14 @@ describe('derivePlanRow', () => {
         planKind: 'sales_managed',
         subscriptionStatus: 'ended',
         planName: null,
-        endDate: '2026-09-01T00:00:00Z'
+        endDate: '2026-09-01T00:00:00Z',
       },
       expected: {
         kind: 'ended',
         planName: null,
         cadence: 'monthly',
-        endedAt: '2026-09-01T00:00:00Z'
-      }
+        endedAt: '2026-09-01T00:00:00Z',
+      },
     },
     {
       case: 'an ended subscription_status with no plan name',
@@ -290,9 +290,9 @@ describe('derivePlanRow', () => {
         kind: 'ended',
         planName: null,
         cadence: null,
-        endedAt: null
-      }
-    }
+        endedAt: null,
+      },
+    },
   ])('maps $case', ({ facts, expected }) => {
     expect(derivePlanRow({ ...baseFacts, ...facts })).toEqual(expected)
   })
@@ -306,23 +306,23 @@ describe('planRowAction', () => {
       planName: 'Pro',
       cadence: 'monthly',
       nextInvoice: '2026-11-15T00:00:00Z',
-      scheduledChange: null
+      scheduledChange: null,
     },
     ending: {
       kind: 'ending',
       planName: 'Pro',
       cadence: 'monthly',
-      endsAt: '2026-12-01T00:00:00Z'
+      endsAt: '2026-12-01T00:00:00Z',
     },
     ended: {
       kind: 'ended',
       planName: 'Pro',
       cadence: 'monthly',
-      endedAt: '2026-09-01T00:00:00Z'
+      endedAt: '2026-09-01T00:00:00Z',
     },
     noPlan: { kind: 'noPlan', freeRuns: null },
     paused: { kind: 'paused', planName: 'Pro' },
-    unknown: { kind: 'unknown' }
+    unknown: { kind: 'unknown' },
   }
 
   it.for([
@@ -332,13 +332,13 @@ describe('planRowAction', () => {
     { state: 'unknown', expected: 'manage' },
     { state: 'noPlan', expected: 'subscribe' },
     { state: 'ended', expected: 'choosePlan' },
-    { state: 'ending', expected: 'manage' }
+    { state: 'ending', expected: 'manage' },
   ])('offers $expected for $state when granted', ({ state, expected }) => {
     expect(
       planRowAction(states[state], {
         canOpenPlans: true,
-        planKind: 'self_serve'
-      })
+        planKind: 'self_serve',
+      }),
     ).toBe(expected)
   })
 
@@ -346,9 +346,9 @@ describe('planRowAction', () => {
     'offers nothing for %s when not granted',
     (key) => {
       expect(
-        planRowAction(states[key], { canOpenPlans: false, planKind: null })
+        planRowAction(states[key], { canOpenPlans: false, planKind: null }),
       ).toBeNull()
-    }
+    },
   )
 
   it.for(Object.keys(states))(
@@ -357,10 +357,10 @@ describe('planRowAction', () => {
       expect(
         planRowAction(states[key], {
           canOpenPlans: false,
-          planKind: 'sales_managed'
-        })
+          planKind: 'sales_managed',
+        }),
       ).toBe('contactSales')
-    }
+    },
   )
 })
 
@@ -373,37 +373,37 @@ describe('deriveBillingTabLoad', () => {
     {
       case: 'billing and capabilities have loaded',
       facts: { billingInitialized: true, capabilitiesReady: true },
-      expected: 'ready'
+      expected: 'ready',
     },
     {
       case: 'billing has not loaded',
       facts: { billingInitialized: false, capabilitiesReady: true },
-      expected: 'loading'
+      expected: 'loading',
     },
     {
       case: 'capabilities have not loaded',
       facts: { billingInitialized: true, capabilitiesReady: false },
-      expected: 'loading'
+      expected: 'loading',
     },
     {
       case: 'billing failed',
       facts: { billingError: 'boom', capabilitiesReady: true },
-      expected: 'error'
+      expected: 'error',
     },
     {
       case: 'the workspace failed to load',
       facts: { workspaceLoadFailed: true },
-      expected: 'error'
+      expected: 'error',
     },
     {
       case: 'capabilities settled without a snapshot',
       facts: {
         billingInitialized: true,
         capabilitiesReady: true,
-        capabilitiesResolved: false
+        capabilitiesResolved: false,
       },
-      expected: 'error'
-    }
+      expected: 'error',
+    },
   ])('is $expected when $case', ({ facts, expected }) => {
     expect(
       deriveBillingTabLoad({
@@ -412,8 +412,8 @@ describe('deriveBillingTabLoad', () => {
         billingInitialized: false,
         capabilitiesReady: false,
         capabilitiesResolved: true,
-        ...facts
-      })
+        ...facts,
+      }),
     ).toBe(expected)
   })
 })
@@ -423,21 +423,21 @@ describe('formatPlanDate', () => {
     {
       case: 'omits the year on a monthly plan',
       cadence: 'monthly' as const,
-      expected: 'November 15'
+      expected: 'November 15',
     },
     {
       case: 'keeps the year on a yearly plan',
       cadence: 'yearly' as const,
-      expected: 'November 15, 2026'
+      expected: 'November 15, 2026',
     },
     {
       case: 'keeps the year when the cadence is unknown',
       cadence: null,
-      expected: 'November 15, 2026'
-    }
+      expected: 'November 15, 2026',
+    },
   ])('$case', ({ cadence, expected }) => {
     expect(formatPlanDate('2026-11-15T23:30:00Z', 'en-US', cadence)).toBe(
-      expected
+      expected,
     )
   })
 

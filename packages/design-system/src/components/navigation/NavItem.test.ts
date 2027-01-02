@@ -8,12 +8,12 @@ describe('NavItem', () => {
     render(NavItem, {
       props: { icon: 'icon-[lucide--keyboard]', onClick: () => {} },
       attrs: { 'data-nav-id': 'keybinding' },
-      slots: { default: 'Keybinding' }
+      slots: { default: 'Keybinding' },
     })
 
     expect(screen.getByRole('button', { name: 'Keybinding' })).toHaveAttribute(
       'data-nav-id',
-      'keybinding'
+      'keybinding',
     )
   })
 })

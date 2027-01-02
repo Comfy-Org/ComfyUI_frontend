@@ -1,11 +1,11 @@
 import type {
   Bounds,
-  CompactSize
+  CompactSize,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   CompositorLayerEntry,
   CompositorBackgroundEntry,
-  CompositorLayerState
+  CompositorLayerState,
 } from './compositorTypes'
 export type { CompositorLayerState } from './compositorTypes'
 import { LAYER_MODES } from '#/mode'
@@ -17,7 +17,7 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 const DEFAULT_BACKGROUND_ENTRY: CompositorBackgroundEntry = {
   color: '#ffffff',
   opacity: 1,
-  visible: false
+  visible: false,
 }
 
 const LAYER_STATE_VERSION = 1
@@ -106,7 +106,7 @@ function parseEntry(value: unknown): CompositorLayerEntry | null {
     blend,
     transform: parsedTransform,
     flipH: parsedFlipH,
-    flipV: parsedFlipV
+    flipV: parsedFlipV,
   }
 }
 
@@ -117,7 +117,7 @@ function backgroundEntry(node: FillData): CompositorBackgroundEntry {
         ? node.fill.color
         : DEFAULT_BACKGROUND_ENTRY.color,
     opacity: node.opacity,
-    visible: node.visible
+    visible: node.visible,
   }
 }
 
@@ -126,10 +126,10 @@ export function extractLayerState(
   layers: readonly SceneNode[],
   layerFlips: (id: string) => { h: boolean; v: boolean },
   inputs?: string[],
-  inputOrder?: readonly string[]
+  inputOrder?: readonly string[],
 ): CompositorLayerState {
   const background = layers.find(
-    (node): node is FillData => node.kind === 'fill'
+    (node): node is FillData => node.kind === 'fill',
   )
   const imageNodes = layers.filter((node) => node.kind !== 'fill')
   const orderIds = inputOrder ?? imageNodes.map((node) => node.id)
@@ -147,7 +147,7 @@ export function extractLayerState(
       blend: node.mode.blend,
       transform: { ...node.transform },
       flipH: flips.h,
-      flipV: flips.v
+      flipV: flips.v,
     }
     order.push(index)
   }
@@ -160,7 +160,7 @@ export function extractLayerState(
     ...(inputs ? { inputs } : {}),
     ...(background ? { background: backgroundEntry(background) } : {}),
     ...(identityOrder ? {} : { order }),
-    layers: entries
+    layers: entries,
   }
 }
 
@@ -171,7 +171,7 @@ function parseCanvasSize(value: unknown): CompactSize | undefined {
 }
 
 function parseBackground(
-  value: unknown
+  value: unknown,
 ): CompositorBackgroundEntry | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const { color, opacity, visible } = value as Record<string, unknown>
@@ -184,7 +184,7 @@ function parseBackground(
       ? Math.max(0, Math.min(1, opacity))
       : DEFAULT_BACKGROUND_ENTRY.opacity,
     visible:
-      typeof visible === 'boolean' ? visible : DEFAULT_BACKGROUND_ENTRY.visible
+      typeof visible === 'boolean' ? visible : DEFAULT_BACKGROUND_ENTRY.visible,
   }
 }
 
@@ -198,7 +198,7 @@ function parseOrder(value: unknown, layerCount: number): number[] | undefined {
         typeof item === 'number' &&
         Number.isInteger(item) &&
         item >= 0 &&
-        item < layerCount
+        item < layerCount,
     )
   )
     return undefined
@@ -243,13 +243,13 @@ export function parseLayerState(value: unknown): CompositorLayerState | null {
     ...(parsedInputs ? { inputs: parsedInputs } : {}),
     ...(parsedBackground ? { background: parsedBackground } : {}),
     ...(parsedOrder ? { order: parsedOrder } : {}),
-    layers: parsedLayers
+    layers: parsedLayers,
   }
 }
 
 export function layerStateInputsMatch(
   saved: readonly string[] | undefined,
-  current: readonly string[] | undefined
+  current: readonly string[] | undefined,
 ): boolean {
   if (!saved || !current) return false
   return (
@@ -260,7 +260,7 @@ export function layerStateInputsMatch(
 
 function bboxLayerState(
   bboxes: ReadonlyArray<CompositorBBox | null> | undefined,
-  canvas?: CompactSize
+  canvas?: CompactSize,
 ): CompositorLayerStateInit | null {
   if (!bboxes?.some((bbox) => bbox !== null)) return null
   const canvasSize = parseCanvasSize(canvas)
@@ -284,11 +284,11 @@ function bboxLayerState(
               y: bbox.y,
               w: bbox.width,
               h: bbox.height,
-              rotation: isFiniteNumber(bbox.rotation) ? bbox.rotation : 0
-            }
+              rotation: isFiniteNumber(bbox.rotation) ? bbox.rotation : 0,
+            },
           }
-        : null
-    )
+        : null,
+    ),
   }
 }
 
@@ -296,7 +296,7 @@ export function resolveInitialLayerState(
   savedState: CompositorLayerState | null,
   currentInputs: readonly string[] | undefined,
   bboxes: ReadonlyArray<CompositorBBox | null> | undefined,
-  canvas?: CompactSize
+  canvas?: CompactSize,
 ): CompositorLayerStateInit | null {
   if (savedState && layerStateInputsMatch(savedState.inputs, currentInputs))
     return savedState
@@ -306,7 +306,7 @@ export function resolveInitialLayerState(
 export function applyLayerState(
   state: CompositorLayerStateInit,
   layers: ReadonlyArray<{ id: string; visible: boolean }>,
-  ops: CompositorLayerOps
+  ops: CompositorLayerOps,
 ): void {
   if (state.canvas) ops.setCanvasSize(state.canvas.w, state.canvas.h)
 

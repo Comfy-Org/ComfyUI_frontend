@@ -1,32 +1,31 @@
+import type { BillingResult } from '@comfyorg/account-core/billing'
+import { BillingAutoTopUpCard } from '@comfyorg/account-ui/billing'
+import type {
+  AutoReloadSettings,
+  SavedPaymentMethod,
+} from '@comfyorg/billing-core'
 import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
-import { render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type {
-  AutoReloadSettings,
-  SavedPaymentMethod
-} from '@comfyorg/billing-core'
-import type { BillingResult } from '@comfyorg/account-core/billing'
-import { BillingAutoTopUpCard } from '@comfyorg/account-ui/billing'
-import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { activateBillingScope } from '@/platform/billing/__tests__/activateBillingScope'
+import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   autoTopUpEnabledFact,
-  canManageAutoTopUpFact
+  canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-
-import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 import { useAutoTopUpCardSection } from './useAutoTopUpCardSection'
 
@@ -43,7 +42,7 @@ vi.mock<unknown>(import('@/platform/workspace/utils/platformLink'), () => ({
     const url = new URL(`https://platform.test${path}`)
     if (correlationId) url.searchParams.set('correlation_id', correlationId)
     return url.href
-  }
+  },
 }))
 
 const SETUP_HREF =
@@ -74,7 +73,7 @@ const configured: AutoReloadSettings = {
   spent_this_cycle_cents: 5000,
   status: 'on',
   target_credits: 6275,
-  threshold_credits: 1000
+  threshold_credits: 1000,
 }
 
 const notConfigured: AutoReloadSettings = {
@@ -87,7 +86,7 @@ const notConfigured: AutoReloadSettings = {
   spent_this_cycle_cents: 0,
   status: 'off',
   target_credits: null,
-  threshold_credits: null
+  threshold_credits: null,
 }
 
 const RULE = 'Tops up to 6,275 credits when below 1,000 credits.'
@@ -101,10 +100,10 @@ function i18nOptions() {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   }
 }
 
@@ -120,24 +119,24 @@ const AutoTopUpCard = {
         locale: 'en',
         actionHref: card.href.value,
         onAction: card.open,
-        onRetry: card.retry
+        onRetry: card.retry,
       })
-  }
+  },
 }
 
 function renderCard(
   settings: AutoReloadSettings,
-  setup: AutoTopUpSetup | null = null
+  setup: AutoTopUpSetup | null = null,
 ) {
   activateBillingScope('actor-a', 'workspace-a')
   vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue(settings)
   const setupRef = ref(setup)
   vi.mocked(useBillingCapabilities)().autoTopUpSetup = computed(
-    () => setupRef.value
+    () => setupRef.value,
   )
   return {
     setupRef,
-    ...render(AutoTopUpCard, i18nOptions())
+    ...render(AutoTopUpCard, i18nOptions()),
   }
 }
 
@@ -153,7 +152,7 @@ function trackedEvents() {
 
 function correlationIdOf(link: HTMLElement) {
   return new URL(link.getAttribute('href') ?? '').searchParams.get(
-    'correlation_id'
+    'correlation_id',
   )
 }
 
@@ -172,20 +171,20 @@ describe('useAutoTopUpCardSection', () => {
     activateBillingScope('actor-a', 'workspace-a')
     vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue(configured)
     vi.mocked(usePausedBanner).mockReturnValue({
-      isPaused: computed(() => false)
+      isPaused: computed(() => false),
     })
     useBillingCapabilities().autoTopUpEnabled = autoTopUpEnabledFact(true)
     useBillingCapabilities().canManageAutoTopUp = canManageAutoTopUpFact(true)
     render(CreditBannerHarness, i18nOptions())
     await vi.waitFor(() =>
-      expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(1)
+      expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(1),
     )
     await nextTick()
     expect(trackedEvents()).not.toHaveBeenCalled()
 
     renderCard(configured, {
       state: 'unavailable',
-      reason: 'billing_rail_not_supported'
+      reason: 'billing_rail_not_supported',
     })
     await nextTick()
 
@@ -212,7 +211,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: [FAILED],
       action: 'Update payment',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'after consecutive declined charges',
@@ -220,11 +219,11 @@ describe('useAutoTopUpCardSection', () => {
       disabledReason: 'consecutive_declines',
       label: 'Turned off',
       lines: [
-        'Turned off after 3 declined charges. Update your payment method, then turn it back on.'
+        'Turned off after 3 declined charges. Update your payment method, then turn it back on.',
       ],
       action: 'Update payment',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'when not configured',
@@ -234,7 +233,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: ['Refills credits when your balance runs low.'],
       action: 'Turn on',
       href: SETUP_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'without a default payment method',
@@ -242,11 +241,11 @@ describe('useAutoTopUpCardSection', () => {
       label: 'On hold',
       lines: [
         RULE,
-        'No default payment method. Set one to resume auto top-up.'
+        'No default payment method. Set one to resume auto top-up.',
       ],
       action: 'Update payment',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'with a reset date',
@@ -255,7 +254,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: [RULE, 'Monthly limit reached. Resumes November 28.'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'without a reset date',
@@ -265,7 +264,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: [RULE, 'Monthly limit reached.'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'over the limit with a reset date',
@@ -274,11 +273,11 @@ describe('useAutoTopUpCardSection', () => {
       label: 'Limit reached',
       lines: [
         RULE,
-        'Next top-up would go over your monthly limit. Resumes November 28.'
+        'Next top-up would go over your monthly limit. Resumes November 28.',
       ],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'over the limit without a reset date',
@@ -286,13 +285,13 @@ describe('useAutoTopUpCardSection', () => {
       settings: {
         ...configured,
         paused_by_budget_remainder: true,
-        cycle_resets_at: null
+        cycle_resets_at: null,
       },
       label: 'Limit reached',
       lines: [RULE, 'Next top-up would go over your monthly limit.'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'at default maximum with a reset date',
@@ -302,7 +301,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: [RULE, 'Monthly maximum reached. Resets November 28.'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'at default maximum, next top-up over it',
@@ -310,13 +309,13 @@ describe('useAutoTopUpCardSection', () => {
       settings: {
         ...configured,
         monthly_budget_is_default: true,
-        paused_by_budget_remainder: true
+        paused_by_budget_remainder: true,
       },
       label: 'Maximum reached',
       lines: [RULE, 'Monthly maximum reached. Resets November 28.'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'at default maximum without a reset date',
@@ -324,13 +323,13 @@ describe('useAutoTopUpCardSection', () => {
       settings: {
         ...configured,
         monthly_budget_is_default: true,
-        cycle_resets_at: null
+        cycle_resets_at: null,
       },
       label: 'Maximum reached',
       lines: [RULE, 'Monthly maximum reached.'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'with the default maximum',
@@ -340,7 +339,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: [RULE, 'Monthly limit: $50 of $200 used'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'with a custom limit',
@@ -349,7 +348,7 @@ describe('useAutoTopUpCardSection', () => {
       lines: [RULE, 'Monthly limit: $50 of $200 used'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
     },
     {
       case: 'without a target balance',
@@ -359,8 +358,8 @@ describe('useAutoTopUpCardSection', () => {
       lines: ['Monthly limit: $50 of $200 used'],
       action: 'Manage',
       href: BILLING_HREF,
-      expectedIcon: 'icon-[lucide--arrow-up-right]'
-    }
+      expectedIcon: 'icon-[lucide--arrow-up-right]',
+    },
   ])(
     'renders the served $status status as $label $case',
     async ({
@@ -371,43 +370,43 @@ describe('useAutoTopUpCardSection', () => {
       lines,
       action,
       href,
-      expectedIcon
+      expectedIcon,
     }) => {
       renderCard({ ...settings, status, disabled_reason: disabledReason })
 
       expect(
-        await screen.findByTestId('billing-auto-top-up-status')
+        await screen.findByTestId('billing-auto-top-up-status'),
       ).toHaveTextContent(label)
       expect(
         screen
           .getAllByTestId('billing-auto-top-up-line')
-          .map((line) => line.textContent.trim())
+          .map((line) => line.textContent.trim()),
       ).toEqual(lines)
       const link = screen.getByRole('link', { name: action })
       expect(link).toHaveAttribute('href', expect.stringMatching(href))
       expect(link).toContainHTML(expectedIcon)
       expect(screen.getByTestId('billing-auto-top-up-card')).toContainHTML(
-        'rounded-xl'
+        'rounded-xl',
       )
       expect(screen.getByRole('heading', { name: /Auto top-up/ })).toHaveClass(
-        'font-medium'
+        'font-medium',
       )
       expect(screen.getByTestId('billing-auto-top-up-status')).toContainHTML(
-        'size-1.75'
+        'size-1.75',
       )
       expect(trackedEvents()).toHaveBeenCalledExactlyOnceWith({
         operation: 'auto_top_up_card',
         stage: 'viewed',
         outcome: 'pending',
-        status
+        status,
       })
-    }
+    },
   )
 
   it.for([
     { status: 'off', action: 'Turn on', reported: 'turn_on' },
     { status: 'on', action: 'Manage', reported: 'manage' },
-    { status: 'failed', action: 'Update payment', reported: 'update_payment' }
+    { status: 'failed', action: 'Update payment', reported: 'update_payment' },
   ] as const)(
     'reports a $status card click as $reported and rotates the journey',
     async ({ status, action, reported }) => {
@@ -423,10 +422,10 @@ describe('useAutoTopUpCardSection', () => {
         outcome: 'pending',
         target: 'auto_top_up',
         action: reported,
-        correlation_id: clickedId
+        correlation_id: clickedId,
       })
       await vi.waitFor(() => expect(correlationIdOf(link)).not.toBe(clickedId))
-    }
+    },
   )
 
   it('reports a view only when the served status changes', async () => {
@@ -435,30 +434,30 @@ describe('useAutoTopUpCardSection', () => {
 
     await returnToTab()
     await vi.waitFor(() =>
-      expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(2)
+      expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(2),
     )
     vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue(configured)
     await returnToTab()
     await vi.waitFor(() =>
       expect(
-        screen.getByTestId('billing-auto-top-up-status')
-      ).toHaveTextContent('On')
+        screen.getByTestId('billing-auto-top-up-status'),
+      ).toHaveTextContent('On'),
     )
 
     expect(trackedEvents()).toHaveBeenCalledTimes(2)
     expect(trackedEvents()).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ status: 'off' })
+      expect.objectContaining({ status: 'off' }),
     )
     expect(trackedEvents()).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ status: 'on' })
+      expect.objectContaining({ status: 'on' }),
     )
   })
 
   it('reports no view while loading or when the first read fails', async () => {
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
-      new WorkspaceApiError('boom', 500)
+      new WorkspaceApiError('boom', 500),
     )
     renderCard(configured)
 
@@ -475,9 +474,9 @@ describe('useAutoTopUpCardSection', () => {
         setup() {
           useAutoTopUpCardSection(() => false)
           return () => null
-        }
+        },
       },
-      i18nOptions()
+      i18nOptions(),
     )
     await nextTick()
 
@@ -489,7 +488,7 @@ describe('useAutoTopUpCardSection', () => {
     renderCard({ ...configured, paused_by_decline: true, status: 'on' })
 
     expect(
-      await screen.findByTestId('billing-auto-top-up-status')
+      await screen.findByTestId('billing-auto-top-up-status'),
     ).toHaveTextContent('On')
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
   })
@@ -498,49 +497,49 @@ describe('useAutoTopUpCardSection', () => {
     'renders the unknown served status %s as off',
     async (status) => {
       renderCard(
-        fromAny({ ...configured, monthly_budget_is_default: true, status })
+        fromAny({ ...configured, monthly_budget_is_default: true, status }),
       )
 
       expect(
-        await screen.findByTestId('billing-auto-top-up-status')
+        await screen.findByTestId('billing-auto-top-up-status'),
       ).toHaveTextContent(/^Off$/)
-    }
+    },
   )
 
   it('renders nothing when the server marks setup unavailable', async () => {
     renderCard(configured, {
       state: 'unavailable',
-      reason: 'billing_rail_not_supported'
+      reason: 'billing_rail_not_supported',
     })
 
     await vi.waitFor(() =>
-      expect(billingApi.getBillingAutoReload).toHaveBeenCalled()
+      expect(billingApi.getBillingAutoReload).toHaveBeenCalled(),
     )
     expect(
-      screen.queryByTestId('billing-auto-top-up-card')
+      screen.queryByTestId('billing-auto-top-up-card'),
     ).not.toBeInTheDocument()
   })
 
   it('reports no view while the server hides the card, then one once it shows', async () => {
     const { setupRef } = renderCard(configured, {
       state: 'unavailable',
-      reason: 'billing_rail_not_supported'
+      reason: 'billing_rail_not_supported',
     })
     await vi.waitFor(() =>
-      expect(billingApi.getBillingAutoReload).toHaveBeenCalled()
+      expect(billingApi.getBillingAutoReload).toHaveBeenCalled(),
     )
     expect(trackedEvents()).not.toHaveBeenCalled()
 
     setupRef.value = null
 
     expect(
-      await screen.findByTestId('billing-auto-top-up-status')
+      await screen.findByTestId('billing-auto-top-up-status'),
     ).toHaveTextContent('On')
     expect(trackedEvents()).toHaveBeenCalledExactlyOnceWith({
       operation: 'auto_top_up_card',
       stage: 'viewed',
       outcome: 'pending',
-      status: 'on'
+      status: 'on',
     })
   })
 
@@ -549,20 +548,20 @@ describe('useAutoTopUpCardSection', () => {
     await screen.findByTestId('billing-auto-top-up-status')
 
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
-      new WorkspaceApiError('boom', 500)
+      new WorkspaceApiError('boom', 500),
     )
     await returnToTab()
     await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
     setupRef.value = {
       state: 'unavailable',
-      reason: 'billing_rail_not_supported'
+      reason: 'billing_rail_not_supported',
     }
     await nextTick()
     setupRef.value = null
     await nextTick()
 
     expect(screen.getByTestId('billing-auto-top-up-status')).toHaveTextContent(
-      'On'
+      'On',
     )
     expect(trackedEvents()).toHaveBeenCalledOnce()
   })
@@ -573,8 +572,8 @@ describe('useAutoTopUpCardSection', () => {
       reread: 'a different status',
       settings: { ...configured, status: 'paused_by_budget' as const },
       label: 'Limit reached',
-      views: 2
-    }
+      views: 2,
+    },
   ])(
     'waits for a pending reread to settle, then reports $views view for $reread',
     async ({ settings, label, views }) => {
@@ -584,13 +583,13 @@ describe('useAutoTopUpCardSection', () => {
       vi.mocked(billingApi.getBillingAutoReload).mockReturnValueOnce(
         new Promise((resolve) => {
           settleReread = resolve
-        })
+        }),
       )
       await returnToTab()
 
       setupRef.value = {
         state: 'unavailable',
-        reason: 'billing_rail_not_supported'
+        reason: 'billing_rail_not_supported',
       }
       await nextTick()
       setupRef.value = null
@@ -600,39 +599,39 @@ describe('useAutoTopUpCardSection', () => {
       settleReread(settings)
       await vi.waitFor(() =>
         expect(
-          screen.getByTestId('billing-auto-top-up-status')
-        ).toHaveTextContent(label)
+          screen.getByTestId('billing-auto-top-up-status'),
+        ).toHaveTextContent(label),
       )
 
       expect(trackedEvents()).toHaveBeenCalledTimes(views)
-    }
+    },
   )
 
   it.for([
     { case: 'fails', error: new WorkspaceApiError('boom', 500) },
     {
       case: 'times out',
-      error: new WorkspaceApiError('timeout of 10000ms exceeded', undefined)
-    }
+      error: new WorkspaceApiError('timeout of 10000ms exceeded', undefined),
+    },
   ])('offers a retry when the settings read $case', async ({ error }) => {
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(error)
     renderCard(configured)
 
     expect(
-      await screen.findByText("Couldn't load auto top-up.")
+      await screen.findByText("Couldn't load auto top-up."),
     ).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(
-      await screen.findByTestId('billing-auto-top-up-status')
+      await screen.findByTestId('billing-auto-top-up-status'),
     ).toHaveTextContent('On')
   })
 
   it('rereads the settings when the owner returns from the billing site', async () => {
     renderCard(notConfigured)
     expect(
-      await screen.findByTestId('billing-auto-top-up-status')
+      await screen.findByTestId('billing-auto-top-up-status'),
     ).toHaveTextContent('Off')
 
     vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue(configured)
@@ -640,25 +639,25 @@ describe('useAutoTopUpCardSection', () => {
 
     await vi.waitFor(() =>
       expect(
-        screen.getByTestId('billing-auto-top-up-status')
-      ).toHaveTextContent('On')
+        screen.getByTestId('billing-auto-top-up-status'),
+      ).toHaveTextContent('On'),
     )
   })
 
   it('keeps the last settings when a reread fails', async () => {
     renderCard(configured)
     expect(
-      await screen.findByTestId('billing-auto-top-up-status')
+      await screen.findByTestId('billing-auto-top-up-status'),
     ).toHaveTextContent('On')
 
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
-      new WorkspaceApiError('boom', 500)
+      new WorkspaceApiError('boom', 500),
     )
     await returnToTab()
     await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
 
     expect(screen.getByTestId('billing-auto-top-up-status')).toHaveTextContent(
-      'On'
+      'On',
     )
     expect(screen.queryByText("Couldn't load auto top-up.")).toBeNull()
   })
@@ -670,7 +669,7 @@ describe('useAutoTopUpCardSection', () => {
     vi.mocked(billingApi.getBillingAutoReload).mockReturnValueOnce(
       new Promise((resolve) => {
         settle = resolve
-      })
+      }),
     )
 
     await returnToTab()
@@ -679,8 +678,8 @@ describe('useAutoTopUpCardSection', () => {
 
     await vi.waitFor(() =>
       expect(
-        screen.getByTestId('billing-auto-top-up-status')
-      ).toHaveTextContent('On')
+        screen.getByTestId('billing-auto-top-up-status'),
+      ).toHaveTextContent('On'),
     )
     expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(2)
   })
@@ -688,26 +687,26 @@ describe('useAutoTopUpCardSection', () => {
   describe('when auto top-up is frozen for a missing default payment method', () => {
     const frozen: AutoTopUpSetup = {
       state: 'frozen',
-      reason: 'default_payment_method_missing'
+      reason: 'default_payment_method_missing',
     }
     const savedCard: SavedPaymentMethod = {
       id: 'pm_1',
       type: 'card',
-      is_default: false
+      is_default: false,
     }
     function serveSavedMethods(
-      methods: Promise<BillingResult<SavedPaymentMethod[]>>
+      methods: Promise<BillingResult<SavedPaymentMethod[]>>,
     ) {
       activateBillingScope('actor-a', 'workspace-a')
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockReturnValue(
-        methods
+        methods,
       )
     }
 
     const NO_DEFAULT = {
       line: 'Auto top-up needs a default payment method. Set one to turn it on.',
       action: 'Update payment',
-      icon: 'icon-[lucide--arrow-up-right]'
+      icon: 'icon-[lucide--arrow-up-right]',
     }
 
     it.for<{
@@ -728,7 +727,7 @@ describe('useAutoTopUpCardSection', () => {
         action: 'Add payment method',
         icon: 'icon-[lucide--arrow-up-right]',
         reads: 1,
-        reports: 0
+        reports: 0,
       },
       {
         name: 'asks to set a default when cards are saved',
@@ -736,7 +735,7 @@ describe('useAutoTopUpCardSection', () => {
         methods: Promise.resolve({ status: 'ok', value: [savedCard] }),
         ...NO_DEFAULT,
         reads: 1,
-        reports: 0
+        reports: 0,
       },
       {
         name: 'asks to set a default while the saved list is loading',
@@ -744,7 +743,7 @@ describe('useAutoTopUpCardSection', () => {
         methods: new Promise(() => {}),
         ...NO_DEFAULT,
         reads: 1,
-        reports: 0
+        reports: 0,
       },
       {
         name: 'asks to set a default and reports once when the saved list fails',
@@ -752,7 +751,7 @@ describe('useAutoTopUpCardSection', () => {
         methods: Promise.resolve({ status: 'error', code: 'REQUEST_FAILED' }),
         ...NO_DEFAULT,
         reads: 1,
-        reports: 1
+        reports: 1,
       },
       {
         name: 'keeps the off card when not frozen',
@@ -762,8 +761,8 @@ describe('useAutoTopUpCardSection', () => {
         action: 'Turn on',
         icon: 'icon-[lucide--arrow-up-right]',
         reads: 0,
-        reports: 0
-      }
+        reports: 0,
+      },
     ])(
       '$name',
       async ({ setup, methods, line, action, icon, reads, reports }) => {
@@ -775,49 +774,51 @@ describe('useAutoTopUpCardSection', () => {
           expect(
             screen
               .getAllByTestId('billing-auto-top-up-line')
-              .map((node) => node.textContent.trim())
-          ).toEqual([line])
+              .map((node) => node.textContent.trim()),
+          ).toEqual([line]),
         )
         expect(
-          screen.getByTestId('billing-auto-top-up-status')
+          screen.getByTestId('billing-auto-top-up-status'),
         ).toHaveTextContent('Off')
         expect(link).toContainHTML(icon)
         expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledTimes(
-          reads
+          reads,
         )
         expect(reportError).toHaveBeenCalledTimes(reports)
-      }
+      },
     )
 
     it('reads the saved methods again for a workspace switch and ignores the late answer for the previous workspace', async () => {
       let settleWorkspaceA: (
-        value: BillingResult<SavedPaymentMethod[]>
+        value: BillingResult<SavedPaymentMethod[]>,
       ) => void = () => {}
       const workspaceA = new Promise<BillingResult<SavedPaymentMethod[]>>(
         (resolve) => {
           settleWorkspaceA = resolve
-        }
+        },
       )
       serveSavedMethods(workspaceA)
       renderCard(notConfigured, frozen)
       await screen.findByRole('link', { name: 'Update payment' })
 
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockReturnValue(
-        Promise.resolve({ status: 'ok', value: [savedCard] })
+        Promise.resolve({ status: 'ok', value: [savedCard] }),
       )
       activateBillingScope('actor-a', 'workspace-b')
       await vi.waitFor(() =>
-        expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledTimes(2)
+        expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledTimes(
+          2,
+        ),
       )
       settleWorkspaceA({ status: 'ok', value: [] })
       await workspaceA
       await nextTick()
 
       expect(
-        await screen.findByRole('link', { name: 'Update payment' })
+        await screen.findByRole('link', { name: 'Update payment' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('link', { name: 'Add payment method' })
+        screen.queryByRole('link', { name: 'Add payment method' }),
       ).not.toBeInTheDocument()
     })
 
@@ -827,12 +828,12 @@ describe('useAutoTopUpCardSection', () => {
       await screen.findByRole('link', { name: 'Add payment method' })
 
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockReturnValue(
-        Promise.resolve({ status: 'ok', value: [savedCard] })
+        Promise.resolve({ status: 'ok', value: [savedCard] }),
       )
       activateBillingScope('actor-a', 'workspace-b')
 
       expect(
-        await screen.findByRole('link', { name: 'Update payment' })
+        await screen.findByRole('link', { name: 'Update payment' }),
       ).toBeInTheDocument()
     })
 
@@ -842,15 +843,15 @@ describe('useAutoTopUpCardSection', () => {
       await screen.findByRole('link', { name: 'Add payment method' })
 
       vi.mocked(useBillingSdkStore().readPaymentMethods).mockReturnValue(
-        Promise.resolve({ status: 'ok', value: [savedCard] })
+        Promise.resolve({ status: 'ok', value: [savedCard] }),
       )
       vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue({
-        ...notConfigured
+        ...notConfigured,
       })
       await returnToTab()
 
       expect(
-        await screen.findByRole('link', { name: 'Update payment' })
+        await screen.findByRole('link', { name: 'Update payment' }),
       ).toBeInTheDocument()
     })
 
@@ -866,7 +867,7 @@ describe('useAutoTopUpCardSection', () => {
       serveSavedMethods(Promise.resolve({ status: 'ok', value: [] }))
       renderCard(notConfigured, frozen)
       const link = await screen.findByRole('link', {
-        name: 'Add payment method'
+        name: 'Add payment method',
       })
       const clickedId = correlationIdOf(link)
 
@@ -878,7 +879,7 @@ describe('useAutoTopUpCardSection', () => {
         outcome: 'pending',
         target: 'auto_top_up',
         action: 'update_payment',
-        correlation_id: clickedId
+        correlation_id: clickedId,
       })
     })
 
@@ -887,12 +888,12 @@ describe('useAutoTopUpCardSection', () => {
       renderCard(configured, frozen)
 
       expect(
-        await screen.findByRole('link', { name: 'Manage' })
+        await screen.findByRole('link', { name: 'Manage' }),
       ).toBeInTheDocument()
       expect(
         screen
           .getAllByTestId('billing-auto-top-up-line')
-          .map((node) => node.textContent.trim())
+          .map((node) => node.textContent.trim()),
       ).toEqual([RULE, 'Monthly limit: $50 of $200 used'])
     })
   })

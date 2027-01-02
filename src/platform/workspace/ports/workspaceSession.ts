@@ -1,6 +1,6 @@
 import type { SessionClient } from '@comfyorg/account-core/session'
 
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
 
 interface WorkspaceSessionAccess {

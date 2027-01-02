@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { createPostHogBeforeSend } from './piiUtil'
+import {
+  createPostHogBeforeSend,
+  createPostHogInviteTokenScrub,
+} from './piiUtil'
 
 describe('createPostHogBeforeSend', () => {
   const beforeSend = createPostHogBeforeSend()
@@ -16,18 +19,18 @@ describe('createPostHogBeforeSend', () => {
         prompt: 'hello',
         user_email: 'b@example.com',
         $email: 'c@example.com',
-        method: 'google'
+        method: 'google',
       },
       $set: {
         email: 'd@example.com',
         user_email: 'e@example.com',
         $email: 'f@example.com',
-        name: 'keep me'
+        name: 'keep me',
       },
       $set_once: {
         email: 'g@example.com',
-        plan: 'free'
-      }
+        plan: 'free',
+      },
     }
 
     const result = beforeSend(event)!
@@ -54,5 +57,29 @@ describe('createPostHogBeforeSend', () => {
     expect(result.properties).toHaveProperty('safe', true)
     expect(result).not.toHaveProperty('$set')
     expect(result).not.toHaveProperty('$set_once')
+  })
+})
+
+describe('createPostHogInviteTokenScrub', () => {
+  it('keeps the heatmap points of pages whose URLs differ only by token', () => {
+    const page = 'https://a.example/login'
+    const event = {
+      properties: {
+        $heatmap_data: {
+          [`${page}?invite=abc`]: [{ x: 1 }, { x: 2 }],
+          [`${page}?invite=def`]: [{ x: 3 }],
+          [page]: [{ x: 4 }],
+        },
+      },
+    }
+
+    expect(createPostHogInviteTokenScrub()(event)).toEqual({
+      properties: {
+        $heatmap_data: {
+          [`${page}?invite=[redacted]`]: [{ x: 1 }, { x: 2 }, { x: 3 }],
+          [page]: [{ x: 4 }],
+        },
+      },
+    })
   })
 })

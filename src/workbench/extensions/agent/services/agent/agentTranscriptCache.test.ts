@@ -13,8 +13,8 @@ function transcript(threadId: string): AgentMessages {
       role: 'user',
       status: 'complete',
       turn_id: `${threadId}-turn`,
-      content: { text: `Prompt in ${threadId}` }
-    }
+      content: { text: `Prompt in ${threadId}` },
+    },
   ] satisfies AgentMessages
 }
 

@@ -1,8 +1,8 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const test = comfyPageFixture.extend({
   page: async ({ page }, use) => {
@@ -31,30 +31,30 @@ const test = comfyPageFixture.extend({
                             template: {
                               input: { required: { image: ['IMAGE', {}] } },
                               names: ['image_1', 'image_2'],
-                              min: 1
-                            }
-                          }
+                              min: 1,
+                            },
+                          },
                         ],
-                        region: ['BOUNDING_BOX', { component: 'ImageCrop' }]
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          }
+                        region: ['BOUNDING_BOX', { component: 'ImageCrop' }],
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
         },
         output: ['IMAGE'],
         output_name: ['IMAGE'],
-        output_node: false
+        output_node: false,
       }
       await route.fulfill({
         response,
-        json: { ...definitions, [cropNode.name]: cropNode }
+        json: { ...definitions, [cropNode.name]: cropNode },
       })
     })
     await use(page)
-  }
+  },
 })
 
 test.describe(
@@ -62,7 +62,7 @@ test.describe(
   { tag: ['@widget', '@vue-nodes'] },
   () => {
     test('shows the connected image after reopening a dynamic-input crop node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('widgets/image_crop_dynamic_inputs')
 
@@ -71,5 +71,5 @@ test.describe(
       await expect.soft(cropNode.getByTestId('crop-overlay')).toBeVisible()
       await expect.soft(cropNode.getByTestId('crop-empty-state')).toBeHidden()
     })
-  }
+  },
 )

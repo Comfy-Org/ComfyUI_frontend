@@ -12,7 +12,7 @@ const meta: Meta<typeof CollapseToggleButton> = {
     show: true,
     expandLabel: 'Expand all',
     collapseLabel: 'Collapse all',
-    'onUpdate:modelValue': fn()
+    'onUpdate:modelValue': fn(),
   },
   render: (args) => ({
     components: { CollapseToggleButton },
@@ -25,8 +25,8 @@ const meta: Meta<typeof CollapseToggleButton> = {
       return { isAllCollapsed, onUpdate, ...toRefs(args) }
     },
     template:
-      '<div class="flex items-center"><span>Sections</span><CollapseToggleButton :model-value="isAllCollapsed" :show="show" :expand-label="expandLabel" :collapse-label="collapseLabel" @update:model-value="onUpdate" /></div>'
-  })
+      '<div class="flex items-center"><span>Sections</span><CollapseToggleButton :model-value="isAllCollapsed" :show="show" :expand-label="expandLabel" :collapse-label="collapseLabel" @update:model-value="onUpdate" /></div>',
+  }),
 }
 
 export default meta

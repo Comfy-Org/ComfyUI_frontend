@@ -1,6 +1,6 @@
 import type {
   PointTuple,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { anyItemOverlapsRect } from '@/utils/mathUtil'
@@ -26,7 +26,7 @@ function isMeasured(rect: ReadOnlyRect): boolean {
 export function shouldFrameAgentBatch({
   batch,
   nodesNotInBatch,
-  viewport
+  viewport,
 }: BatchFramingInput): boolean {
   if (batch.length === 0 || nodesNotInBatch > 0) return false
   if (!viewport || !isMeasured(viewport)) return false

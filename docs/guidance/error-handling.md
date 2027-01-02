@@ -18,7 +18,7 @@ undoing its work. Those three properties make `throw` the wrong tool for
 every failure a caller could handle.
 
 This document is the guidance half of
-[ADR-TELEMETRY-DIAGNOSTICS-0019](../adr/TELEMETRY-DIAGNOSTICS-0019-recoverable-event-diagnostics.md)
+[ADR-TELEMETRY-DIAGNOSTICS-recoverable-event-diagnostics](../adr/TELEMETRY-DIAGNOSTICS-recoverable-event-diagnostics.md)
 and of the principles recorded on
 [FE-1859](https://linear.app/comfyorg/issue/FE-1859/audit-and-replace-unsafe-throw-new-error-paths-with-fail-safe-handling).
 The lint rule `comfy/no-new-error-throw` enforces the mechanically checkable
@@ -35,7 +35,7 @@ to add throws. Do not increase those counts to pass lint.
 
 Run `pnpm exec tsx scripts/audit-error-throws.ts` to list reported throw sites
 and each file's excess over its existing suppression count. Pass paths to
-audit one migration, for example `src/platform/missingModel`. The command
+audit one migration, for example `src/platform/workflowErrors/missingModel`. The command
 prints JSON without changing the baseline; it is an inventory, not a lint gate.
 
 ## 1. Return the outcome instead of throwing it
@@ -189,7 +189,7 @@ the failure. A constructor name or a claim that the state is impossible is not
 an exception.
 
 The `useApp` boot-order exception and its handler are documented in
-[ADR-BOOTSTRAP-0044](../adr/BOOTSTRAP-0044-initialization-contracts.md).
+[ADR-BOOTSTRAP-initialization-contracts](../adr/BOOTSTRAP-initialization-contracts.md).
 
 Do not replace a throw with `assert` just to pass lint. `assert` throws only in
 development; its reporter does not stop production execution. A caller must

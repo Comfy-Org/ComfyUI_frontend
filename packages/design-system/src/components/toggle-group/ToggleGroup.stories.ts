@@ -12,19 +12,19 @@ const meta: Meta<typeof ToggleGroup> = {
     type: {
       control: 'select',
       options: ['single', 'multiple'],
-      description: 'Single or multiple selection'
+      description: 'Single or multiple selection',
     },
     variant: {
       control: 'select',
       options: ['default', 'outline'],
-      description: 'Visual style variant'
+      description: 'Visual style variant',
     },
     disabled: {
       control: 'boolean',
-      description: 'When true, disables the toggle group'
+      description: 'When true, disables the toggle group',
     },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -52,12 +52,12 @@ export const Default: Story = {
       <div class="mt-4 text-sm text-muted-foreground">
         Selected: {{ value || 'None' }}
       </div>
-    `
+    `,
   }),
   args: {
     variant: 'default',
-    disabled: false
-  }
+    disabled: false,
+  },
 }
 
 export const Disabled: Story = {
@@ -72,9 +72,9 @@ export const Disabled: Story = {
         <ToggleGroupItem value="off">Off</ToggleGroupItem>
         <ToggleGroupItem value="on">On</ToggleGroupItem>
       </ToggleGroup>
-    `
+    `,
   }),
-  args: {}
+  args: {},
 }
 
 export const OutlineVariant: Story = {
@@ -90,9 +90,9 @@ export const OutlineVariant: Story = {
         <ToggleGroupItem value="medium">Medium</ToggleGroupItem>
         <ToggleGroupItem value="large" size="lg">Large</ToggleGroupItem>
       </ToggleGroup>
-    `
+    `,
   }),
-  args: {}
+  args: {},
 }
 
 export const BooleanToggle: Story = {
@@ -115,9 +115,9 @@ export const BooleanToggle: Story = {
         </ToggleGroup>
         <div class="text-sm">Value: {{ value === 'on' ? true : false }}</div>
       </div>
-    `
+    `,
   }),
-  args: {}
+  args: {},
 }
 
 export const LongLabels: Story = {
@@ -143,9 +143,9 @@ export const LongLabels: Story = {
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
-    `
+    `,
   }),
-  args: {}
+  args: {},
 }
 
 export const Sizes: Story = {
@@ -181,6 +181,6 @@ export const Sizes: Story = {
           </ToggleGroup>
         </div>
       </div>
-    `
-  })
+    `,
+  }),
 }

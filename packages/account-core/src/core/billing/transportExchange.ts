@@ -10,14 +10,14 @@
 import type {
   BillingHttpResponse,
   BillingRequest,
-  BillingResult
+  BillingResult,
 } from './billingContracts'
 
 export const DEFAULT_BILLING_TIMEOUT_MS = 30_000
 
 export function startRequestBudget(
   callerSignal: AbortSignal | undefined,
-  timeoutMs: number
+  timeoutMs: number,
 ) {
   const controller = new AbortController()
   const abort = () => controller.abort()
@@ -32,7 +32,7 @@ export function startRequestBudget(
     close: () => {
       clearTimeout(timeout)
       callerSignal?.removeEventListener('abort', abort)
-    }
+    },
   }
 }
 
@@ -47,12 +47,13 @@ export interface BillingExchange {
 
 export async function exchangeBillingRequest(
   request: BillingRequest,
-  exchange: BillingExchange
+  exchange: BillingExchange,
 ): Promise<BillingResult<BillingHttpResponse>> {
-  // Called detached: the browser's fetch refuses any receiver but its global.
   const { fetchImpl, url, signal, headers, credentials } = exchange
   let response: Response
   try {
+    if (request.dispatchSignal?.aborted)
+      return { status: 'error', code: 'SUPERSEDED' }
     response = await fetchImpl(url, {
       method: request.method,
       headers: {
@@ -60,13 +61,13 @@ export async function exchangeBillingRequest(
         ...(request.idempotencyKey === undefined
           ? {}
           : { 'Idempotency-Key': request.idempotencyKey }),
-        ...headers
+        ...headers,
       },
       ...(request.method === 'GET' || request.body === undefined
         ? {}
         : { body: JSON.stringify(request.body) }),
       ...(credentials === undefined ? {} : { credentials }),
-      signal
+      signal,
     })
   } catch {
     return { status: 'error', code: 'REQUEST_FAILED' }
@@ -77,7 +78,7 @@ export async function exchangeBillingRequest(
 
 async function shapeResponse(
   response: Response,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<BillingResult<BillingHttpResponse>> {
   const header = (name: string) => response.headers.get(name)
   try {
@@ -86,8 +87,8 @@ async function shapeResponse(
       value: {
         httpStatus: response.status,
         body: await readBody(response),
-        header
-      }
+        header,
+      },
     }
   } catch {
     if (signal.aborted) {
@@ -95,7 +96,7 @@ async function shapeResponse(
     }
     return {
       status: 'ok',
-      value: { httpStatus: response.status, body: undefined, header }
+      value: { httpStatus: response.status, body: undefined, header },
     }
   }
 }

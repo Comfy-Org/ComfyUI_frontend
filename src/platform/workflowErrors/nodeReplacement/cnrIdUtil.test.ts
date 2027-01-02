@@ -2,6 +2,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+
 import { getCnrIdFromNode, getCnrIdFromProperties } from './cnrIdUtil'
 
 describe('getCnrIdFromProperties', () => {
@@ -11,13 +12,13 @@ describe('getCnrIdFromProperties', () => {
 
   it('returns aux_id when cnr_id is absent', () => {
     expect(getCnrIdFromProperties({ aux_id: 'my-aux-pack' })).toBe(
-      'my-aux-pack'
+      'my-aux-pack',
     )
   })
 
   it('prefers cnr_id over aux_id', () => {
     expect(
-      getCnrIdFromProperties({ cnr_id: 'primary', aux_id: 'secondary' })
+      getCnrIdFromProperties({ cnr_id: 'primary', aux_id: 'secondary' }),
     ).toBe('primary')
   })
 
@@ -41,7 +42,7 @@ describe('getCnrIdFromProperties', () => {
 describe('getCnrIdFromNode', () => {
   it('returns cnr_id from node properties', () => {
     const node = fromAny<LGraphNode, unknown>({
-      properties: { cnr_id: 'node-pack' }
+      properties: { cnr_id: 'node-pack' },
     })
     expect(getCnrIdFromNode(node)).toBe('node-pack')
   })

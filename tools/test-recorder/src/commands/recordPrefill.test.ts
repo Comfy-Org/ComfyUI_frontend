@@ -11,7 +11,7 @@ describe('resolveRecordPrefill', () => {
       'feature-flags': 'linear_toggle_enabled:true,count:2',
       'use-case': 'test-plan-step',
       description: 'seed stays fixed across runs',
-      name: 'fixed-seed'
+      name: 'fixed-seed',
     })
 
     expect(result).toMatchObject({
@@ -23,7 +23,7 @@ describe('resolveRecordPrefill', () => {
       useCase: { id: 'test-plan-step' },
       description: 'seed stays fixed across runs',
       name: 'fixed-seed',
-      warnings: []
+      warnings: [],
     })
   })
 
@@ -33,7 +33,7 @@ describe('resolveRecordPrefill', () => {
       tags: 'not-a-tag',
       'use-case': 'other',
       description: '---',
-      name: '---'
+      name: '---',
     })
 
     expect(result.distribution).toBeUndefined()
@@ -48,23 +48,23 @@ describe('resolveRecordPrefill', () => {
     expect(resolveRecordPrefill({ backend: 'agent.comfy.org' })).toMatchObject({
       distribution: {
         id: 'custom',
-        backendUrl: 'https://agent.comfy.org/'
+        backendUrl: 'https://agent.comfy.org/',
       },
-      distributionSource: '--backend'
+      distributionSource: '--backend',
     })
   })
 
   it.for([
     { flags: { force: 'true' }, force: true },
     { flags: { force: 'false' }, force: false },
-    { flags: {}, force: false }
+    { flags: {}, force: false },
   ])('reads --force from $flags as $force', ({ flags, force }) => {
     expect(resolveRecordPrefill(flags).force).toBe(force)
   })
 
   it('rejects malformed force instead of silently disabling it', () => {
     expect(() => resolveRecordPrefill({ force: 'yes' })).toThrow(
-      /Invalid --force value/
+      /Invalid --force value/,
     )
   })
 
@@ -73,7 +73,7 @@ describe('resolveRecordPrefill', () => {
     const invalid = resolveRecordPrefill({ pr: 'abc' })
     expect(invalid.pr).toBeUndefined()
     expect(invalid.warnings).toContain(
-      'Invalid --pr "abc": use a pull request number.'
+      'Invalid --pr "abc": use a pull request number.',
     )
   })
 })

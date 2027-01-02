@@ -1,23 +1,23 @@
 import type {
   LGraphCanvas,
-  LGraphGroup
+  LGraphGroup,
 } from '@comfyorg/graph-model/entityRegistry'
-
-import { LLink } from '@/lib/litegraph/src/LLink'
-import { Reroute } from '@/lib/litegraph/src/Reroute'
-import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
-import { isInRectangle } from '@/lib/litegraph/src/measure'
 import {
   LinkMarkerShape,
-  LinkRenderType
+  LinkRenderType,
 } from '@comfyorg/graph-model/globalEnums'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
+
+import { LLink } from '@/lib/litegraph/src/LLink'
+import { isInRectangle } from '@/lib/litegraph/src/measure'
+import { Reroute } from '@/lib/litegraph/src/Reroute'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
 import { findRerouteAtPoint } from './hitTesting'
 import {
   queryHiddenLinkBadgeAtPoint,
-  queryHiddenLinkStackAtPoint
+  queryHiddenLinkStackAtPoint,
 } from './linkBadgeRenderer'
 import { getVisibleRerouteLink } from './linkVisibility'
 
@@ -29,10 +29,10 @@ interface CanvasContextMenuTarget {
   group?: LGraphGroup
 }
 
-function queryVisibleLinkCentreAtPoint(
+function queryVisibleLinkCenterAtPoint(
   canvas: LGraphCanvas,
   x: number,
-  y: number
+  y: number,
 ): { segment: LinkSegment; link?: LLink } | undefined {
   const { graph } = canvas
   if (!graph || canvas.linkMarkerShape === LinkMarkerShape.None) return
@@ -59,7 +59,7 @@ function queryVisibleLinkCentreAtPoint(
 export function getCanvasContextMenuTarget(
   canvas: LGraphCanvas,
   x: number,
-  y: number
+  y: number,
 ): CanvasContextMenuTarget {
   const { graph } = canvas
   if (!graph) return {}
@@ -71,7 +71,7 @@ export function getCanvasContextMenuTarget(
     x,
     y,
     canvas._visibleReroutes,
-    canvas.renderedPaths
+    canvas.renderedPaths,
   )
   if (reroute) return { reroute, group }
 
@@ -81,7 +81,7 @@ export function getCanvasContextMenuTarget(
   const badgeLink = queryHiddenLinkBadgeAtPoint(canvas, graph, x, y)
   if (badgeLink) return { link: badgeLink, group }
 
-  const hit = queryVisibleLinkCentreAtPoint(canvas, x, y)
+  const hit = queryVisibleLinkCenterAtPoint(canvas, x, y)
   if (hit) return { linkSegment: hit.segment, link: hit.link, group }
 
   return { group }

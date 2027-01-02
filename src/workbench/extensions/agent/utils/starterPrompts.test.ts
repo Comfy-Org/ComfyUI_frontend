@@ -5,24 +5,24 @@ import enMain from '@/locales/en/main.json'
 import {
   STARTER_PROMPT_IDS,
   starterPromptAttribution,
-  starterPromptIdAt
+  starterPromptIdAt,
 } from './starterPrompts'
 
 describe('starter prompt identity', () => {
   it('has one id per prompt the empty state renders', () => {
     expect(STARTER_PROMPT_IDS).toHaveLength(
-      enMain.agent.suggestedPrompts.cloud.length
+      enMain.agent.suggestedPrompts.cloud.length,
     )
     expect(STARTER_PROMPT_IDS).toHaveLength(
-      enMain.agent.suggestedPrompts.local.length
+      enMain.agent.suggestedPrompts.local.length,
     )
     expect(STARTER_PROMPT_IDS).toHaveLength(
-      enMain.agent.suggestedPrompts.treatment.cloud.length
+      enMain.agent.suggestedPrompts.treatment.cloud.length,
     )
     expect(
       enMain.agent.proactiveGreeting.controlPrompts.map((_, index) =>
-        starterPromptIdAt(index)
-      )
+        starterPromptIdAt(index),
+      ),
     ).toEqual(['slot_1', 'slot_2', 'slot_3'])
   })
 
@@ -36,7 +36,7 @@ describe('starter prompt identity', () => {
       'List my saved workflows',
       1,
       5,
-      'en'
+      'en',
     )
     const after = starterPromptAttribution('Show me my workflows', 1, 5, 'en')
 
@@ -58,23 +58,23 @@ describe('starter prompt identity', () => {
   it('pins known hash vectors, including a leading-zero result', () => {
     expect(
       starterPromptAttribution('List my saved workflows', 1, 5, 'en')
-        .promptTextHash
+        .promptTextHash,
     ).toBe('3d98efb0')
     expect(
-      starterPromptAttribution('prompt-130', 1, 5, 'en').promptTextHash
+      starterPromptAttribution('prompt-130', 1, 5, 'en').promptTextHash,
     ).toBe('00657dba')
   })
 
   it('carries the slot, the set size and the locale that produced the hash', () => {
     expect(
-      starterPromptAttribution('Explain the selected node', 3, 5, 'zh')
+      starterPromptAttribution('Explain the selected node', 3, 5, 'zh'),
     ).toEqual({
       promptId: 'slot_4',
       promptIndex: 3,
       promptCount: 5,
       visiblePromptCount: 5,
       promptTextHash: '3849a858',
-      locale: 'zh'
+      locale: 'zh',
     })
   })
 
@@ -84,7 +84,7 @@ describe('starter prompt identity', () => {
       3,
       5,
       'en',
-      3
+      3,
     )
 
     expect(compact.promptCount).toBe(5)

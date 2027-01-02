@@ -1,7 +1,6 @@
+import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
-
-import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 
 import { api } from '@/scripts/api'
 
@@ -36,8 +35,8 @@ describe('getFolderPaths', () => {
       expect.stringMatching(/\/folder_paths$/),
       {
         signal,
-        timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS
-      }
+        timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS,
+      },
     )
   })
 
@@ -50,7 +49,7 @@ describe('getFolderPaths', () => {
     })
 
     await expect(
-      api.getFolderPaths({ signal: controller.signal })
+      api.getFolderPaths({ signal: controller.signal }),
     ).rejects.toBe(canceled)
   })
 })

@@ -1,6 +1,7 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { isInputPreviewOutput } from '@/utils/nodeOutputUtil'
 
 const LINKED_CORE_MEDIA_LOADERS = {
@@ -8,19 +9,19 @@ const LINKED_CORE_MEDIA_LOADERS = {
   LoadImage: { selectorName: 'image', showsInputPreview: true },
   LoadImageMask: { selectorName: 'image', showsInputPreview: true },
   LoadImageOutput: { selectorName: 'image', showsInputPreview: true },
-  LoadVideo: { selectorName: 'file', showsInputPreview: true }
+  LoadVideo: { selectorName: 'file', showsInputPreview: true },
 } as const
 
 type LinkedCoreMediaLoaderClass = keyof typeof LINKED_CORE_MEDIA_LOADERS
 
 function isLinkedCoreMediaLoaderClass(
-  value: string
+  value: string,
 ): value is LinkedCoreMediaLoaderClass {
   return Object.hasOwn(LINKED_CORE_MEDIA_LOADERS, value)
 }
 
 function getCoreMediaLoaderClass(
-  node: LGraphNode
+  node: LGraphNode,
 ): LinkedCoreMediaLoaderClass | undefined {
   const nodeData = nodeDefinition(node)
   const nodeClass = node.constructor.comfyClass
@@ -38,18 +39,18 @@ function getCoreMediaLoaderClass(
 
 function isMediaLoaderSelectorLinked(
   node: LGraphNode,
-  nodeClass: LinkedCoreMediaLoaderClass
+  nodeClass: LinkedCoreMediaLoaderClass,
 ): boolean {
   const { selectorName } = LINKED_CORE_MEDIA_LOADERS[nodeClass]
   const selectorSlotIndex = node.inputs.findIndex(
     (input) =>
-      input.widget?.name === selectorName || input.name === selectorName
+      input.widget?.name === selectorName || input.name === selectorName,
   )
   return selectorSlotIndex >= 0 && node.isInputConnected(selectorSlotIndex)
 }
 
 function getLinkedCoreMediaLoaderClass(
-  node: LGraphNode
+  node: LGraphNode,
 ): LinkedCoreMediaLoaderClass | undefined {
   const nodeClass = getCoreMediaLoaderClass(node)
   if (!nodeClass || !isMediaLoaderSelectorLinked(node, nodeClass))
@@ -59,7 +60,7 @@ function getLinkedCoreMediaLoaderClass(
 }
 
 export function shouldHideLinkedCoreMediaInputActions(
-  node: LGraphNode
+  node: LGraphNode,
 ): boolean {
   const nodeClass = getLinkedCoreMediaLoaderClass(node)
   return (
@@ -70,7 +71,7 @@ export function shouldHideLinkedCoreMediaInputActions(
 
 export function shouldHideLinkedCoreMediaInputPreview(
   node: LGraphNode,
-  output: Pick<NodeExecutionOutput, 'images'> | undefined
+  output: Pick<NodeExecutionOutput, 'images'> | undefined,
 ): boolean {
   return (
     shouldHideLinkedCoreMediaInputActions(node) && isInputPreviewOutput(output)

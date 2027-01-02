@@ -1,32 +1,37 @@
+import type {
+  LocalHandoffDestination,
+  PlatformHandoffDestination,
+} from '@comfyorg/account-core/billing'
 import {
   combineAbortSignals,
-  createTimeoutSignal
+  createTimeoutSignal,
 } from '@comfyorg/api-client/abortSignal'
 import type { BillingHandoffCreateRequest } from '@comfyorg/ingest-types'
 import {
   zBillingHandoffCreateResponse,
-  zErrorResponse
+  zErrorResponse,
 } from '@comfyorg/ingest-types/zod'
 import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { i18n, t } from '@/i18n'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import {
   desktopHostUser,
-  issueDesktopHostBillingHandoff
+  issueDesktopHostBillingHandoff,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { refreshBillingAccount } from '@/platform/billing/billingAccountRefresh'
 import type { BillingTab } from '@/platform/billing/billingTab'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
 import { localSurface } from '@/platform/billing/localBillingWebEnabled'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { tagPlatformUrl } from '@/platform/workspace/utils/platformLink'
-import { useAuthStore } from '@/stores/authStore'
 
 const ISSUE_TIMEOUT_MS = 15_000
 
@@ -38,7 +43,10 @@ export type BillingHandoffRequest =
       readonly autoTopUp?: BillingHandoffCreateRequest['auto_top_up']
     }
   | { readonly intent: 'subscription' }
-  | { readonly receiver: 'platform' }
+  | {
+      readonly receiver: 'platform'
+      readonly target: PlatformHandoffDestination['target']
+    }
 
 type HandoffIssue =
   | { readonly kind: 'issued'; readonly entryUrl: string }
@@ -62,7 +70,7 @@ interface HandoffScope {
 const UNEXPLAINED_REFUSAL: HandoffIssue = {
   kind: 'refused',
   message: undefined,
-  code: undefined
+  code: undefined,
 }
 
 async function refusal(response: Response): Promise<HandoffIssue> {
@@ -74,7 +82,7 @@ async function refusal(response: Response): Promise<HandoffIssue> {
 
 function issueBody(
   workspaceId: string,
-  request: BillingHandoffRequest
+  request: BillingHandoffRequest,
 ): BillingHandoffCreateRequest {
   return {
     workspace_id: workspaceId,
@@ -86,7 +94,7 @@ function issueBody(
     ...('autoTopUp' in request && request.autoTopUp !== undefined
       ? { auto_top_up: request.autoTopUp }
       : {}),
-    client_version: __COMFYUI_FRONTEND_VERSION__.slice(0, 64)
+    client_version: __COMFYUI_FRONTEND_VERSION__.slice(0, 64),
   }
 }
 
@@ -95,7 +103,7 @@ async function issueBillingHandoff(
   workspaceId: string,
   cloudBaseUrl: string,
   request: BillingHandoffRequest,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<HandoffIssue> {
   try {
     const response = await fetch(new URL('/api/auth/handoffs', cloudBaseUrl), {
@@ -103,15 +111,15 @@ async function issueBillingHandoff(
       cache: 'no-store',
       headers: {
         Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
       body: JSON.stringify(issueBody(workspaceId, request)),
-      signal
+      signal,
     })
     if (response.status === 401) return { kind: 'sign_in_again' }
     if (!response.ok) return refusal(response)
     const issued = zBillingHandoffCreateResponse.safeParse(
-      await response.json()
+      await response.json(),
     )
     return issued.success
       ? { kind: 'issued', entryUrl: issued.data.entry_url }
@@ -156,12 +164,12 @@ function watchScopeChange(): ScopeWatch {
       if (key === '') signedOut = true
       else if (key !== started || signedOut) replaced = true
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   return {
     changed: () => signedOut || replaced,
     replaced: () => replaced,
-    stop
+    stop,
   }
 }
 
@@ -175,7 +183,7 @@ function armReturnRefresh(): void {
 
 async function issueThroughDesktop(
   workspaceId: string,
-  request: BillingHandoffRequest
+  request: BillingHandoffRequest,
 ): Promise<HandoffIssue> {
   const answer =
     'receiver' in request
@@ -184,7 +192,7 @@ async function issueThroughDesktop(
           workspaceId,
           'billing_web',
           request.intent,
-          'amountCents' in request ? request.amountCents : undefined
+          'amountCents' in request ? request.amountCents : undefined,
         )
   switch (answer.status) {
     case 'issued':
@@ -212,7 +220,7 @@ function refusedOnAbort(signal: AbortSignal): {
 
 async function unlessAbandoned(
   issue: () => Promise<HandoffIssue>,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<HandoffIssue> {
   if (signal.aborted) return UNEXPLAINED_REFUSAL
   const abandoned = refusedOnAbort(signal)
@@ -222,7 +230,7 @@ async function unlessAbandoned(
 async function issueWithFreshToken(
   scope: HandoffScope,
   request: BillingHandoffRequest,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<HandoffIssue> {
   const token = await useAuthStore().getFreshIdToken()
   if (signal.aborted) return UNEXPLAINED_REFUSAL
@@ -232,39 +240,52 @@ async function issueWithFreshToken(
     scope.workspaceId,
     scope.cloudBaseUrl,
     request,
-    signal
+    signal,
   )
 }
 
 function issueForScope(
   scope: HandoffScope,
   request: BillingHandoffRequest,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<HandoffIssue> {
   if (localSurface() === 'desktop')
     return unlessAbandoned(
       () => issueThroughDesktop(scope.workspaceId, request),
-      signal
+      signal,
     )
   const abandonedOrOverdue = combineAbortSignals([
     signal,
-    createTimeoutSignal(ISSUE_TIMEOUT_MS)
+    createTimeoutSignal(ISSUE_TIMEOUT_MS),
   ])
   return unlessAbandoned(
     () => issueWithFreshToken(scope, request, abandonedOrOverdue),
-    abandonedOrOverdue
+    abandonedOrOverdue,
   )
+}
+
+function destinationOf(
+  request: BillingHandoffRequest,
+): LocalHandoffDestination {
+  return 'receiver' in request
+    ? { receiver: request.receiver, target: request.target }
+    : { receiver: 'billing_web', target: request.intent }
 }
 
 function settle(
   issue: HandoffIssue,
-  scopeChanged: boolean
+  scopeChanged: boolean,
+  target: LocalHandoffDestination['target'],
+  correlationId: string,
 ): BillingHandoffResult {
   if (scopeChanged)
     return { status: 'error', message: t('billingHandoff.superseded') }
   if (issue.kind === 'issued') {
     armReturnRefresh()
-    return { status: 'ok', url: issue.entryUrl }
+    return {
+      status: 'ok',
+      url: tagPlatformUrl(issue.entryUrl, target, correlationId),
+    }
   }
   if (issue.kind === 'refused')
     return { status: 'error', message: issue.message }
@@ -279,7 +300,12 @@ function supersededDuring(issue: HandoffIssue, scopeWatch: ScopeWatch) {
   return scopeWatch.changed() && !endedBySignOut
 }
 
-function trackIssue(issue: HandoffIssue, scopeChanged: boolean): void {
+function trackIssue(
+  issue: HandoffIssue,
+  scopeChanged: boolean,
+  destination: LocalHandoffDestination,
+  correlationId: string,
+): void {
   const result = scopeChanged
     ? 'superseded'
     : issue.kind === 'issued'
@@ -290,8 +316,10 @@ function trackIssue(issue: HandoffIssue, scopeChanged: boolean): void {
     stage: 'launched',
     outcome: result === 'opened' ? 'pending' : 'failed',
     surface: localSurface(),
+    ...destination,
+    correlation_id: correlationId,
     result,
-    ...(issue.kind === 'refused' && issue.code && { error_code: issue.code })
+    ...(issue.kind === 'refused' && issue.code && { error_code: issue.code }),
   })
 }
 
@@ -301,14 +329,15 @@ export function reserveBillingHandoffTab(): BillingTab | null {
     lang: i18n.global.locale.value,
     tabTitle: t('billingHandoff.openingTabTitle'),
     title: t('billingHandoff.opening'),
-    detail: t('billingHandoff.openingDetail')
+    detail: t('billingHandoff.openingDetail'),
   })
 }
 
-/** Issues a one-time billing handoff for the signed-in local account, through Desktop's bridge on Desktop; the URL works once and is never shown. */
+/** Issues a one-time billing handoff for the signed-in local account, through Desktop's bridge on Desktop; the URL works once, is never shown, and carries the build, the destination and `correlationId` in its query. */
 export async function issueLocalBillingHandoff(
   request: BillingHandoffRequest,
-  signal: AbortSignal
+  signal: AbortSignal,
+  correlationId: string = createJourneyId(),
 ): Promise<BillingHandoffResult> {
   if (inFlight) return DISCARDED
   const scope = currentScope()
@@ -320,8 +349,9 @@ export async function issueLocalBillingHandoff(
       : SIGN_IN_AGAIN
     if (signal.aborted) return DISCARDED
     const scopeChanged = supersededDuring(issue, scopeWatch)
-    trackIssue(issue, scopeChanged)
-    return settle(issue, scopeChanged)
+    const destination = destinationOf(request)
+    trackIssue(issue, scopeChanged, destination, correlationId)
+    return settle(issue, scopeChanged, destination.target, correlationId)
   } finally {
     scopeWatch.stop()
     inFlight = false
@@ -333,7 +363,7 @@ export type PlatformHandoffView = 'plans'
 
 function withPlatformView(
   entryUrl: string,
-  view: PlatformHandoffView | undefined
+  view: PlatformHandoffView | undefined,
 ): string | undefined {
   if (view === undefined) return entryUrl
   const url = parseUrl(entryUrl)
@@ -342,9 +372,16 @@ function withPlatformView(
   return url.href
 }
 
+/** The Platform link a click followed, and the id its click event carries. */
+export interface PlatformHandoffClick {
+  readonly target: PlatformHandoffDestination['target']
+  readonly correlationId: string
+}
+
 /** Opens Platform billing, or the page `view` names, through a one-time handoff, in a tab reserved during the click; a refusal closes the tab and is shown as a toast. */
 export async function openPlatformBillingHandoff(
-  view?: PlatformHandoffView
+  { target, correlationId }: PlatformHandoffClick,
+  view?: PlatformHandoffView,
 ): Promise<void> {
   if (inFlight) return
   const tab = reserveBillingHandoffTab()
@@ -353,17 +390,16 @@ export async function openPlatformBillingHandoff(
     return
   }
   const issued = await issueLocalBillingHandoff(
-    { receiver: 'platform' },
-    new AbortController().signal
+    { receiver: 'platform', target },
+    new AbortController().signal,
+    correlationId,
   )
-  const target =
-    issued.status === 'ok'
-      ? withPlatformView(tagPlatformUrl(issued.url), view)
-      : undefined
-  if (target !== undefined) return tab.navigate(target)
+  const url =
+    issued.status === 'ok' ? withPlatformView(issued.url, view) : undefined
+  if (url !== undefined) return tab.navigate(url)
   tab.close()
   useToast().error(
     (issued.status === 'error' && issued.message) ||
-      t('subscription.billingPortalUnavailable')
+      t('subscription.billingPortalUnavailable'),
   )
 }

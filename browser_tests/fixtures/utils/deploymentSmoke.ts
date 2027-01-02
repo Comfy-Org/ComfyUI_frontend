@@ -10,7 +10,7 @@ const SIGNED_OUT_SESSION_401_IN_EVERY_CLOUD_ENVIRONMENT =
 
 /** True only for the console lines every Cloud environment logs at a signed-out boot: the `/api/i18n` 404 and the `/api/auth/session` 401. */
 export function isBootConsoleErrorInEveryCloudEnvironment(
-  error: string
+  error: string,
 ): boolean {
   return (
     I18N_404_IN_EVERY_CLOUD_ENVIRONMENT.test(error) ||
@@ -21,7 +21,7 @@ export function isBootConsoleErrorInEveryCloudEnvironment(
 /** Records failed same-origin JS/CSS requests, one line per URL, and counts those still in flight. */
 export function collectAppChunkFailures(
   page: Page,
-  deploymentOrigin: string
+  deploymentOrigin: string,
 ): {
   readonly failures: string[]
   readonly pendingCount: number
@@ -44,7 +44,7 @@ export function collectAppChunkFailures(
     if (response.status() >= 400 && isAppChunk(response.request()))
       recordFirstFailure(
         response.url(),
-        `HTTP ${response.status()} ${response.url()}`
+        `HTTP ${response.status()} ${response.url()}`,
       )
   }
   const onRequestFinished = (request: Request) => {
@@ -55,7 +55,7 @@ export function collectAppChunkFailures(
     if (!isAppChunk(request)) return
     recordFirstFailure(
       request.url(),
-      `${request.failure()?.errorText ?? 'unknown'} ${request.url()}`
+      `${request.failure()?.errorText ?? 'unknown'} ${request.url()}`,
     )
   }
 
@@ -77,6 +77,6 @@ export function collectAppChunkFailures(
       return pending.size
     },
     stop,
-    [Symbol.dispose]: stop
+    [Symbol.dispose]: stop,
   }
 }
