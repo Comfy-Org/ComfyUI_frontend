@@ -554,6 +554,10 @@ test.describe(
 
       await copyTab.click()
       await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await panel.reload()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
       await panel.sendMessage(FOLLOW_UP)
       await expect
         .poll(() => posted.at(-1))

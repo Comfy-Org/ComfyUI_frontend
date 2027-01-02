@@ -1139,6 +1139,13 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return recordFor(workflowId)?.carriedChat
     }
 
+    /** The Save As copy that kept this chat, whose server row still names the original. */
+    function workflowCarrying(chatId: string): string | undefined {
+      return Object.keys(tabByWorkflow.value).find(
+        (workflowId) => carriedChatFor(workflowId) === chatId,
+      )
+    }
+
     /** Routes the copy's own id to its tab without moving the chat. */
     function routeSaveAsCopy(tab: ComfyWorkflow, copyId: string): void {
       const carrier = saveAsCarrierFor(tab)
@@ -1304,6 +1311,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       saveAsCarrierFor,
       settleSaveAs,
       carriedChatFor,
+      workflowCarrying,
       routeSaveAsCopy,
       saveAsCopyTabFor,
       unbind,

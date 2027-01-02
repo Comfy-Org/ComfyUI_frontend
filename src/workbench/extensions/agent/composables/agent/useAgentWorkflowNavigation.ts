@@ -273,9 +273,14 @@ export function useAgentWorkflowNavigation({
   }
 
   async function restoreThreadWorkflow(
-    workflowId: string | undefined,
+    serverWorkflowId: string | undefined,
     isCurrent: () => boolean,
   ): Promise<boolean> {
+    const threadId = conversationStore.threadId
+    const workflowId =
+      (threadId === null
+        ? undefined
+        : bindingStore.workflowCarrying(threadId)) ?? serverWorkflowId
     const restoring = agentPanelStore.canRestoreWorkflow
     const ready = await restoreAndBind(workflowId, isCurrent)
     if (ready && restoring && workflowId !== undefined)
