@@ -1,6 +1,7 @@
 import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import { getMediaSelectionLimits } from '@comfyorg/object-info-parser'
 import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 import type {
   ComboInputSpec,
@@ -10,6 +11,7 @@ import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSc
 import { ref, toValue } from 'vue'
 
 import MultiSelectWidget from '@/components/graph/widgets/MultiSelectWidget.vue'
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
@@ -26,6 +28,7 @@ import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { BaseDOMWidget } from '@/types/domWidget'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
+import { toMediaSelection } from '@/utils/mediaUploadUtil'
 
 import { useRemoteWidget } from './useRemoteWidget'
 
@@ -207,6 +210,25 @@ const addMultiSelectWidget = (
     )
   }
 
+  return widget
+}
+
+const addMediaListWidget = (
+  node: LGraphNode,
+  inputSpec: ComboInputSpec,
+): IBaseWidget => {
+  const widget: IBaseWidget = node.addWidget(
+    'combo',
+    inputSpec.name,
+    '',
+    () => {},
+    { values: inputSpec.options ?? [] },
+  )
+  widget.value = toMediaSelection(inputSpec.default)
+  widget.serializeValue = () => toMediaSelection(widget.value)
+  node.onConfigure = useChainCallback(node.onConfigure, () => {
+    widget.value = toMediaSelection(widget.value)
+  })
   return widget
 }
 
@@ -436,6 +458,8 @@ export const useComboWidget = () => {
     if (!isComboInputSpec(inputSpec)) {
       throw new Error(`Invalid input data: ${inputSpec}`)
     }
+    if (getMediaSelectionLimits(inputSpec))
+      return addMediaListWidget(node, inputSpec)
     return inputSpec.multi_select
       ? addMultiSelectWidget(node, inputSpec)
       : addComboWidget(node, inputSpec)
