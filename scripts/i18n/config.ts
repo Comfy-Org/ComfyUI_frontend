@@ -53,6 +53,10 @@ Prefer the imperative for button labels ("Speichern", "Abbrechen") and avoid the
 
 const spanishGuidance = `Preferred glossary: deployment = despliegue, deploy = desplegar, build = compilación, Custom Build = compilación personalizada.`
 
+const swedishGuidance = `Use clear, idiomatic Swedish suitable for a professional creative-technology interface. Prefer concise imperative labels such as "Spara", "Avbryt" and "Läs in".
+Use established Swedish interface terminology consistently: "nod"/"noder", "arbetsflöde", "kö", "arbetsyta", "widget"/"widgetar", "inställningar", "bildruta", "bildförhållande" and "verktygstips".
+Keep product names and technical identifiers in English: seed, sampler, checkpoint, VAE, CLIP, LoRA, ControlNet, API, GPU and CUDA. Preserve all placeholders, identifiers, option values and code-like literals exactly.`
+
 const generationDefaults = {
   model: 'gpt-5.6-terra',
   reasoningEffort: 'high',
@@ -98,7 +102,8 @@ const appTranslationConfig: TranslationPipelineConfig = {
     { code: 'he', name: 'Hebrew', guidance: hebrewGuidance },
     { code: 'it', name: 'Italian' },
     { code: 'de', name: 'German', guidance: germanGuidance },
-  ],
+    { code: 'sv', name: 'Swedish', guidance: swedishGuidance },
+  ]
 }
 
 export const translationTargets = {
