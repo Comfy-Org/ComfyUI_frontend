@@ -61,7 +61,7 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     await expect(
       page.getByTestId('docked-agent-panel'),
-      'the docked shell renders before the async root, so a later failure points at the root',
+      'the agent panel opens in its docked shell',
     ).toBeVisible()
     await expect(page.locator('#agent-panel-root')).toBeVisible({
       timeout: PANEL_MOUNT_TIMEOUT,
@@ -88,12 +88,12 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     await expect(
       editor,
-      'still mounted: cancelRename on blur unmounts it, so stolen focus shows here first',
+      'still mounted: blur commits the rename and unmounts the editor, so stolen focus shows here first',
     ).toBeVisible()
 
     await expect(
       editor,
-      'focus is on the editor, not the menu trigger it was restored to',
+      'the editor keeps focus when the menu closes',
     ).toBeFocused()
 
     await test.step('the editor is usable, not merely present: typing lands and Enter commits', async () => {

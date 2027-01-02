@@ -116,7 +116,7 @@ test.describe(
       )
     })
 
-    test('Can delete link that is connected to two reroutes (#4695)', async ({
+    test('Can delete the negative CLIP link while its rerouted sibling stays (#4695)', async ({
       comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(

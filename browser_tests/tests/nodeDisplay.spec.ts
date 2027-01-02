@@ -80,7 +80,7 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
 
     await expect(
       comfyPage.page.locator('.comfy-multiline-input'),
-      'a visible multiline text widget proves the node loaded',
+      'the multiline text widget is present, so the node loaded',
     ).toHaveCount(1)
   })
 

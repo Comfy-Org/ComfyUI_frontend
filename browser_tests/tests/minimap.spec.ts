@@ -485,12 +485,12 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
       const subgraphNodeId = await comfyPage.subgraph.findSubgraphNodeId()
 
-      await test.step("round-trip the subgraph so Vue's onNodeAdded wrapper layers over the minimap's", async () => {
+      await test.step('enter and exit the subgraph so Vue renders the unpacked nodes again', async () => {
         await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
         await comfyPage.subgraph.exitViaBreadcrumb()
       })
 
-      await test.step('close the minimap; its unmount must not clobber the Vue wrapper above it', async () => {
+      await test.step('close the minimap; the Vue-rendered nodes must stay in sync with the graph', async () => {
         await comfyPage.page
           .getByTestId(TestIds.canvas.closeMinimapButton)
           .click()

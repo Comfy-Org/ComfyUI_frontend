@@ -334,7 +334,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       )
       await expect(
         selectedTool,
-        'the first tool, MaskPen, is the only one selected by default',
+        'exactly one tool is selected by default',
       ).toHaveCount(1)
     },
   )

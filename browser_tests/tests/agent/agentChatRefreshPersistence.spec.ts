@@ -41,7 +41,7 @@ test(
       firstMessage,
     ])
 
-    await test.step('stop the first turn, which never gets agent_message_done without a socket, so Send returns', async () => {
+    await test.step("stop the first turn, which streams until Stop triggers the fixture's completion frame, so Send returns", async () => {
       await panel
         .getByRole('button', { name: enMessages.agent.stop, exact: true })
         .click()

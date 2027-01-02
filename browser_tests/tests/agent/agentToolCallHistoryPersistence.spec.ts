@@ -55,7 +55,7 @@ test(
       .click()
     await expect.poll(() => promptHistory.requests.length).toBe(1)
 
-    await test.step('serve history with content.tool_calls passed through verbatim, as the real backend does and the shared fixture does not', async () => {
+    await test.step('serve history with content.tool_calls passed through verbatim, as the real backend does', async () => {
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() !== 'GET') return route.fallback()
         const request = promptHistory.requests.at(0)
@@ -113,7 +113,7 @@ test(
       })
     })
 
-    await test.step('stop the socket-less turn so the reload does not race a reply that streams forever', async () => {
+    await test.step('stop the unfinished mocked turn so the reload does not race a reply that streams forever', async () => {
       await panel
         .getByRole('button', { name: enMessages.agent.stop, exact: true })
         .click()

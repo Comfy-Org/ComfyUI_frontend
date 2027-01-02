@@ -304,7 +304,7 @@ test.describe(
       sendDelayedDocUpdate()
       await expect(
         addNodeRow.locator('[class*="loader-circle"]'),
-        'the row settles in the same moment its node lands',
+        'the row settles once the delayed update has landed its node',
       ).toHaveCount(0)
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toBeVisible()
       await expect(

@@ -224,11 +224,11 @@ test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
       .toBeGreaterThan(0)
     expect(
       new Set(routes.pollRequests.map(billingClient)).size,
-      'exactly one adopter: two transports polling one operation is the double-poll FE-2484 prevents',
+      'every observed poll uses one transport; two transports polling one operation is the double-poll FE-2484 prevents',
     ).toBe(1)
     expect(
       routes.pollRequests.map(billingClient),
-      'checked after the one-adopter claim, which holds whichever rail wins',
+      'checked after the single-transport check, which holds whichever rail wins',
     ).not.toContain('legacy')
 
     await cloudAppExpect

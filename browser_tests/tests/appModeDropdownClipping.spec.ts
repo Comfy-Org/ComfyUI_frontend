@@ -4,7 +4,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { Page } from '@playwright/test'
 
-const EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS: [string, string][] = [
+const ENOUGH_WIDGETS_TO_SCROLL_THE_PANEL: [string, string][] = [
   ['4', 'ckpt_name'],
   ['6', 'text'],
   ['7', 'text'],
@@ -59,7 +59,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
     await comfyPage.nextFrame()
 
     const inputs: [string, string][] = [
-      ...EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS,
+      ...ENOUGH_WIDGETS_TO_SCROLL_THE_PANEL,
       [saveVideoId, 'format'],
     ]
     await comfyPage.appMode.enterAppModeWithInputs(inputs)
@@ -105,7 +105,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
     await comfyPage.nextFrame()
 
     const inputs: [string, string][] = [
-      ...EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS,
+      ...ENOUGH_WIDGETS_TO_SCROLL_THE_PANEL,
       [loadImageId, 'image'],
     ]
     await comfyPage.appMode.enterAppModeWithInputs(inputs)

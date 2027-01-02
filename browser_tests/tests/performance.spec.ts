@@ -213,7 +213,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
 
     await comfyPage.perf.startMeasuring()
 
-    await test.step('zoom in then out 30 steps; each CSS scale change fires ResizeObserver on all ~245 nodes', async () => {
+    await test.step('zoom in then out 30 steps', async () => {
       for (let i = 0; i < 30; i++) {
         await comfyPage.page.mouse.wheel(0, -100)
         await comfyPage.nextFrame()

@@ -381,7 +381,7 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
     expect(previewRequests).toHaveLength(0)
     await expect(
       pricingDialog(page),
-      'the click handler pushes the dialog frame synchronously, so its absence now is settled, not a race',
+      'a successful hosted checkout handoff closes the pricing dialog',
     ).toHaveCount(0)
   })
 

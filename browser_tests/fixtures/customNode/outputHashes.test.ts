@@ -89,7 +89,7 @@ describe('S15 output hashes', () => {
     )
     expect(
       video['3'],
-      'a non-PNG ref canonicalizes to its extension alone, without fetching content',
+      'a non-PNG ref keeps its other fields and reduces only the filename to its extension, without fetching content',
     ).toMatch(/^sha256:/)
   })
 

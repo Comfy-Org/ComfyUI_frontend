@@ -61,7 +61,7 @@ test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
         {
           timeout: 10_000,
           message:
-            'the persisted draft survives the reload; waiting on it also covers the 512ms persist debounce',
+            'the uploaded filename reaches the persisted draft before the reload; waiting on it also covers the 512ms persist debounce',
         },
       )
       .toBe(true)
