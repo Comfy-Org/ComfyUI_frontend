@@ -45,6 +45,7 @@
           <div
             ref="actionbarCardRef"
             data-testid="action-bar-card"
+            data-part="actionbar-card"
             :data-narrow="(isNarrowTopMenu && isActionbarDocked) || undefined"
             :class="
               cn(

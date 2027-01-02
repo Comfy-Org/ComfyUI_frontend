@@ -1,6 +1,7 @@
 {
   "data-part": [
     "actionbar",
+    "actionbar-card",
     "dropdown-summary",
     "dropdown-trigger",
     "dropdown-upload",
