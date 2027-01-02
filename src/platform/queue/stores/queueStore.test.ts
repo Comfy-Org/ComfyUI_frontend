@@ -593,6 +593,46 @@ describe('useQueueStore', () => {
     })
   })
 
+  it('preserves active task identity across equivalent queue snapshots', async () => {
+    const pending = createPendingJob(1, 'pending')
+    const running = createRunningJob(2, 'running')
+    vi.mocked(api.getQueue)
+      .mockResolvedValueOnce({ Running: [running], Pending: [pending] })
+      .mockResolvedValueOnce({
+        Running: [{ ...running }],
+        Pending: [{ ...pending }],
+      })
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    await store.update()
+    const initialRunning = store.runningTasks
+    const initialPending = store.pendingTasks
+
+    await store.update()
+
+    expect(store.runningTasks).toBe(initialRunning)
+    expect(store.pendingTasks).toBe(initialPending)
+  })
+
+  it('keeps unchanged tasks in server order and refreshes changed permissions', async () => {
+    const first = createPendingJob(1, 'first')
+    const second = { ...createPendingJob(2, 'second'), can_cancel: true }
+    vi.mocked(api.getQueue)
+      .mockResolvedValueOnce({ Running: [], Pending: [first, second] })
+      .mockResolvedValueOnce({
+        Running: [],
+        Pending: [{ ...second, can_cancel: false }, { ...first }],
+      })
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    await store.update()
+    const [originalFirst, originalSecond] = store.pendingTasks
+
+    await store.update()
+
+    expect(store.pendingTasks[0]).not.toBe(originalSecond)
+    expect(store.pendingTasks[0].job.can_cancel).toBe(false)
+    expect(store.pendingTasks[1]).toBe(originalFirst)
+  })
+
   describe('update() - queue index collision (THE BUG FIX)', () => {
     it('should NOT confuse different prompts with same job.priority', async () => {
       const hist1 = createHistoryJob(50, 'prompt-uuid-aaa')
@@ -793,6 +833,31 @@ describe('useQueueStore', () => {
         expect(store.historyTasks[0].job[field]).toBe(false)
       },
     )
+
+    it('replaces a history task when the preview changes at the same output count', async () => {
+      const preview = {
+        filename: 'first.png',
+        type: 'output' as const,
+        nodeId: '1',
+        mediaType: 'images',
+      }
+      const job = {
+        ...createHistoryJob(10, 'job-1'),
+        outputs_count: 1,
+        preview_output: preview,
+      }
+      vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+      vi.mocked(api.getHistory)
+        .mockResolvedValueOnce([job])
+        .mockResolvedValueOnce([
+          { ...job, preview_output: { ...preview, filename: 'updated.png' } },
+        ])
+      await store.update()
+
+      await store.update()
+
+      expect(store.historyTasks[0].previewOutput?.filename).toBe('updated.png')
+    })
 
     it('should reuse TaskItemImpl when outputs_count unchanged', async () => {
       const job = {

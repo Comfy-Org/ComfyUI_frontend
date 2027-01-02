@@ -69,6 +69,18 @@ describe('jobPreviewStore', () => {
     expect(store.previewsByPromptId).toEqual({})
   })
 
+  it('releases its object URLs when the store is disposed', () => {
+    const store = useJobPreviewStore()
+    store.setPreviewUrl('p1', 'blob:dispose-a')
+    store.setPreviewUrl('p2', 'blob:dispose-b')
+
+    store.$dispose()
+
+    expect(releaseSharedObjectUrl).toHaveBeenCalledTimes(2)
+    expect(releaseSharedObjectUrl).toHaveBeenCalledWith('blob:dispose-a')
+    expect(releaseSharedObjectUrl).toHaveBeenCalledWith('blob:dispose-b')
+  })
+
   it('skips duplicate url', () => {
     const store = useJobPreviewStore()
     store.setPreviewUrl('p1', 'blob:a', 'node-1')
