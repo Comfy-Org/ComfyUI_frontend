@@ -34,6 +34,7 @@ import {
 import posthogCapture from './tools/eslint-plugins/posthogCapture.ts'
 import productLinks from './tools/eslint-plugins/productLinks.ts'
 import templateClasses from './tools/eslint-plugins/templateClasses.ts'
+import templateComments from './tools/eslint-plugins/templateComments.ts'
 
 const extraFileExtensions = ['.vue']
 
@@ -412,7 +413,10 @@ export default defineConfig([
       ...tailwindConfigs,
       {
         files: ['**/*.vue'],
-        plugins: { 'template-classes': templateClasses },
+        plugins: {
+          'template-classes': templateClasses,
+          'template-comments': templateComments,
+        },
         rules: {
           'template-classes/icon-element': 'error',
         },
