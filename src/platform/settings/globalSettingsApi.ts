@@ -67,10 +67,6 @@ function bodyMessage(body: unknown): unknown {
     : undefined
 }
 
-/**
- * A deletion-pending 403 keeps the server's text so consent reporting can
- * recognize it (`isAccountScheduledForDeletion`) and keep it out of Sentry.
- */
 function refusalError(status: number, body: unknown): Error {
   const message =
     accountDeletionRefusalMessage(status, bodyMessage(body)) ??

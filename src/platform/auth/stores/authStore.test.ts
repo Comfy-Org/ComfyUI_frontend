@@ -1417,9 +1417,10 @@ describe('useAuthStore', () => {
       )
 
       await expect(store.createCustomer()).rejects.toMatchObject({
-        name: 'AuthStoreError',
+        name: 'AccountDeletionRequestedError',
         status: 400,
         code: ACCOUNT_DELETION_REQUESTED,
+        accountId: store.userId,
       })
     })
 

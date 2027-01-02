@@ -14,8 +14,7 @@ import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountId
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
-  ACCOUNT_DELETION_REQUESTED,
-  AuthStoreError,
+  AccountDeletionRequestedError,
   SsoRequiredAuthError,
   useAuthStore,
 } from '@/platform/auth/stores/authStore'
@@ -536,12 +535,13 @@ describe('useAuthActions auth flow error telemetry', () => {
   })
 
   describe('when the account is scheduled for deletion', () => {
-    const refusal = () =>
-      new AuthStoreError('scheduled', 400, ACCOUNT_DELETION_REQUESTED)
+    const refusal = (accountId: string | null = 'user-a') =>
+      new AccountDeletionRequestedError('scheduled', 400, accountId)
 
     it('signs out to the account-deleted page without a toast or Sentry report', async () => {
       mockDistributionState.isCloud = true
       Object.assign(mockWorkflowStore, { modifiedWorkflows: [] })
+      Object.assign(mockAuthStore, { userId: 'user-a' })
       const navigation = vi
         .spyOn(window.location, 'href', 'set')
         .mockImplementation(() => {})
@@ -568,6 +568,23 @@ describe('useAuthActions auth flow error telemetry', () => {
         }),
       )
       navigation.mockRestore()
+    })
+
+    it('leaves a newer account signed in when an older sign-in is refused', async () => {
+      mockDistributionState.isCloud = true
+      Object.assign(mockAuthStore, { userId: 'user-b' })
+      const error = refusal('user-a')
+      vi.mocked(mockAuthStore.login).mockRejectedValueOnce(error)
+      const { signInWithEmail } = useAuthActions()
+
+      await signInWithEmail('user@example.com', 'pw')
+
+      expect(mockAuthStore.logout).not.toHaveBeenCalled()
+      expect(mockToastErrorHandler).not.toHaveBeenCalled()
+      expect(reportTelemetryError).toHaveBeenCalledWith(
+        error,
+        expect.objectContaining({ sentryMode: 'never' }),
+      )
     })
 
     it('keeps the failure toast off cloud', async () => {

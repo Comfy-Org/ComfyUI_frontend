@@ -15,8 +15,7 @@ import {
  * `SUPERSEDED` is not a failure: the scope moved on under the read, so there
  * is nothing to publish and nothing to report, the same outcome as a stale
  * legacy read.
- * A deletion-pending 403 keeps the server's text, as the legacy client does,
- * so callers read it as an ending session rather than a failure.
+ * A deletion-pending 403 keeps the server's text, as the legacy client does.
  */
 export async function readOnRail<T>(
   read: () => Promise<BillingResult<T>>,

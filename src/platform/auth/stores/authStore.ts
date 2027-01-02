@@ -79,11 +79,7 @@ export interface SocialSignInOptions {
 /** `AuthStoreError.code` for a `/customers/*` call skipped because the account has no personal workspace. */
 export const NO_PERSONAL_WORKSPACE = 'no_personal_workspace'
 
-/**
- * `AuthStoreError.code` for a sign-in whose `POST /customers` the server
- * refused because the account is scheduled for deletion (a 400 with this
- * `error` code). The account cannot be used, so it is not a failure.
- */
+/** `AuthStoreError.code` for a `POST /customers` refused because the account is scheduled for deletion. */
 export const ACCOUNT_DELETION_REQUESTED = 'account_deletion_requested'
 
 function isAccountDeletionRequestedRefusal(
@@ -125,6 +121,17 @@ export class SsoRequiredAuthError extends AuthStoreError {
     super(t('auth.sso.required.body'), 403, 'sso_required')
     this.name = 'SsoRequiredAuthError'
     this.organizationId = organizationId
+  }
+}
+
+/** The `POST /customers` deletion refusal, bound to the account that was signing in. */
+export class AccountDeletionRequestedError extends AuthStoreError {
+  readonly accountId: string | null
+
+  constructor(message: string, status: number, accountId: string | null) {
+    super(message, status, ACCOUNT_DELETION_REQUESTED)
+    this.name = 'AccountDeletionRequestedError'
+    this.accountId = accountId
   }
 }
 
@@ -681,19 +688,18 @@ export const useAuthStore = defineStore('auth', () => {
       if (isSsoRequiredRefusal(createCustomerRes.status, refusal)) {
         throw new SsoRequiredAuthError(ssoRequiredOrganizationId(refusal))
       }
-      const deletionRequested = isAccountDeletionRequestedRefusal(
-        createCustomerRes.status,
-        refusal,
-      )
-      throw new AuthStoreError(
-        deletionRequested
-          ? t('auth.sso.errors.accountDeleted')
-          : t('toastMessages.failedToCreateCustomer', {
+      throw isAccountDeletionRequestedRefusal(createCustomerRes.status, refusal)
+        ? new AccountDeletionRequestedError(
+            t('auth.sso.errors.accountDeleted'),
+            createCustomerRes.status,
+            sessionIdentity,
+          )
+        : new AuthStoreError(
+            t('toastMessages.failedToCreateCustomer', {
               error: createCustomerRes.statusText,
             }),
-        createCustomerRes.status,
-        deletionRequested ? ACCOUNT_DELETION_REQUESTED : undefined,
-      )
+            createCustomerRes.status,
+          )
     }
 
     const createCustomerResJson: CreateCustomerResponse =
