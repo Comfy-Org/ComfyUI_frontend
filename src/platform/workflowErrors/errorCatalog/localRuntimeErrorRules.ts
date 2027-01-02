@@ -109,6 +109,7 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\b(?:input|output) (?:image|video|audio|text(?: '[^']{1,40}')?) may contain sensitive information\b/i,
       /\bmay be related to copyright restrictions\b/i,
       /\brejected the audio track\b/i,
+      /\b(?:input|output) new_sensitive\b/i,
     ],
   },
   {
