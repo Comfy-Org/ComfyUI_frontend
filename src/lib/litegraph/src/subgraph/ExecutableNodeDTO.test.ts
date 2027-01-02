@@ -577,6 +577,196 @@ describe('Bypass node output resolution', () => {
       )
     },
   )
+
+  it.for(['IMAGE', '*'])(
+    'passes through two consecutive bypassed wildcard nodes into a %j input',
+    (downstreamType) => {
+      const graph = new LGraph()
+
+      const source = new LGraphNode('Source')
+      source.addOutput('image', 'IMAGE')
+      graph.add(source)
+
+      const first = new LGraphNode('First Any')
+      first.addInput('mode', 'INT')
+      first.addInput('any', '*')
+      first.addOutput('any', '*')
+      first.mode = LGraphEventMode.BYPASS
+      graph.add(first)
+
+      const second = new LGraphNode('Second Any')
+      second.addInput('mode', 'INT')
+      second.addInput('any', '*')
+      second.addOutput('any', '*')
+      second.mode = LGraphEventMode.BYPASS
+      graph.add(second)
+
+      const downstream = new LGraphNode('Downstream')
+      downstream.addInput('images', downstreamType)
+      graph.add(downstream)
+
+      source.connect(0, first, 1)
+      first.connect(0, second, 1)
+      second.connect(0, downstream, 0)
+
+      const nodeDtoMap = new Map<string, ExecutableLGraphNode>()
+      const sourceDto = new ExecutableNodeDTO(source, [], nodeDtoMap, undefined)
+      const firstDto = new ExecutableNodeDTO(first, [], nodeDtoMap, undefined)
+      const secondDto = new ExecutableNodeDTO(second, [], nodeDtoMap, undefined)
+      const downstreamDto = new ExecutableNodeDTO(
+        downstream,
+        [],
+        nodeDtoMap,
+        undefined,
+      )
+      nodeDtoMap.set(sourceDto.id, sourceDto)
+      nodeDtoMap.set(firstDto.id, firstDto)
+      nodeDtoMap.set(secondDto.id, secondDto)
+      nodeDtoMap.set(downstreamDto.id, downstreamDto)
+
+      expect(downstreamDto.resolveInput(0)).toMatchObject({
+        node: sourceDto,
+        origin_id: sourceDto.id,
+        origin_slot: 0,
+      })
+    },
+  )
+
+  it('preserves a concrete intermediate input type when downstream is a wildcard', () => {
+    const graph = new LGraph()
+
+    const source = new LGraphNode('Source')
+    source.addOutput('image', 'IMAGE')
+    graph.add(source)
+
+    const first = new LGraphNode('First Typed')
+    first.addInput('mode', 'INT')
+    first.addInput('image', 'IMAGE')
+    first.addOutput('image', 'IMAGE')
+    first.mode = LGraphEventMode.BYPASS
+    graph.add(first)
+
+    const second = new LGraphNode('Second Typed')
+    second.addInput('image', 'IMAGE')
+    second.addOutput('image', 'IMAGE')
+    second.mode = LGraphEventMode.BYPASS
+    graph.add(second)
+
+    const downstream = new LGraphNode('Downstream')
+    downstream.addInput('any', '*')
+    graph.add(downstream)
+
+    source.connect(0, first, 1)
+    first.connect(0, second, 0)
+    second.connect(0, downstream, 0)
+
+    const nodeDtoMap = new Map<string, ExecutableLGraphNode>()
+    const sourceDto = new ExecutableNodeDTO(source, [], nodeDtoMap, undefined)
+    const firstDto = new ExecutableNodeDTO(first, [], nodeDtoMap, undefined)
+    const secondDto = new ExecutableNodeDTO(second, [], nodeDtoMap, undefined)
+    const downstreamDto = new ExecutableNodeDTO(
+      downstream,
+      [],
+      nodeDtoMap,
+      undefined,
+    )
+    nodeDtoMap.set(sourceDto.id, sourceDto)
+    nodeDtoMap.set(firstDto.id, firstDto)
+    nodeDtoMap.set(secondDto.id, secondDto)
+    nodeDtoMap.set(downstreamDto.id, downstreamDto)
+
+    expect(downstreamDto.resolveInput(0)).toMatchObject({
+      node: sourceDto,
+      origin_id: sourceDto.id,
+      origin_slot: 0,
+    })
+  })
+
+  it.for([
+    { inputType: 'IMAGE', outputType: 'IMAGE' },
+    { inputType: 'IMAGE,LATENT', outputType: 'IMAGE,LATENT' },
+  ])(
+    'narrows a bypassed $inputType input for an IMAGE,MASK downstream input',
+    ({ inputType, outputType }) => {
+      const graph = new LGraph()
+
+      const maskSource = new LGraphNode('MaskSource')
+      maskSource.addOutput('mask', 'MASK')
+      graph.add(maskSource)
+
+      const latentSource = new LGraphNode('LatentSource')
+      latentSource.addOutput('latent', 'LATENT')
+      graph.add(latentSource)
+
+      const imageSource = new LGraphNode('ImageSource')
+      imageSource.addOutput('image', 'IMAGE')
+      graph.add(imageSource)
+
+      const first = new LGraphNode('First Any')
+      first.addInput('mask', 'MASK')
+      first.addInput('latent', 'LATENT')
+      first.addInput('image', 'IMAGE')
+      first.addOutput('any', '*')
+      first.mode = LGraphEventMode.BYPASS
+      graph.add(first)
+
+      const second = new LGraphNode('Second Typed')
+      second.addInput('in', inputType)
+      second.addOutput('out', outputType)
+      second.mode = LGraphEventMode.BYPASS
+      graph.add(second)
+
+      const downstream = new LGraphNode('Downstream')
+      downstream.addInput('target', 'IMAGE,MASK')
+      graph.add(downstream)
+
+      maskSource.connect(0, first, 0)
+      latentSource.connect(0, first, 1)
+      imageSource.connect(0, first, 2)
+      first.connect(0, second, 0)
+      second.connect(0, downstream, 0)
+
+      const nodeDtoMap = new Map<string, ExecutableLGraphNode>()
+      const maskDto = new ExecutableNodeDTO(
+        maskSource,
+        [],
+        nodeDtoMap,
+        undefined,
+      )
+      const latentDto = new ExecutableNodeDTO(
+        latentSource,
+        [],
+        nodeDtoMap,
+        undefined,
+      )
+      const imageDto = new ExecutableNodeDTO(
+        imageSource,
+        [],
+        nodeDtoMap,
+        undefined,
+      )
+      const firstDto = new ExecutableNodeDTO(first, [], nodeDtoMap, undefined)
+      const secondDto = new ExecutableNodeDTO(second, [], nodeDtoMap, undefined)
+      const downstreamDto = new ExecutableNodeDTO(
+        downstream,
+        [],
+        nodeDtoMap,
+        undefined,
+      )
+      nodeDtoMap.set(maskDto.id, maskDto)
+      nodeDtoMap.set(latentDto.id, latentDto)
+      nodeDtoMap.set(imageDto.id, imageDto)
+      nodeDtoMap.set(firstDto.id, firstDto)
+      nodeDtoMap.set(secondDto.id, secondDto)
+      nodeDtoMap.set(downstreamDto.id, downstreamDto)
+
+      expect(downstreamDto.resolveInput(0)).toMatchObject({
+        node: imageDto,
+        origin_id: imageDto.id,
+        origin_slot: 0,
+      })
+    },
+  )
 })
 
 describe('ALWAYS mode node output resolution', () => {

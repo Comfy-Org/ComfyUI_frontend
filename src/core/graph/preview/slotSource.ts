@@ -11,7 +11,10 @@ import {
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
+import {
+  bypassInputIndex,
+  bypassPassthroughType,
+} from '@/lib/litegraph/src/node/bypassInputIndex'
 import { useLinkStore } from '@/stores/linkStore'
 
 /** A named slot of a node, entered through `hosts` (outermost first); resolution stops at an unknown host. */
@@ -219,9 +222,12 @@ function outputSource(
   if (node.mode === LGraphEventMode.BYPASS) {
     const outputType = node.outputs[index].type
     const bypassed = bypassInputIndex(node.inputs, outputType, index, type)
-    return bypassed === -1
-      ? undefined
-      : sourceOf(inputNamed(node, hosts, bypassed))
+    if (bypassed === -1) return undefined
+    const passthroughType = bypassPassthroughType(
+      node.inputs[bypassed].type,
+      type,
+    )
+    return typedSourceOf(inputNamed(node, hosts, bypassed), passthroughType)
   }
 
   if (node.isSubgraphNode()) return stepIntoSubgraph(node, step, type, next)

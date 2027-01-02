@@ -15,7 +15,10 @@ import { InvalidLinkError } from '@/lib/litegraph/src/infrastructure/InvalidLink
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
 import { SlotIndexError } from '@/lib/litegraph/src/infrastructure/SlotIndexError'
-import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
+import {
+  bypassInputIndex,
+  bypassPassthroughType,
+} from '@/lib/litegraph/src/node/bypassInputIndex'
 import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
 import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -336,7 +339,11 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         return
       }
 
-      return this.resolveInput(matchingIndex, visited)
+      const passthroughType = bypassPassthroughType(
+        this.inputs[matchingIndex].type,
+        type,
+      )
+      return this.resolveInput(matchingIndex, visited, passthroughType)
     }
 
     const { node } = this
