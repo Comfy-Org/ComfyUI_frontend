@@ -622,6 +622,10 @@ const assetDetails = useAssetDetails(
       (isServerSorted.value || sortBy.value === 'newest'),
     loadMore: () => currentAssets.value.loadMore(),
   },
+  () =>
+    isInFolderView.value
+      ? Boolean(folderError.value)
+      : Boolean(toValue(currentAssets.value.hasError)),
 )
 
 const refreshAssets = async () => {

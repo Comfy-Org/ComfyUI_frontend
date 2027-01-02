@@ -2,6 +2,8 @@ import { computed, onScopeDispose, ref, toValue } from 'vue'
 import type { MaybeRef } from 'vue'
 
 export interface PagedList<T> {
+  /** Whether the last fetch attempt failed. Reset when a later fetch succeeds or a reload begins. */
+  hasError?: Readonly<MaybeRef<boolean>>
   hasMore: Readonly<MaybeRef<boolean>>
   invalidate: (items?: string[]) => Promise<void>
   /** Whether the last page has loaded. Unlike `hasMore`, stays false after a failed page. */
@@ -28,6 +30,9 @@ export class WrappedList<T, U> implements PagedList<U> {
     private readonly transform: (items: readonly T[]) => readonly U[],
   ) {
     this.items = computed(() => this.transform(toValue(this.childList.items)))
+  }
+  get hasError() {
+    return this.childList.hasError
   }
   get hasMore() {
     return this.childList.hasMore
@@ -102,6 +107,9 @@ class SharedPagedList<T> implements PagedList<T> {
       .map((e) => e.list)
   }
 
+  get hasError() {
+    return this.childList.hasError
+  }
   get hasMore() {
     return this.childList.hasMore
   }

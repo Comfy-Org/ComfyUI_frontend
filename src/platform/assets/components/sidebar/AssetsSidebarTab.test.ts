@@ -1624,6 +1624,53 @@ describe('AssetsSidebarTab asset details modal', () => {
     )
   })
 
+  it('keeps the open asset when a list reload fails and comes back empty', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    await openFirstAsset('photo.png')
+
+    outputAssets.isLoading = true
+    outputAssets.items = []
+    await nextTick()
+
+    outputAssets.hasError = true
+    outputAssets.isLoading = false
+    await nextTick()
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png',
+    )
+
+    outputAssets.isLoading = true
+    outputAssets.hasError = false
+    await nextTick()
+    outputAssets.isLoading = false
+
+    await waitFor(() =>
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement(),
+    )
+  })
+
+  it('closes the details modal when deleting the last loaded asset after a prior fetch error', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    vi.mocked(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).mockImplementation(async () => {
+      outputAssets.items = []
+      return 'success'
+    })
+    await openFirstAsset('photo.png')
+    outputAssets.hasError = true
+    await nextTick()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement(),
+    )
+  })
+
   it('keeps the HDR viewer for an HDR image when asset management is off', async () => {
     enableFlags('assets')
 
