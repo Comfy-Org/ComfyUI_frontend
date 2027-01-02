@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model için Seedance 2.6: 30 saniyeye kadar 720p–4k videolar; daha düşük maliyetli, 30 saniyeye kadar 480p–1080p videolar için Seedance 2.6 Flash; 30 saniyeye kadar 480p–4k videolar için Seedance 2.5; draft_task_id değeriyle Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_duration": {
         "name": "süre"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model için Seedance 2.6: 30 saniyeye kadar 720p–4k videolar; daha düşük maliyetli, 30 saniyeye kadar 480p–1080p videolar için Seedance 2.6 Flash; 30 saniyeye kadar 480p–4k videolar için Seedance 2.5; draft_task_id değeriyle Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_auto_downscale": {
         "name": "otomatik_küçültme"
@@ -2158,7 +2158,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model için Seedance 2.6: 30 saniyeye kadar 720p–4k videolar; daha düşük maliyetli, 30 saniyeye kadar 480p–1080p videolar için Seedance 2.6 Flash; 30 saniyeye kadar 480p–4k videolar için Seedance 2.5; draft_task_id değeriyle Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2215,7 +2215,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model için Seedance 2.6: 30 saniyeye kadar 720p–4k videolar; daha düşük maliyetli, 30 saniyeye kadar 480p–1080p videolar için Seedance 2.6 Flash; 30 saniyeye kadar 480p–4k videolar için Seedance 2.5; draft_task_id değeriyle Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_duration": {
         "name": "süre"
@@ -8022,7 +8022,7 @@
       },
       "prompt": {
         "name": "istem",
-        "tooltip": "Geliştirilmiş ayrıntıları yönlendiren, klibin isteğe bağlı açıklaması. Nötr bir büyütme için boş bırakın."
+        "tooltip": "Geliştirilmiş ayrıntıyı yönlendiren, klibin isteğe bağlı tam cümlelerle açıklaması; yaratıcı mod üç veya daha az kelimelik ifadeleri yok sayar. Nötr bir büyütme için boş bırakın."
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8038,7 +8038,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "1:4 ile 4:1 arasında en-boy oranına sahip, 1 ila 20 saniyelik kaynak klip. Çıktı 24 fps'de işlenir ve kare başına yaklaşık 14,4 megapiksel ile sınırlandırılır."
+        "tooltip": "En-boy oranı 1:4 ile 4:1 arasında olan, en fazla 60 saniyelik kaynak klip; 61 saniyeye kadar olan klipler 60 saniyeye kesilir. Çıktı, kaynak kare hızını 30 fps'ye kadar korur (60 fps, 30 fps olur) ve kare başına yaklaşık 14,4 megapiksel ile sınırlandırılır."
       }
     },
     "outputs": {
@@ -8048,12 +8048,12 @@
     }
   },
   "FluxVideoUpscaleNodeV2": {
-    "description": "FLUX süper çözünürlüğüyle bir videoyu 1080p, 2K veya 4K'ya ya da 1,5 ila 3 katına yükseltir; kaynak görüntüyü hassas biçimde koruyabilir veya ayrıntılarını yaratıcı şekilde iyileştirebilir.",
-    "display_name": "Flux Video Yükseltme",
+    "description": "FLUX Video Upscaler V2 ile bir videoyu 1080p, 2K veya 4K'ye ya da 1 ila 5 katına büyütür; kaynak videoyu tam olarak korur veya ayrıntılarını yaratıcı biçimde geliştirir.",
+    "display_name": "Flux Video Upscale V2",
     "inputs": {
       "auto_downscale": {
         "name": "auto_downscale",
-        "tooltip": "Reddetmek yerine fazla büyük kaynakları küçültür: alanı 2560x1440 pikselin üzerinde olanları veya hedef çözünürlüğün üçte ikisinin üzerinde olanları (minimum çarpan 1,5x'tir). En-boy oranı korunur."
+        "tooltip": "Reddetmek yerine fazla büyük kaynakları küçültür: alan olarak 2560x1440 pikselin üzerinde veya hedef çözünürlüğün üzerinde olanları. En-boy oranı korunur."
       },
       "control_after_generate": {
         "name": "oluşturmadan sonra kontrol"
@@ -8064,7 +8064,7 @@
       },
       "prompt": {
         "name": "istem",
-        "tooltip": "İyileştirilmiş ayrıntıları yönlendiren, klibin isteğe bağlı açıklaması. Nötr bir yükseltme için boş bırakın."
+        "tooltip": "Geliştirilmiş ayrıntıyı yönlendiren, klibin isteğe bağlı tam cümlelerle açıklaması; yaratıcı mod üç veya daha az kelimelik ifadeleri yok sayar. Nötr bir büyütme için boş bırakın."
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8076,16 +8076,47 @@
       },
       "target_resolution": {
         "name": "target_resolution",
-        "tooltip": "2K, 4K ve 1080p, çıktıyı 2560x1440, 3840x2160 veya 1920x1080 içine sığdırır (dikey klipler için döndürülerek). Maksimum 3x değerinde bunu dolduramayacak kadar küçük bir kaynak, 3x yükseltilir ve daha küçük çıkar."
+        "tooltip": "2K, 4K ve 1080p, çıktıyı 2560x1440, 3840x2160 veya 1920x1080 içine sığdırır (dikey klipler için döndürülür). Azami çarpanda (yaratıcı modda 5x, hassas modda 3x) bunu dolduramayacak kadar küçük bir kaynak daha küçük çıkar."
       },
       "video": {
         "name": "video",
-        "tooltip": "En-boy oranı 1:4 ile 4:1 arasında olan, 1 ila 20 saniyelik kaynak klip. Çıktı 24 fps'de işlenir ve kare başına yaklaşık 14,4 megapiksel ile sınırlandırılır."
+        "tooltip": "En-boy oranı 1:4 ile 4:1 arasında olan, en fazla 60 saniyelik kaynak klip; 61 saniyeye kadar olan klipler 60 saniyeye kesilir. Çıktı, kaynak kare hızını 30 fps'ye kadar korur (60 fps, 30 fps olur) ve kare başına yaklaşık 14,4 megapiksel ile sınırlandırılır."
       }
     },
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ForecastCache": {
+    "description": "Son hesaplanan adımdan bu yana öngörülen değişim eşik değerinin altında kaldığında model çağrılarını atlar ve bunları son hesaplanan çağrılardan tahmin eder.",
+    "display_name": "Tahmin Önbelleği",
+    "inputs": {
+      "end_percent": {
+        "name": "end_percent",
+        "tooltip": "Bundan sonraki adımlar her zaman hesaplanır; son adımları tahmin etmek ince ayrıntıya mal olur."
+      },
+      "max_skip": {
+        "name": "max_skip",
+        "tooltip": "Arka arkaya tahmin edilen en fazla adım sayısı. İki adımın ötesine ekstrapolasyon yapmak videonun hareketli bölümlerini bulanıklaştırır; durağan görüntüler daha fazlasını tolere eder."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Forecast Cache eklenecek model."
+      },
+      "reuse_threshold": {
+        "name": "reuse_threshold",
+        "tooltip": "Bir adımın yeniden hesaplanmasından önceki birikmiş öngörülen değişim; daha yüksek değer daha hızlı, ancak daha az asıl sonuç verir."
+      },
+      "start_percent": {
+        "name": "start_percent",
+        "tooltip": "Bundan önceki adımlar her zaman hesaplanır. Tahminin de temel alabilmesi için hesaplanmış üç adıma ihtiyacı vardır."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "Forecast Cache eklenmiş model."
       }
     }
   },
@@ -9233,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "Görüntünün genişliğini, yüksekliğini ve toplu iş boyutunu döndürür.",
-    "display_name": "Resim Boyutunu Al",
+    "description": "Görüntünün veya mask'in genişliğini, yüksekliğini ve toplu işlem boyutunu döndürür.",
+    "display_name": "Görüntü/Mask Boyutunu Al",
     "inputs": {
       "image": {
         "name": "image"
@@ -11469,6 +11500,42 @@
       }
     }
   },
+  "IdeogramLayerizeApi": {
+    "description": "Ideogram Layerize kullanarak düz bir görüntüyü arka plana ve ayrı saydam katmanlara böler.",
+    "display_name": "Ideogram Layerize",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Üretimden sonra kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Kullanılacak model."
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "arka plan",
+        "tooltip": "Ayrılmış tüm nesnelerin kaldırıldığı görüntü."
+      },
+      "1": {
+        "name": "katmanlar",
+        "tooltip": "Alttan üste sıralanan, her biri kendi boyutuna kırpılmış saydam katmanlar."
+      },
+      "2": {
+        "name": "layer_stack",
+        "tooltip": "Katmanlı Görüntü Oluştur için arka plan ve tüm katmanlar özgün konumlarında."
+      }
+    }
+  },
   "IdeogramPImage": {
     "description": "P-Image, Ideogram'un hızlı metinden-görüntüye modeli ile görseller üretir. Güçlü tipografi ve foto-gerçekçilik; tam metin, renkler ve yerleşim için Ideogram 4.0 yapılandırılmış JSON başlıklarını destekler.",
     "display_name": "Ideogram & Pruna P-Image",
@@ -11956,6 +12023,10 @@
       "0": {
         "name": "görüntüler",
         "tooltip": null
+      },
+      "1": {
+        "name": "maskeler",
+        "tooltip": null
       }
     }
   },
@@ -12001,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "Görüntü Çevirme",
+    "display_name": "Görüntüyü/Maskeyi Çevir",
     "inputs": {
       "flip_method": {
         "name": "çevirme yöntemi"
@@ -12012,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "çevrilmiş",
         "tooltip": null
       }
     }
@@ -12098,10 +12170,16 @@
     }
   },
   "ImageInvert": {
-    "display_name": "Görüntüyü Ters Çevir",
+    "display_name": "Görüntüyü/Maskeyi Tersine Çevir",
     "inputs": {
       "image": {
         "name": "görüntü"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "tersine çevrilmiş",
+        "tooltip": null
       }
     }
   },
@@ -12425,6 +12503,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageUpscaleRAVU": {
+    "description": "Görüntü veya maske boyutlarını RAVU ile iki katına çıkarır. Maskeler ve alfa, RGB'den bağımsız olarak luma filtresini kullanır.",
+    "display_name": "Görüntüyü/Maskeyi Yükselt (RAVU 2x)",
+    "inputs": {
+      "image": {
+        "name": "görüntü"
+      },
+      "radius": {
+        "name": "yarıçap",
+        "tooltip": "Daha büyük yarıçaplar daha fazla komşu piksel örnekler ve daha uzun sürer."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "yükseltilmiş",
         "tooltip": null
       }
     }
@@ -16575,6 +16672,111 @@
       }
     }
   },
+  "Magi25ImageToVideoApi": {
+    "description": "İlk kareyi canlandırın veya ilk kareden son kareye geçerek, doğal sesli 4 ila 30 saniyelik 1080p bir video oluşturun.",
+    "display_name": "MAGI-2.5 Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi25ReferenceToVideoApi": {
+    "description": "Karakterleri, konumları, kamera hareketlerini veya sesleri tutarlı tutmak için referans görüntüler, videolar ve ses tarafından yönlendirilen, doğal sesli 4 ila 30 saniyelik 1080p bir video oluşturun.",
+    "display_name": "MAGI-2.5 Referanstan Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi25TextToVideoApi": {
+    "description": "Bir metin isteminden doğal sesli 4 ila 30 saniyelik 1080p bir video oluşturun.",
+    "display_name": "MAGI-2.5 Metinden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Magi2ImageToVideoApi": {
     "description": "İlk kareyi canlandırın veya ilk kareden son kareye geçerek yerleşik sesli, 4 ila 30 saniye uzunluğunda 1080p bir video oluşturun.",
     "display_name": "MAGI-2 Görüntüden Videoya",
@@ -16606,7 +16808,7 @@
       },
       "seed": {
         "name": "seed",
-        "tooltip": "seed değerini değiştirmek düğümü yeniden çalıştırır; MAGI-2 sonuçları aynı seed değeriyle bile farklılık gösterir."
+        "tooltip": "Tohumu değiştirmek düğümü yeniden çalıştırır; aynı tohumla bile sonuçlar farklılık gösterir."
       }
     },
     "outputs": {
@@ -16652,7 +16854,7 @@
       },
       "seed": {
         "name": "seed",
-        "tooltip": "seed değerini değiştirmek düğümü yeniden çalıştırır; MAGI-2 sonuçları aynı seed değeriyle bile farklılık gösterir."
+        "tooltip": "Tohumu değiştirmek düğümü yeniden çalıştırır; aynı tohumla bile sonuçlar farklılık gösterir."
       }
     },
     "outputs": {
@@ -16685,7 +16887,7 @@
       },
       "seed": {
         "name": "seed",
-        "tooltip": "seed değerini değiştirmek düğümü yeniden çalıştırır; MAGI-2 sonuçları aynı seed değeriyle bile farklılık gösterir."
+        "tooltip": "Tohumu değiştirmek düğümü yeniden çalıştırır; aynı tohumla bile sonuçlar farklılık gösterir."
       }
     },
     "outputs": {
@@ -21971,7 +22173,7 @@
     }
   },
   "Morphology": {
-    "display_name": "GörüntüMorfolojisi",
+    "display_name": "Görüntüye/Maskeye Morfoloji Uygula",
     "inputs": {
       "image": {
         "name": "görüntü"
@@ -21985,6 +22187,7 @@
     },
     "outputs": {
       "0": {
+        "name": "filtrelenmiş",
         "tooltip": null
       }
     }
@@ -24455,6 +24658,32 @@
       }
     }
   },
+  "PrunaLipsyncNode": {
+    "description": "Pruna P-Video-2 Pro Lipsync kullanarak bir videodaki kişinin dudaklarını yeni konuşmayla senkronize edin. Konuşma, ses parçası olur. Çıktı 24 fps'dir.",
+    "display_name": "Pruna P-Video-2 Pro Dudak Senkronizasyonu",
+    "inputs": {
+      "audio": {
+        "name": "ses",
+        "tooltip": "En az 1 saniye uzunluğunda yeni konuşma. Çıktı, video ve sesten kısa olanın uzunluğunda olur; bunlardan en az biri 60 saniye veya daha kısa olmalıdır."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Oluşturma için tohum. Aynı tohum sonucu tekrarlar."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Görünür bir yüz içeren, en az 1 saniye uzunluğunda ve H.264 MP4 biçiminde en fazla 200 MB boyutunda video. Birden fazla yüz varsa yalnızca biri senkronize edilir. Çıktı en fazla 1080p olur."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PrunaPVideoUpscaleNode": {
     "description": "Pruna P-Video Upscale kullanarak bir videoyu en-boy oranını ve sesini koruyarak 720p, 1080p, 2K veya 4K'ya yükseltir.",
     "display_name": "Pruna P-Video Upscale",
@@ -24516,6 +24745,39 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReplaceNode": {
+    "description": "Pruna P-Video-2 Pro Replace kullanarak videonun hareketini, kamerasını ve sesini korurken videodaki bir veya iki kişiyi fotoğraflarınızdaki kişilerle değiştirin. Çıktı 24 fps'dir.",
+    "display_name": "Pruna P-Video-2 Pro Değiştirme",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "images": {
+        "name": "görüntüler",
+        "tooltip": "Her yeni kişi için bir fotoğraf. İki fotoğraf iki kişi içindir: prompt olmadan, kişileri soldan sağa değiştirirler; video yalnızca bir kişi gösteriyorsa ikinci bir kişi eklenir."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "İsteğe bağlı: kimin kim olacağı. Video birden fazla kişi veya kesme içeriyorsa, her çekimde kimin değiştirileceğini belirtin; ör. 'Her çekimde yalnızca genç kadını 1. görüntüdeki kadınla değiştirin. Yaşlı adamı değiştirmeyin.' En fazla 5000 karakter."
+      },
+      "resolution": {
+        "name": "çözünürlük"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "1 ila 120 saniye uzunluğunda, en-boy oranı 1:4 ile 4:1 arasında olan kaynak video."
       }
     },
     "outputs": {
@@ -24710,7 +24972,52 @@
   },
   "QuiverImageToSVGNodeV2": {
     "description": "Quiver AI kullanarak bir raster görüntüyü SVG'ye vektörleştirir.",
-    "display_name": "Quiver Görüntüyü SVG'ye Dönüştür",
+    "display_name": "Quiver Görüntüden SVG'ye (Eski)",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "SVG vektörleştirmesi için kullanılacak model."
+      },
+      "model_auto_crop": {
+        "name": "auto_crop"
+      },
+      "model_height": {
+        "name": "yükseklik"
+      },
+      "model_presence_penalty": {
+        "name": "presence_penalty"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_target_size": {
+        "name": "target_size"
+      },
+      "model_temperature": {
+        "name": "sıcaklık"
+      },
+      "model_top_p": {
+        "name": "top_p"
+      },
+      "model_width": {
+        "name": "genişlik"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverImageToSVGNodeV3": {
+    "description": "Bir raster görüntüyü Quiver AI kullanarak SVG'ye vektörleştirin.",
+    "display_name": "Quiver Görüntüden SVG'ye",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
@@ -24802,7 +25109,7 @@
   },
   "QuiverTextToSVGNodeV2": {
     "description": "Quiver AI kullanarak bir metin isteminden SVG oluşturun.",
-    "display_name": "Quiver Metinden SVG'ye",
+    "display_name": "Quiver Metinden SVG'ye (Eski)",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
@@ -24828,6 +25135,51 @@
       },
       "model_seed": {
         "name": "seed"
+      },
+      "model_temperature": {
+        "name": "sıcaklık"
+      },
+      "model_top_p": {
+        "name": "top_p"
+      },
+      "model_width": {
+        "name": "genişlik"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverTextToSVGNodeV3": {
+    "description": "Quiver AI kullanarak bir metin isteminden SVG oluşturur.",
+    "display_name": "Quiver Metinden SVG'ye",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "SVG oluşturmak için kullanılacak model."
+      },
+      "model_height": {
+        "name": "yükseklik"
+      },
+      "model_instructions": {
+        "name": "talimatlar"
+      },
+      "model_presence_penalty": {
+        "name": "presence_penalty"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "tohum"
       },
       "model_temperature": {
         "name": "sıcaklık"
@@ -24897,7 +25249,7 @@
     }
   },
   "QwenImageEditApi": {
-    "description": "Qwen-Image 3.0 modellerini kullanarak bir metin istemiyle yönlendirilen en fazla 3 referans görseli düzenler veya birleştirir.",
+    "description": "Qwen-Image 3.5 ve 3.0 modellerini kullanarak, metin isteminin yönlendirmesiyle referans görüntüleri düzenler veya birleştirir.",
     "display_name": "Qwen Image 3 Düzenle",
     "inputs": {
       "control_after_generate": {
@@ -24907,8 +25259,8 @@
         "name": "model",
         "tooltip": "Kullanılacak model."
       },
-      "model_negative_prompt": {
-        "name": "negative_prompt"
+      "model_mode": {
+        "name": "mod"
       },
       "model_prompt": {
         "name": "prompt"
@@ -24941,7 +25293,7 @@
     }
   },
   "QwenImageTextToImageApi": {
-    "description": "Qwen-Image 3.0 modellerini kullanarak bir metin isteminden görseller üretir.",
+    "description": "Qwen-Image 3.5 ve 3.0 modellerini kullanarak bir metin isteminden görüntüler oluşturur.",
     "display_name": "Qwen Image 3 Metinden Görsele",
     "inputs": {
       "control_after_generate": {
@@ -24951,11 +25303,11 @@
         "name": "model",
         "tooltip": "Kullanılacak model."
       },
+      "model_background": {
+        "name": "arka plan"
+      },
       "model_height": {
         "name": "height"
-      },
-      "model_negative_prompt": {
-        "name": "negative_prompt"
       },
       "model_prompt": {
         "name": "prompt"
@@ -26210,7 +26562,7 @@
       },
       "scale_method": {
         "name": "scale_method",
-        "tooltip": "Enterpolasyon algoritması. 'area' küçültme için en iyisidir, 'lanczos' büyütme için uygundur, 'nearest-exact' piksel sanatı için idealdir."
+        "tooltip": "Küçültme için 'area', büyütme için 'lanczos' ve piksel sanatı için 'nearest-exact' kullanın. 'ravu', kenara uyarlamalı 2x geçişler kullanır ve maskeleri ile alfayı bağımsız luma kanalları olarak ele alır."
       }
     },
     "outputs": {
@@ -30002,6 +30354,33 @@
       }
     }
   },
+  "SupraTexMaterialDecode": {
+    "description": "SUPRA-Tex malzeme latent'ini albedo ile metaliklik ve pürüzlülük haritalarına çözer. Bunu, RGBA nesne görüntüsü üzerinde hedefler 2 ve malzeme istemiyle koşullandırılmış Text Encode Qwen Image 2.1 kullanarak Qwen-Image-2.1 ve SUPRA-Tex malzeme LoRA'sı ile (1 adım, cfg 1) örnekleyin.",
+    "display_name": "SUPRA-Tex Malzeme Çözme",
+    "inputs": {
+      "samples": {
+        "name": "örnekler"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "Qwen-Image-2.1 VAE."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "albedo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "metaliklik",
+        "tooltip": null
+      },
+      "2": {
+        "name": "pürüzlülük",
+        "tooltip": null
+      }
+    }
+  },
   "SyncLipSyncNode": {
     "description": "Bir videodaki ağız hareketini yeni konuşma sesine sync.so ile yeniden senkronize edin. Yakın planlar, profiller ve engelleri otomatik olarak işler ve konuşmacının ifadesini korur. Maliyet, çıktı süresiyle orantılıdır.",
     "display_name": "sync.so Dudak Senkronizasyonu",
@@ -30151,7 +30530,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "Model yapısına göre otomatik olarak bileşen tanımlama ve oluşturma işlemlerini gerçekleştirir.",
+    "description": "Bir 3D modelin parçalarını algılar ve ayrı nesnelere böler. GLB, her parça için kendi renginde bir nesne içerir. Özgün dokular ve rigleme korunmaz.",
     "display_name": "Hy3D: 3D Parça",
     "inputs": {
       "control_after_generate": {
@@ -30159,7 +30538,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "FBX formatında 3D model. Model 30000'den az yüzeye sahip olmalıdır."
+        "tooltip": "GLB veya FBX biçiminde 3D model. Model 30000'den az yüze sahip olmalıdır."
       },
       "seed": {
         "name": "seed",
@@ -30168,7 +30547,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30335,6 +30714,84 @@
       },
       "5": {
         "name": "pürüzlülük",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "Temiz topoloji ve seçilen çokgen sayısıyla bir 3D modeli yeniden oluşturur. Dokular, UV'ler ve rigleme korunmaz. En fazla 2,000,000 yüz ve 150 MB girdi desteklenir.",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturduktan sonra kontrol et"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Üçgen cinsinden sayılan yaklaşık hedef. Bir dörtgen iki sayılır. Çok düşük değerler, karmaşık bir modelin küçük parçalarını çıkarır."
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "Girdi modelinin boyutunu ve konumunu korur. Kapalıyken model yaklaşık 1 birime ölçeklenir ve zemine yerleştirilir. Açıkken FBX dosyasının birimi yok sayılır: santimetre cinsinden bir model 100 kat daha büyük çıkar."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB, OBJ veya FBX biçiminde 3D model."
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "Yalnızca OBJ ve FBX çıktıları, aralarında bazı üçgenler bulunan dörtgenler içerir. GLB çıktısı her zaman üçgenlerden oluşur."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalışıp çalışmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DUV40Node": {
+    "description": "Bir 3B modeli yeni bir UV düzenine açar. Dokular, malzemeler, köşe renkleri ve iskeletleme korunmaz. En fazla 30.000 üçgen, 100'den az ayrı parça ve 60 MB girdi kabul eder.",
+    "display_name": "Hy3D UV 4.0",
+    "inputs": {
+      "auto_smoothing": {
+        "name": "auto_smoothing",
+        "tooltip": "Açık: 30 dereceden daha keskin kenarlar sert gölgelendirilir. Kapalı: tüm model yumuşak gölgelendirilir."
+      },
+      "control_after_generate": {
+        "name": "oluşturduktan sonra kontrol et"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB, OBJ veya FBX biçiminde 3B model."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalışıp çalışmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "1": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "2": {
+        "name": "uv_image",
         "tooltip": null
       }
     }
@@ -30974,6 +31431,10 @@
         "name": "resolution",
         "tooltip": "Referans görüntüleri, en-boy oranı korunarak 32'nin katlarıyla yaklaşık resolution x resolution piksele yeniden boyutlandırılır. 0, her referansı 32'nin katına yuvarlanmış kendi boyutunda tutar."
       },
+      "targets": {
+        "name": "targets",
+        "tooltip": "Birden fazla hizalanmış görüntüyü birlikte tahmin etmek üzere eğitilmiş modeller için, tek bir latent içinde birlikte oluşturulan hedef görüntü sayısı."
+      },
       "vae": {
         "name": "vae"
       }
@@ -31098,7 +31559,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekülatif kod çözme. auto, kullanılabildiğinde uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bunlar arasında uyarlanabilir. off, normal oluşturmayı kullanır. Örneklenmiş çıktı, aynı tohum için normal oluşturmadan farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, uyarlanabilir yerel MTP'yi tercih eder; aksi hâlde, varsa uyarlanabilir paketlenmiş DFlash'ı kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bu ikisi arasında uyarlanır. off normal üretimi kullanır. Örneklenmiş çıktı, aynı seed için normal üretimden farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -31176,7 +31637,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekülatif kod çözme. auto, kullanılabildiğinde uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bunlar arasında uyarlanabilir. off, normal oluşturmayı kullanır. Örneklenmiş çıktı, aynı tohum için normal oluşturmadan farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, uyarlanabilir yerel MTP'yi tercih eder; aksi hâlde, varsa uyarlanabilir paketlenmiş DFlash'ı kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bu ikisi arasında uyarlanır. off normal üretimi kullanır. Örneklenmiş çıktı, aynı seed için normal üretimden farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -31254,7 +31715,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekülatif kod çözme. auto, kullanılabildiğinde uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bunlar arasında uyarlanabilir. off, normal oluşturmayı kullanır. Örneklenmiş çıktı, aynı tohum için normal oluşturmadan farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, uyarlanabilir yerel MTP'yi tercih eder; aksi hâlde, varsa uyarlanabilir paketlenmiş DFlash'ı kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bu ikisi arasında uyarlanır. off normal üretimi kullanır. Örneklenmiş çıktı, aynı seed için normal üretimden farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -31580,7 +32041,7 @@
   },
   "TopazVideoEnhanceV2": {
     "description": "Güçlü yükseltme ve iyileştirme teknolojisiyle videolarınıza yeni bir soluk kazandırın.",
-    "display_name": "Topaz Video Enhance",
+    "display_name": "Topaz Video Enhance (Eski)",
     "inputs": {
       "dynamic_compression_level": {
         "name": "dinamik_sıkıştırma_seviyesi",
@@ -31609,6 +32070,51 @@
       },
       "video": {
         "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoEnhanceV3": {
+    "description": "Videoyu FullHD veya 4K'ya yükseltir ve kare enterpolasyonu ile hareketini yumuşatır.",
+    "display_name": "Topaz Video Enhance",
+    "inputs": {
+      "interpolation_model": {
+        "name": "interpolation_model"
+      },
+      "upscaler_model": {
+        "name": "upscaler_model"
+      },
+      "upscaler_model_sharpness": {
+        "name": "keskinlik"
+      },
+      "upscaler_model_upscaler_resolution": {
+        "name": "upscaler_resolution"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoHyperion": {
+    "description": "Topaz Hyperion ile SDR videoyu HDR'ye veya 8 bit videoyu 10 bite dönüştürür. Çözünürlük ve kare hızı aynı kalır.",
+    "display_name": "Topaz Hyperion Video HDR ve Bit Derinliği",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "HDR: SDR videoyu 10 bit HDR'ye (PQ, BT.2020) dönüştürür. Bit Derinliği: 8 bit videoyu 10 bite dönüştürür ve SDR olarak tutar."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "En fazla 9000 kare."
       }
     },
     "outputs": {
@@ -31827,6 +32333,95 @@
         "tooltip": null
       },
       "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuide": {
+    "description": "SDForcer doku modeline Pixal3D koşullandırma görüntüsünün malzemeleriyle kılavuzluk eder: görüntünün gösterdiği ağ tarafı bunlara yakın tutulur ve geri kalanı üretilir. Çıktı latent'ini örneklemek de bu tarafı görüntüye yaklaştırır; bunu atlamak için onun yerine Trellis2 Doku Aşaması latent'ini örnekleyin.",
+    "display_name": "Trellis2 Doku Kılavuzu",
+    "inputs": {
+      "albedo": {
+        "name": "albedo",
+        "tooltip": "Koşullandırma görüntüsünün temel rengi."
+      },
+      "latent": {
+        "name": "latent",
+        "tooltip": "Doku aşaması latent'i."
+      },
+      "mask": {
+        "name": "maske",
+        "tooltip": "Koşullandırma görüntüsünün ön planı; onun gibi kırpılır. Yalnızca tamamen opak piksellere güvenilir."
+      },
+      "mesh": {
+        "name": "ağ",
+        "tooltip": "Doku aşamasının şekil latent'inden kodu çözülen ağ."
+      },
+      "metallic": {
+        "name": "metaliklik"
+      },
+      "negative": {
+        "name": "negatif"
+      },
+      "positive": {
+        "name": "pozitif"
+      },
+      "rays_per_pixel": {
+        "name": "rays_per_pixel",
+        "tooltip": "Görüntünün gösterdiği yüzeyi bulmak için her eksen boyunca görüntü pikseli başına izlenen ışınlar (2 = 2x2). Piksellerden (1536) daha ince yüzey vokselleri, piksel başına bir ışın tarafından kısmen kaçırılır; bu, dokuda ince bir ızgara deseni bırakır. 2 ise neredeyse hepsini görür."
+      },
+      "roughness": {
+        "name": "pürüzlülük"
+      },
+      "shell_voxels": {
+        "name": "shell_voxels",
+        "tooltip": "Görüntünün gösterdiği yüzeyin arkasında bu kadar voksele kadar olan yüzey voksellerine de kılavuzluk eder; ağın renklerini okuduğu tüm yüzey katmanı (0 = yalnızca ışınların ilk girdiği vokseller)."
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "Kodlayıcıyı içeren Trellis2 doku VAE'si."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "pozitif",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negatif",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuideReencode": {
+    "description": "Örneklenmiş bir dokuda, doku kılavuzunun yönlendirdiği voksellerin üzerine koşullandırma görüntüsünün malzemelerini yazar ve tüm yüzeyi yeniden kodlar; böylece yönlendirilmiş taraf, çevresindeki yüzeyin geri kalanıyla birlikte kodlanır.",
+    "display_name": "Trellis2 Doku Kılavuzunu Yeniden Kodla",
+    "inputs": {
+      "positive": {
+        "name": "pozitif",
+        "tooltip": "Trellis2 Doku Kılavuzundan gelen pozitif koşullandırma (yönlendirilmiş vokselleri)."
+      },
+      "reencode_rounds": {
+        "name": "reencode_rounds",
+        "tooltip": "Şu kadar kez kodlar: her ek tur latent'in kodunu çözer ve yönlendirilmiş tarafın latent'ini, hedefin ve bu kod çözmenin kodlamaları arasındaki fark kadar kaydırır; bu da tek bir kodlamanın kaybettiği ayrıntının bir kısmını (gözler) geri getirir. 1536'da her ek tur yaklaşık 1 sn sürer; 3, bunun çoğunu elde eder."
+      },
+      "samples": {
+        "name": "örnekler",
+        "tooltip": "Örneklenmiş doku latent'i."
+      },
+      "shape_subdivides": {
+        "name": "shape_subdivides"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "Kodlayıcıyı içeren Trellis2 doku VAE'si."
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }

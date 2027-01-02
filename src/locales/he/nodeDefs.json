@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 למודל החדש ביותר, לסרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.6 Flash לסרטוני 480p עד 1080p בעלות נמוכה יותר, באורך של עד 30 שניות; Seedance 2.5 לסרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שה-draft_task_id שלה מרנדר את הגרסה הסופית ב-1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash לסרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_duration": {
         "name": "duration"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 למודל החדש ביותר, לסרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.6 Flash לסרטוני 480p עד 1080p בעלות נמוכה יותר, באורך של עד 30 שניות; Seedance 2.5 לסרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שה-draft_task_id שלה מרנדר את הגרסה הסופית ב-1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash לסרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2158,7 +2158,7 @@
       },
       "model": {
         "name": "מודל",
-        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 למודל החדש ביותר, לסרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.6 Flash לסרטוני 480p עד 1080p בעלות נמוכה יותר, באורך של עד 30 שניות; Seedance 2.5 לסרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שה-draft_task_id שלה מרנדר את הגרסה הסופית ב-1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash לסרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_auto_downscale": {
         "name": "הקטנה אוטומטית"
@@ -2215,7 +2215,7 @@
       },
       "model": {
         "name": "מודל",
-        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 למודל החדש ביותר, לסרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.6 Flash לסרטוני 480p עד 1080p בעלות נמוכה יותר, באורך של עד 30 שניות; Seedance 2.5 לסרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שה-draft_task_id שלה מרנדר את הגרסה הסופית ב-1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash לסרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_duration": {
         "name": "משך"
@@ -8022,7 +8022,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "תיאור אופציונלי של הקליפ המכוון את הפרטים המשופרים. השאירו ריק להגדלת רזולוציה ניטרלית."
+        "tooltip": "תיאור אופציונלי של הקטע במשפטים מלאים, המנחה את הפרטים המשופרים; מצב יצירתי מתעלם מביטויים בני שלוש מילים או פחות. השאירו ריק להגדלה ניטרלית."
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8038,7 +8038,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "קליפ מקור באורך של 1 עד 20 שניות וביחס רוחב-גובה בין 1:4 ל־4:1. הפלט מעובד ב־24 fps ומוגבל לכ־14.4 מגה-פיקסל לכל פריים."
+        "tooltip": "קטע מקור באורך של עד 60 שניות וביחס ממדים בין 1:4 ל-4:1; קטעים באורך של עד 61 שניות נחתכים ל-60. הפלט שומר על קצב הפריימים של המקור עד 30 fps ‏(60 fps הופכים ל-30 fps), ומוגבל לכ-14.4 מגה-פיקסל לכל פריים."
       }
     },
     "outputs": {
@@ -8048,12 +8048,12 @@
     }
   },
   "FluxVideoUpscaleNodeV2": {
-    "description": "מגדיל את רזולוציית הווידאו ל-1080p, 2K או 4K, או פי 1.5 עד 3, באמצעות רזולוציית-על של FLUX, תוך שמירה מדויקת על המקור או שיפור יצירתי של פרטיו.",
-    "display_name": "Flux הגדלת רזולוציית וידאו",
+    "description": "מגדיל סרטון ל-1080p, ‏2K או 4K, או פי 1 עד 5, באמצעות FLUX Video Upscaler V2, תוך שמירה מדויקת על המקור או שיפור יצירתי של פרטיו.",
+    "display_name": "הגדלת וידאו Flux V2",
     "inputs": {
       "auto_downscale": {
         "name": "auto_downscale",
-        "tooltip": "הקטנת מקורות גדולים מדי במקום לדחות אותם: מעל 2560x1440 פיקסלים בשטח, או מעל שני שלישים מרזולוציית היעד (המקדם המינימלי הוא פי 1.5). יחס הרוחב-גובה נשמר."
+        "tooltip": "הקטנת מקורות גדולים מדי במקום לדחות אותם: בעלי שטח העולה על 2560x1440 פיקסלים, או העולים על רזולוציית היעד. יחס הממדים נשמר."
       },
       "control_after_generate": {
         "name": "בקרה לאחר יצירה"
@@ -8064,7 +8064,7 @@
       },
       "prompt": {
         "name": "פרומפט",
-        "tooltip": "תיאור אופציונלי של הקטע, המכוון את הפרטים המשופרים. השאירו ריק להגדלת רזולוציה ניטרלית."
+        "tooltip": "תיאור אופציונלי של הקטע במשפטים מלאים, המנחה את הפרטים המשופרים; מצב יצירתי מתעלם מביטויים בני שלוש מילים או פחות. השאירו ריק להגדלה ניטרלית."
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8076,16 +8076,47 @@
       },
       "target_resolution": {
         "name": "target_resolution",
-        "tooltip": "2K, 4K ו-1080p מתאימים את הפלט בתוך 2560x1440, ‏3840x2160 או 1920x1080 בהתאמה (כשהממדים מתחלפים עבור קטעים אנכיים). מקור שקטן מכדי למלא את היעד גם בהגדלה המרבית של פי 3, מוגדל פי 3 והתוצאה קטנה יותר."
+        "tooltip": "2K, ‏4K ו-1080p מתאימים את הפלט כך שייכנס בתוך 2560x1440, ‏3840x2160 או 1920x1080, בהתאמה (מסובב עבור קטעי דיוקן). מקור קטן מכדי למלא זאת בגורם המרבי (5x במצב יצירתי, 3x במצב מדויק) יופק בגודל קטן יותר."
       },
       "video": {
         "name": "וידאו",
-        "tooltip": "קטע מקור באורך של 1 עד 20 שניות וביחס רוחב-גובה שבין 1:4 ל-4:1. הפלט מופק בקצב של 24 fps ומוגבל לכ-14.4 מגה-פיקסל לפריים."
+        "tooltip": "קטע מקור באורך של עד 60 שניות וביחס ממדים בין 1:4 ל-4:1; קטעים באורך של עד 61 שניות נחתכים ל-60. הפלט שומר על קצב הפריימים של המקור עד 30 fps ‏(60 fps הופכים ל-30 fps), ומוגבל לכ-14.4 מגה-פיקסל לכל פריים."
       }
     },
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ForecastCache": {
+    "description": "מדלג על קריאות למודל כל עוד השינוי החזוי מאז השלב האחרון שחושב נשאר מתחת לסף, וחוזה אותן על סמך הקריאות האחרונות שחושבו.",
+    "display_name": "מטמון תחזית",
+    "inputs": {
+      "end_percent": {
+        "name": "end_percent",
+        "tooltip": "שלבים החל משלב זה תמיד מחושבים; חיזוי השלבים האחרונים פוגע בפרטים עדינים."
+      },
+      "max_skip": {
+        "name": "max_skip",
+        "tooltip": "מספר השלבים המרבי שנחזים ברצף. אקסטרפולציה מעבר לשני שלבים מטשטשת חלקים נעים בסרטון; תמונות סטילס סובלות יותר."
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל שאליו יש להוסיף מטמון תחזית."
+      },
+      "reuse_threshold": {
+        "name": "reuse_threshold",
+        "tooltip": "השינוי החזוי המצטבר לפני ששלב מחושב מחדש; ערך גבוה יותר מהיר יותר אך נאמן פחות."
+      },
+      "start_percent": {
+        "name": "start_percent",
+        "tooltip": "שלבים שלפני שלב זה תמיד מחושבים. התחזית זקוקה גם לשלושה שלבים מחושבים כדי להתבסס עליהם."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "המודל עם מטמון תחזית."
       }
     }
   },
@@ -9233,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "מחזיר את הרוחב, הגובה וגודל האצווה של התמונה.",
-    "display_name": "קבל גודל תמונה",
+    "description": "מחזיר את הרוחב, הגובה וגודל האצווה של התמונה או המסכה.",
+    "display_name": "קבלת גודל תמונה/מסכה",
     "inputs": {
       "image": {
         "name": "תמונה"
@@ -11469,6 +11500,42 @@
       }
     }
   },
+  "IdeogramLayerizeApi": {
+    "description": "מפצל תמונה שטוחה לרקע ולשכבות שקופות נפרדות באמצעות Ideogram Layerize.",
+    "display_name": "Ideogram Layerize",
+    "inputs": {
+      "control_after_generate": {
+        "name": "שליטה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל לשימוש."
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "רקע",
+        "tooltip": "התמונה לאחר הסרת כל האובייקטים שהופרדו."
+      },
+      "1": {
+        "name": "שכבות",
+        "tooltip": "שכבות שקופות מלמטה למעלה, שכל אחת מהן נחתכת לגודלה שלה."
+      },
+      "2": {
+        "name": "layer_stack",
+        "tooltip": "הרקע וכל השכבות במיקומיהן המקוריים, עבור יצירת תמונה רב-שכבתית."
+      }
+    }
+  },
   "IdeogramPImage": {
     "description": "יוצר תמונות באמצעות P-Image, מודל טקסט-לתמונה מהיר של Ideogram. טיפוגרפיה חזקה ופוטוריאליזם; תומך ב־Ideogram 4.0 structured JSON captions לטקסט, צבעים ופריסה מדויקים.",
     "display_name": "Ideogram & Pruna P-Image",
@@ -11956,6 +12023,10 @@
       "0": {
         "name": "images",
         "tooltip": null
+      },
+      "1": {
+        "name": "מסכות",
+        "tooltip": null
       }
     }
   },
@@ -12001,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "היפוך תמונה",
+    "display_name": "היפוך תמונה/מסכה",
     "inputs": {
       "flip_method": {
         "name": "שיטת היפוך"
@@ -12012,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "הפוכה",
         "tooltip": null
       }
     }
@@ -12098,10 +12170,16 @@
     }
   },
   "ImageInvert": {
-    "display_name": "היפוך צבעי תמונה",
+    "display_name": "היפוך ערכי תמונה/מסכה",
     "inputs": {
       "image": {
         "name": "image"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "הפוכה",
+        "tooltip": null
       }
     }
   },
@@ -12425,6 +12503,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageUpscaleRAVU": {
+    "description": "מכפיל את ממדי התמונה או המסכה באמצעות RAVU. מסכות וערוץ האלפא משתמשים במסנן לומה בנפרד מ-RGB.",
+    "display_name": "הגדלת תמונה/מסכה (RAVU 2x)",
+    "inputs": {
+      "image": {
+        "name": "תמונה"
+      },
+      "radius": {
+        "name": "רדיוס",
+        "tooltip": "רדיוסים גדולים יותר דוגמים יותר פיקסלים שכנים ונמשכים זמן רב יותר."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "מוגדל",
         "tooltip": null
       }
     }
@@ -16575,6 +16672,111 @@
       }
     }
   },
+  "Magi25ImageToVideoApi": {
+    "description": "הנפישו פריים ראשון, או צרו מעבר מפריים ראשון לפריים אחרון, לסרטון 1080p בן 4 עד 30 שניות עם שמע מקורי.",
+    "display_name": "MAGI-2.5 מתמונה לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi25ReferenceToVideoApi": {
+    "description": "צרו סרטון 1080p בן 4 עד 30 שניות עם שמע מקורי, בהנחיית תמונות ייחוס, סרטוני ייחוס ושמע ייחוס, כדי לשמור על עקביות בדמויות, במיקומים, בתנועות מצלמה או בקולות.",
+    "display_name": "MAGI-2.5 מייחוס לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi25TextToVideoApi": {
+    "description": "צרו סרטון 1080p בן 4 עד 30 שניות עם שמע מקורי מפרומפט טקסט.",
+    "display_name": "MAGI-2.5 מטקסט לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Magi2ImageToVideoApi": {
     "description": "הנפשת פריים ראשון, או יצירת מעבר מפריים ראשון לפריים אחרון, לכדי וידאו 1080p באורך 4 עד 30 שניות עם שמע מובנה.",
     "display_name": "MAGI-2 תמונה לווידאו",
@@ -16606,7 +16808,7 @@
       },
       "seed": {
         "name": "seed",
-        "tooltip": "שינוי ה-seed מפעיל מחדש את הצומת; תוצאות MAGI-2 עשויות להשתנות גם עם אותו seed."
+        "tooltip": "שינוי הזרע מפעיל מחדש את הצומת; התוצאות משתנות גם עם אותו זרע."
       }
     },
     "outputs": {
@@ -16652,7 +16854,7 @@
       },
       "seed": {
         "name": "seed",
-        "tooltip": "שינוי ה-seed מפעיל מחדש את הצומת; תוצאות MAGI-2 עשויות להשתנות גם עם אותו seed."
+        "tooltip": "שינוי הזרע מפעיל מחדש את הצומת; התוצאות משתנות גם עם אותו זרע."
       }
     },
     "outputs": {
@@ -16685,7 +16887,7 @@
       },
       "seed": {
         "name": "seed",
-        "tooltip": "שינוי ה-seed מפעיל מחדש את הצומת; תוצאות MAGI-2 עשויות להשתנות גם עם אותו seed."
+        "tooltip": "שינוי הזרע מפעיל מחדש את הצומת; התוצאות משתנות גם עם אותו זרע."
       }
     },
     "outputs": {
@@ -21971,7 +22173,7 @@
     }
   },
   "Morphology": {
-    "display_name": "החלת מורפולוגיה",
+    "display_name": "החלת מורפולוגיה על תמונה/מסכה",
     "inputs": {
       "image": {
         "name": "תמונה"
@@ -21985,6 +22187,7 @@
     },
     "outputs": {
       "0": {
+        "name": "מסונן",
         "tooltip": null
       }
     }
@@ -24455,6 +24658,32 @@
       }
     }
   },
+  "PrunaLipsyncNode": {
+    "description": "סנכרון שפתי אדם בסרטון לדיבור חדש באמצעות Pruna P-Video-2 Pro Lipsync. הדיבור הופך לפס הקול. הפלט הוא 24 fps.",
+    "display_name": "Pruna P-Video-2 Pro סנכרון שפתיים",
+    "inputs": {
+      "audio": {
+        "name": "שמע",
+        "tooltip": "דיבור חדש, באורך של שנייה אחת לפחות. אורך הפלט הוא כאורך הקצר מבין הסרטון והשמע; לפחות אחד מהם חייב להיות באורך של 60 שניות או פחות."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "זרע ליצירה. אותו זרע משחזר את התוצאה."
+      },
+      "video": {
+        "name": "סרטון",
+        "tooltip": "סרטון עם פנים גלויות, באורך של שנייה אחת לפחות ועד 200 MB, בפורמט H.264 MP4. כאשר יש כמה פנים, רק אחת מסונכרנת. הפלט הוא עד 1080p."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PrunaPVideoUpscaleNode": {
     "description": "הגדלת רזולוציה של וידאו ל־720p, 1080p, 2K או 4K באמצעות Pruna P-Video Upscale, תוך שמירה על יחס הממדים והשמע שלו.",
     "display_name": "Pruna P-Video Upscale",
@@ -24516,6 +24745,39 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReplaceNode": {
+    "description": "החלפת אדם אחד או שניים בסרטון באנשים מהתמונות שלך באמצעות Pruna P-Video-2 Pro Replace, תוך שמירה על התנועה, המצלמה והצליל של הסרטון. הפלט הוא 24 fps.",
+    "display_name": "Pruna P-Video-2 Pro החלפה",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "images": {
+        "name": "תמונות",
+        "tooltip": "תמונה אחת לכל אדם חדש. שתי תמונות מיועדות לשני אנשים: ללא הנחיה, הן מחליפות את האנשים משמאל לימין, ואם בסרטון מופיע רק אדם אחד, נוסף אדם שני."
+      },
+      "prompt": {
+        "name": "הנחיה",
+        "tooltip": "אופציונלי: מי הופך למי. אם בסרטון יש כמה אנשים או חיתוכים, ציין את מי להחליף בכל שוט, לדוגמה: 'בכל שוט, החלף רק את האישה הצעירה באישה מתמונה 1. השאר את הגבר המבוגר ללא שינוי.' עד 5000 תווים."
+      },
+      "resolution": {
+        "name": "רזולוציה"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "הזרע קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "video": {
+        "name": "סרטון",
+        "tooltip": "סרטון מקור, באורך של 1 עד 120 שניות, עם יחס רוחב־גובה בין 1:4 ל־4:1."
       }
     },
     "outputs": {
@@ -24710,7 +24972,7 @@
   },
   "QuiverImageToSVGNodeV2": {
     "description": "המרת תמונת רסטר ל-SVG וקטורי באמצעות Quiver AI.",
-    "display_name": "המרת תמונת Quiver ל-SVG",
+    "display_name": "Quiver תמונה ל-SVG (מדור קודם)",
     "inputs": {
       "control_after_generate": {
         "name": "בקרה לאחר יצירה"
@@ -24736,6 +24998,51 @@
       },
       "model_target_size": {
         "name": "גודל_יעד"
+      },
+      "model_temperature": {
+        "name": "טמפרטורה"
+      },
+      "model_top_p": {
+        "name": "top_p"
+      },
+      "model_width": {
+        "name": "רוחב"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverImageToSVGNodeV3": {
+    "description": "המרת תמונת רסטר ל-SVG וקטורי באמצעות Quiver AI.",
+    "display_name": "Quiver תמונה ל-SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל שישמש לווקטוריזציית SVG."
+      },
+      "model_auto_crop": {
+        "name": "חיתוך אוטומטי"
+      },
+      "model_height": {
+        "name": "גובה"
+      },
+      "model_presence_penalty": {
+        "name": "קנס נוכחות"
+      },
+      "model_reasoning_effort": {
+        "name": "מאמץ הנמקה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      },
+      "model_target_size": {
+        "name": "גודל יעד"
       },
       "model_temperature": {
         "name": "טמפרטורה"
@@ -24802,7 +25109,7 @@
   },
   "QuiverTextToSVGNodeV2": {
     "description": "יצירת SVG מהנחיית טקסט באמצעות Quiver AI.",
-    "display_name": "Quiver טקסט ל-SVG",
+    "display_name": "טקסט של Quiver ל-SVG (מדור קודם)",
     "inputs": {
       "control_after_generate": {
         "name": "בקרה לאחר יצירה"
@@ -24828,6 +25135,51 @@
       },
       "model_seed": {
         "name": "זרע"
+      },
+      "model_temperature": {
+        "name": "טמפרטורה"
+      },
+      "model_top_p": {
+        "name": "top_p"
+      },
+      "model_width": {
+        "name": "רוחב"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverTextToSVGNodeV3": {
+    "description": "יצירת SVG מפרומפט טקסט באמצעות Quiver AI.",
+    "display_name": "טקסט של Quiver ל-SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל שישמש ליצירת SVG."
+      },
+      "model_height": {
+        "name": "גובה"
+      },
+      "model_instructions": {
+        "name": "הוראות"
+      },
+      "model_presence_penalty": {
+        "name": "presence_penalty"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
       },
       "model_temperature": {
         "name": "טמפרטורה"
@@ -24897,7 +25249,7 @@
     }
   },
   "QwenImageEditApi": {
-    "description": "עריכה או שילוב של עד 3 תמונות ייחוס בהנחיית פרומפט טקסטואלי באמצעות מודלי Qwen-Image 3.0.",
+    "description": "עריכה או שילוב של תמונות ייחוס בהנחיית פרומפט טקסט באמצעות המודלים Qwen-Image 3.5 ו-3.0.",
     "display_name": "Qwen Image 3 Edit",
     "inputs": {
       "control_after_generate": {
@@ -24907,8 +25259,8 @@
         "name": "model",
         "tooltip": "המודל בו ייעשה שימוש."
       },
-      "model_negative_prompt": {
-        "name": "negative_prompt"
+      "model_mode": {
+        "name": "מצב"
       },
       "model_prompt": {
         "name": "prompt"
@@ -24941,7 +25293,7 @@
     }
   },
   "QwenImageTextToImageApi": {
-    "description": "יוצר תמונות מתוך פרומפט טקסטואלי באמצעות מודלי Qwen-Image 3.0.",
+    "description": "יצירת תמונות מפרומפט טקסט באמצעות המודלים Qwen-Image 3.5 ו-3.0.",
     "display_name": "Qwen Image 3 Text to Image",
     "inputs": {
       "control_after_generate": {
@@ -24951,11 +25303,11 @@
         "name": "model",
         "tooltip": "המודל בו ייעשה שימוש."
       },
+      "model_background": {
+        "name": "רקע"
+      },
       "model_height": {
         "name": "height"
-      },
-      "model_negative_prompt": {
-        "name": "negative_prompt"
       },
       "model_prompt": {
         "name": "prompt"
@@ -26210,7 +26562,7 @@
       },
       "scale_method": {
         "name": "scale_method",
-        "tooltip": "אלגוריתם אינטרפולציה. 'area' מתאים להקטנה, 'lanczos' להגדלה, 'nearest-exact' לאמנות פיקסלים."
+        "tooltip": "יש להשתמש ב-'area' להקטנה, ב-'lanczos' להגדלה וב-'nearest-exact' לאמנות פיקסלים. 'ravu' משתמש במעברי 2x מסתגלים לקצוות ומתייחס למסכות ולאלפא כאל ערוצי לומה עצמאיים."
       }
     },
     "outputs": {
@@ -30002,6 +30354,33 @@
       }
     }
   },
+  "SupraTexMaterialDecode": {
+    "description": "מפענח את ה-latent של חומר SUPRA-Tex למפות albedo, metallic ו-roughness. יש לדגום אותו עם Qwen-Image-2.1 ועם LoRA של חומר SUPRA-Tex (צעד 1, cfg 1), תוך התניה באמצעות Text Encode Qwen Image 2.1 על תמונת האובייקט RGBA עם יעדים 2 ופרומפט החומר.",
+    "display_name": "פענוח חומר SUPRA-Tex",
+    "inputs": {
+      "samples": {
+        "name": "דגימות"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "VAE של Qwen-Image-2.1."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "אלבדו",
+        "tooltip": null
+      },
+      "1": {
+        "name": "מתכתיות",
+        "tooltip": null
+      },
+      "2": {
+        "name": "חספוס",
+        "tooltip": null
+      }
+    }
+  },
   "SyncLipSyncNode": {
     "description": "סנכרון מחדש של תנועות הפה בווידאו לדיבור חדש באמצעות sync.so. מטפל אוטומטית בתקריבים, פרופילים והסתרות, תוך שמירה על הבעות הדובר. העלות משתנה בהתאם לאורך הפלט.",
     "display_name": "sync.so Lip Sync",
@@ -30151,7 +30530,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "בצע זיהוי ורינדור רכיבים אוטומטי בהתבסס על מבנה המודל.",
+    "description": "זיהוי החלקים של מודל תלת-ממדי ופיצולו לאובייקטים נפרדים. קובץ ה-GLB מכיל אובייקט אחד לכל חלק, כל אחד בצבע משלו. המרקמים המקוריים וה-rigging אינם נשמרים.",
     "display_name": "Hy3D: חלק תלת־ממדי",
     "inputs": {
       "control_after_generate": {
@@ -30159,7 +30538,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "מודל תלת-ממד בפורמט FBX. המודל צריך להכיל פחות מ-30000 פאות."
+        "tooltip": "מודל תלת-ממדי בתבנית GLB או FBX. על המודל לכלול פחות מ-30000 פאות."
       },
       "seed": {
         "name": "seed",
@@ -30168,7 +30547,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30335,6 +30714,84 @@
       },
       "5": {
         "name": "חספוס",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "בניית מודל תלת-ממדי מחדש עם טופולוגיה נקייה ומספר פוליגונים שנבחר. מרקמים, UVs ו-rigging אינם נשמרים. ניתן להזין עד 2,000,000 פאות ו-150 MB.",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "יעד משוער, הנמדד במשולשים. מרובע נספר כשניים. ערכים נמוכים מאוד מסירים חלקים קטנים ממודל מורכב."
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "שמירת הגודל והמיקום של מודל הקלט. כאשר אפשרות זו כבויה, המודל מותאם לגודל של יחידה אחת בקירוב וממוקם על הקרקע. כאשר היא פעילה, מתעלמים מהיחידה של קובץ FBX: מודל בסנטימטרים יתקבל גדול פי 100."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "מודל תלת-ממדי בתבנית GLB, OBJ או FBX."
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "רק פלטי OBJ ו-FBX מכילים מרובעים, וביניהם כמה משולשים. פלט GLB מכיל תמיד משולשים."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה-seed קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר ל-seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DUV40Node": {
+    "description": "פריסת מודל תלת-ממד לפריסת UV חדשה. מרקמים, חומרים, צבעי קודקודים ושלד הנפשה אינם נשמרים. קלט של עד 30,000 משולשים, פחות מ-100 חלקים נפרדים ו-60 MB.",
+    "display_name": "Hy3D UV 4.0",
+    "inputs": {
+      "auto_smoothing": {
+        "name": "auto_smoothing",
+        "tooltip": "פעיל: קצוות חדים יותר מ-30 מעלות יוצללו באופן חד. כבוי: המודל כולו יוצלל באופן חלק."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "מודל תלת-ממד בתבנית GLB, OBJ או FBX."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה-seed קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר ל-seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "1": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "2": {
+        "name": "uv_image",
         "tooltip": null
       }
     }
@@ -30974,6 +31431,10 @@
         "name": "רזולוציה",
         "tooltip": "גודלן של תמונות ייחוס משתנה לכ־resolution x resolution פיקסלים, בכפולות של 32, תוך שמירה על יחס הממדים. 0 משאיר כל תמונת ייחוס בגודלה המקורי, מעוגל לכפולה של 32."
       },
+      "targets": {
+        "name": "targets",
+        "tooltip": "מספר תמונות היעד שנוצרות יחד באותו latent, עבור מודלים שאומנו לחזות במשותף כמה תמונות מיושרות."
+      },
       "vae": {
         "name": "vae"
       }
@@ -31098,7 +31559,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "פענוח ספקולטיבי. auto משתמש ב־MTP מקורי מסתגל כאשר הוא זמין. dflash8 ו־dflash16 מקבעים את רוחב האימות המצורף של DFlash; dflash auto מסתגל ביניהם. off משתמש ביצירה רגילה. הפלט שנדגם שונה מיצירה רגילה עבור אותו זרע."
+        "tooltip": "פענוח ספקולטיבי. auto מעדיף MTP מקורי מסתגל; אחרת, DFlash מסתגל ומובנה כאשר הוא זמין. dflash8 ו-dflash16 מקבעים את רוחב האימות של DFlash המובנה; dflash מתאים את עצמו ביניהם. off משתמש ביצירה רגילה. הפלט שנדגם שונה מיצירה רגילה עבור אותו seed."
       },
       "prompt": {
         "name": "פרומפט"
@@ -31176,7 +31637,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "פענוח ספקולטיבי. auto משתמש ב־MTP מקורי מסתגל כאשר הוא זמין. dflash8 ו־dflash16 מקבעים את רוחב האימות המצורף של DFlash; dflash auto מסתגל ביניהם. off משתמש ביצירה רגילה. הפלט שנדגם שונה מיצירה רגילה עבור אותו זרע."
+        "tooltip": "פענוח ספקולטיבי. auto מעדיף MTP מקורי מסתגל; אחרת, DFlash מסתגל ומובנה כאשר הוא זמין. dflash8 ו-dflash16 מקבעים את רוחב האימות של DFlash המובנה; dflash מתאים את עצמו ביניהם. off משתמש ביצירה רגילה. הפלט שנדגם שונה מיצירה רגילה עבור אותו seed."
       },
       "prompt": {
         "name": "פרומפט"
@@ -31254,7 +31715,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "פענוח ספקולטיבי. auto משתמש ב־MTP מקורי מסתגל כאשר הוא זמין. dflash8 ו־dflash16 מקבעים את רוחב האימות המצורף של DFlash; dflash auto מסתגל ביניהם. off משתמש ביצירה רגילה. הפלט שנדגם שונה מיצירה רגילה עבור אותו זרע."
+        "tooltip": "פענוח ספקולטיבי. auto מעדיף MTP מקורי מסתגל; אחרת, DFlash מסתגל ומובנה כאשר הוא זמין. dflash8 ו-dflash16 מקבעים את רוחב האימות של DFlash המובנה; dflash מתאים את עצמו ביניהם. off משתמש ביצירה רגילה. הפלט שנדגם שונה מיצירה רגילה עבור אותו seed."
       },
       "prompt": {
         "name": "הנחיה"
@@ -31580,7 +32041,7 @@
   },
   "TopazVideoEnhanceV2": {
     "description": "הענק חיים חדשים לווידאו עם טכנולוגיית שדרוג ושחזור עוצמתית.",
-    "display_name": "Topaz Video Enhance",
+    "display_name": "Topaz Video Enhance (מדור קודם)",
     "inputs": {
       "dynamic_compression_level": {
         "name": "רמת דחיסה דינמית",
@@ -31609,6 +32070,51 @@
       },
       "video": {
         "name": "וידאו"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoEnhanceV3": {
+    "description": "הגדלת רזולוציית וידאו ל-FullHD או ל-4K והחלקת התנועה שלו באמצעות אינטרפולציית פריימים.",
+    "display_name": "Topaz Video Enhance",
+    "inputs": {
+      "interpolation_model": {
+        "name": "interpolation_model"
+      },
+      "upscaler_model": {
+        "name": "upscaler_model"
+      },
+      "upscaler_model_sharpness": {
+        "name": "sharpness"
+      },
+      "upscaler_model_upscaler_resolution": {
+        "name": "upscaler_resolution"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoHyperion": {
+    "description": "המרת וידאו SDR ל-HDR, או וידאו 8-bit ל-10-bit, באמצעות Topaz Hyperion. הרזולוציה וקצב הפריימים נשארים ללא שינוי.",
+    "display_name": "Topaz Hyperion Video HDR ועומק סיביות",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "HDR: ממיר וידאו SDR ל-HDR של 10-bit ‏(PQ, BT.2020). עומק סיביות: ממיר וידאו 8-bit ל-10-bit ומשאיר אותו SDR."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "עד 9000 פריימים."
       }
     },
     "outputs": {
@@ -31827,6 +32333,95 @@
         "tooltip": null
       },
       "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuide": {
+    "description": "מנחה את מודל המרקם SDForcer באמצעות החומרים של תמונת ההתניה Pixal3D: הצד של הרשת שהתמונה מציגה נשמר קרוב אליהם, והשאר נוצר. דגימת הלטנט בפלט גם מושכת את הצד הזה לעבר התמונה; יש לדגום במקום זאת את הלטנט של שלב המרקם Trellis2 כדי לדלג על כך.",
+    "display_name": "מדריך מרקם Trellis2",
+    "inputs": {
+      "albedo": {
+        "name": "albedo",
+        "tooltip": "צבע הבסיס של תמונת ההתניה."
+      },
+      "latent": {
+        "name": "latent",
+        "tooltip": "לטנט של שלב המרקם."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "חזית תמונת ההתניה, חתוכה כמוה; רק פיקסלים אטומים לחלוטין נחשבים מהימנים."
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "רשת שפוענחה מהלטנט של הצורה בשלב המרקם."
+      },
+      "metallic": {
+        "name": "metallic"
+      },
+      "negative": {
+        "name": "negative"
+      },
+      "positive": {
+        "name": "positive"
+      },
+      "rays_per_pixel": {
+        "name": "rays_per_pixel",
+        "tooltip": "קרניים הנעקבות לכל פיקסל תמונה לאורך כל ציר (2 = 2x2), כדי למצוא את המשטח שהתמונה מציגה. ווקסלי משטח עדינים יותר מהפיקסלים (1536) מוחמצים חלקית בעת שימוש בקרן אחת לכל פיקסל, מה שמשאיר תבנית רשת עדינה במרקם; 2 מזהה כמעט את כולם."
+      },
+      "roughness": {
+        "name": "roughness"
+      },
+      "shell_voxels": {
+        "name": "shell_voxels",
+        "tooltip": "הנחה גם את ווקסלי המשטח עד למספר זה של ווקסלים מאחורי המשטח שהתמונה מציגה — כל שכבת המשטח שהרשת קוראת ממנה את צבעיה (0 = רק הווקסלים שאליהם הקרניים נכנסות ראשונים)."
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "VAE המרקם של Trellis2, כולל המקודד."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuideReencode": {
+    "description": "כותב את חומרי תמונת ההתניה על הווקסלים שעליהם מנחה מדריך המרקם במרקם שנדגם, ומקודד מחדש את המשטח כולו, כך שהצד המונחה מקודד יחד עם שאר המשטח שסביבו.",
+    "display_name": "קידוד מחדש של מדריך המרקם Trellis2",
+    "inputs": {
+      "positive": {
+        "name": "positive",
+        "tooltip": "התניה חיובית ממדריך המרקם Trellis2 (הווקסלים שהוא מנחה)."
+      },
+      "reencode_rounds": {
+        "name": "reencode_rounds",
+        "tooltip": "מקודד מספר זה של פעמים: כל סבב נוסף מפענח את הלטנט ומזיז את הלטנט של הצד המונחה לפי ההפרש בין קידודי היעד ושל אותו פענוח, וכך מחזיר חלק מהפרטים שקידוד אחד מאבד (עיניים). כ-1 שנ׳ לכל סבב נוסף ב-1536; 3 משיג את רובם."
+      },
+      "samples": {
+        "name": "samples",
+        "tooltip": "לטנט מרקם שנדגם."
+      },
+      "shape_subdivides": {
+        "name": "shape_subdivides"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "VAE המרקם של Trellis2, כולל המקודד."
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }
