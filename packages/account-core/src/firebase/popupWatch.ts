@@ -41,7 +41,8 @@ interface WatchedAttempt {
 const attemptsByProvider = new WeakMap<object, WatchedAttempt>()
 const attemptsByEventId = new Map<string, WatchedAttempt>()
 const wrappedManagers = new WeakSet<object>()
-const observedAuths = new WeakSet<object>()
+const authsWithVisibleResults = new WeakSet<object>()
+const ACKNOWLEDGED_WITHOUT_DELIVERY = true
 
 function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null
@@ -95,8 +96,9 @@ function deliver(
       : undefined
   if (!attempt) return original(event)
   stopPolling(attempt)
-  if (!attempt.abandoned || event.error) return original(event)
-  if (shouldDiscard(attempt)) return true
+  const firebaseReportsOutcome = !attempt.abandoned || Boolean(event.error)
+  if (firebaseReportsOutcome) return original(event)
+  if (shouldDiscard(attempt)) return ACKNOWLEDGED_WITHOUT_DELIVERY
   attempt.abandoned = false
   tryNotifyResumed(attempt)
   return original(event)
@@ -146,7 +148,7 @@ function watchingResolver(Base: ResolverClass): ResolverClass {
         manager.onEvent = (event) => deliver(original, event)
         wrappedManagers.add(manager)
       }
-      if (isObject(auth)) observedAuths.add(auth)
+      if (isObject(auth)) authsWithVisibleResults.add(auth)
       return manager
     }
 
@@ -161,8 +163,8 @@ function watchingResolver(Base: ResolverClass): ResolverClass {
         ? attemptsByProvider.get(provider)
         : undefined
       const popupWindow = popupWindowOf(popup)
-      const observed = isObject(auth) && observedAuths.has(auth)
-      if (attempt && observed && eventId && popupWindow)
+      const resultsVisible = isObject(auth) && authsWithVisibleResults.has(auth)
+      if (attempt && resultsVisible && eventId && popupWindow)
         watchWindow(attempt, eventId, popupWindow)
       return popup
     }

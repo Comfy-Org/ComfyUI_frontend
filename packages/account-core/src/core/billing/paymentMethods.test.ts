@@ -116,7 +116,10 @@ describe('createPaymentMethodsReader', () => {
     await reader.read()
     reader.invalidate()
 
-    expect(reader.getSnapshot()).toBeUndefined()
+    expect(
+      reader.getSnapshot(),
+      'a payment-portal round trip changed the list outside this reader',
+    ).toBeUndefined()
 
     const result = await reader.read()
 
@@ -136,7 +139,10 @@ describe('createPaymentMethodsReader', () => {
     reader.invalidate()
     const fresh = reader.read()
 
-    expect(transport).toHaveBeenCalledTimes(2)
+    expect(
+      transport,
+      'the read after an invalidation must not join the request the host reported as wrong',
+    ).toHaveBeenCalledTimes(2)
     const result = await fresh
     expect(result.status).toBe('ok')
     if (result.status !== 'ok') return

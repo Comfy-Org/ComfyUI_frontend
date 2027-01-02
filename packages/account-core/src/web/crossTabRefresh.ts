@@ -22,13 +22,13 @@ export function createWebCrossTabRefreshPort<Message = AccountCredential>():
     requestLeadership(key, onAcquired) {
       const controller = new AbortController()
       let disposed = false
+      const disposedSinceRequested = () => disposed
       let releaseHeld: (() => void) | undefined
       void locks
         .request(key, { signal: controller.signal }, () => {
           if (disposed) return
           onAcquired()
-          // oxlint-disable-next-line typescript/no-unnecessary-condition
-          if (disposed) return
+          if (disposedSinceRequested()) return
           return new Promise<void>((resolve) => {
             releaseHeld = resolve
           })

@@ -1,6 +1,8 @@
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { catmullRomSpline, resampleSegment } from './splineUtils'
 
+const MIN_SPLINE_SAMPLES_FOR_SHORT_SEGMENTS = 5
+
 export class StrokeProcessor {
   private controlPoints: Point[] = []
   private remainder: number = 0
@@ -14,8 +16,8 @@ export class StrokeProcessor {
 
   public addPoint(point: Point): Point[] {
     if (this.isFirstPoint) {
-      this.controlPoints.push(point)
-      this.controlPoints.push(point)
+      const phantomStart = point
+      this.controlPoints.push(phantomStart, point)
       this.isFirstPoint = false
       return []
     }
@@ -49,9 +51,9 @@ export class StrokeProcessor {
       const p0 = this.controlPoints[0]
       const p1 = this.controlPoints[1]
       const p2 = this.controlPoints[2]
-      const p3 = p2
+      const phantomEnd = p2
 
-      const points = this.processSegment(p0, p1, p2, p3)
+      const points = this.processSegment(p0, p1, p2, phantomEnd)
       newPoints.push(...points)
 
       this.controlPoints.shift()
@@ -71,7 +73,8 @@ export class StrokeProcessor {
     const densePoints: Point[] = []
 
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y)
-    const samples = Math.max(5, Math.ceil(dist))
+    const onePerPixel = Math.ceil(dist)
+    const samples = Math.max(MIN_SPLINE_SAMPLES_FOR_SHORT_SEGMENTS, onePerPixel)
 
     for (let i = 0; i < samples; i++) {
       const t = i / samples

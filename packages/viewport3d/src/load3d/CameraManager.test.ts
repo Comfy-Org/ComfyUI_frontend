@@ -31,7 +31,7 @@ function makeControlsStub() {
   }
 }
 
-function makeRenderer(): THREE.WebGLRenderer {
+function makeUnreadRendererWithoutWebGLContext(): THREE.WebGLRenderer {
   return {} as THREE.WebGLRenderer
 }
 
@@ -41,7 +41,7 @@ describe('CameraManager', () => {
 
   beforeEach(() => {
     events = makeMockEventManager()
-    manager = new CameraManager(makeRenderer(), events)
+    manager = new CameraManager(makeUnreadRendererWithoutWebGLContext(), events)
   })
 
   describe('construction', () => {

@@ -539,7 +539,7 @@ describe('GizmoManager', () => {
   })
 
   describe('ensureHelperInScene', () => {
-    it('re-adds helper if it was removed from its parent', () => {
+    it('re-adds helper on setEnabled if it was removed from its parent', () => {
       manager.init()
       scene.remove(mockHelper)
       expect(scene.children).not.toContain(mockHelper)

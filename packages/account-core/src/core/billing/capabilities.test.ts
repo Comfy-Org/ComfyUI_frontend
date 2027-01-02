@@ -797,7 +797,7 @@ describe('createCapabilitiesReader', () => {
       expect(transport).toHaveBeenCalledTimes(2)
     })
 
-    it('ignores a revision the cached snapshot already carries', async () => {
+    it('ignores the revision its own read echoed, so a read never marks itself stale and refetches forever', async () => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([httpOk(capabilitiesBody())])
       const reader = createCapabilitiesReader({ transport, scopeSource })
@@ -915,7 +915,7 @@ describe('createCapabilitiesReader', () => {
   })
 })
 
-describe('createCapabilitiesReader over the session transport', () => {
+describe('createCapabilitiesReader over the real session transport, which owns the single re-mint retry on a 401', () => {
   function sessionFor(credentials: AccountCredential[]) {
     const snapshot = authenticated(credentials[0])
     let index = 0

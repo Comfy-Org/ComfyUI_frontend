@@ -43,7 +43,8 @@ export function pickHandleAtPointer(
   for (const target of targets) {
     target.getWorldPosition(world)
     const view = world.clone().applyMatrix4(camera.matrixWorldInverse)
-    if (view.z >= 0) continue
+    const isBehindCamera = view.z >= 0
+    if (isBehindCamera) continue
     const ndc = world.project(camera)
     const px = toScreenPx(ndc.x, ndc.y, canvas)
     const distance = px.distanceTo(pointerPx)

@@ -100,7 +100,10 @@ describe('AsyncSearchInput', () => {
       query.value = 'ab'
       query.value = 'abc'
       await vi.advanceTimersByTimeAsync(100)
-      expect(searcher).not.toHaveBeenCalled()
+      expect(
+        searcher,
+        '100ms is still inside the 250ms debounce window',
+      ).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(300)
       expect(searcher).toHaveBeenCalledTimes(1)
@@ -141,8 +144,14 @@ describe('AsyncSearchInput', () => {
       query.value = 'next'
       await vi.advanceTimersByTimeAsync(300)
 
-      expect(cleanupA).toHaveBeenCalledTimes(1)
-      expect(cleanupB).not.toHaveBeenCalled()
+      expect(
+        cleanupA,
+        'the superseded search cleans up before the next one registers its own',
+      ).toHaveBeenCalledTimes(1)
+      expect(
+        cleanupB,
+        'the latest search is still active, so its cleanup has not run',
+      ).not.toHaveBeenCalled()
     })
   })
 
