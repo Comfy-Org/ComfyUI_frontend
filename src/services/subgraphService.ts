@@ -18,7 +18,7 @@ export const useSubgraphService = () => {
   /** Loads a single subgraph definition and registers it with the node def store */
   function registerLitegraphNode(
     nodeDef: ComfyNodeDefV1,
-    subgraph: Subgraph,
+    subgraph: Pick<Subgraph, 'id' | 'rootGraph'>,
     exportedSubgraph: ExportedSubgraph,
   ) {
     const instanceData: ExportedSubgraphInstance = {
@@ -62,7 +62,11 @@ export const useSubgraphService = () => {
   }
 
   /** Loads all exported subgraph definitions from workflow into `graph`. */
-  function loadSubgraphs(graphData: ComfyWorkflowJSON, graph: LGraph) {
+  function loadSubgraphs(
+    graphData: ComfyWorkflowJSON,
+    graph: LGraph,
+    mode: 'create' | 'register-only' = 'create',
+  ) {
     const subgraphs = graphData.definitions?.subgraphs
     if (!subgraphs) return
 
@@ -73,6 +77,17 @@ export const useSubgraphService = () => {
     graphData.definitions!.subgraphs = normalized.subgraphs
     if (normalized.rootNodes) graphData.nodes = normalized.rootNodes
     const exportedSubgraphs = normalized.subgraphs as ExportedSubgraph[]
+    if (mode === 'register-only') {
+      for (const data of exportedSubgraphs) {
+        registerLitegraphNode(
+          createNodeDef(data),
+          { id: data.id, rootGraph: graph.rootGraph },
+          data,
+        )
+      }
+      return
+    }
+
     const missingSubgraphs = exportedSubgraphs.filter(
       ({ id }) => !graph.subgraphs.has(id),
     )
