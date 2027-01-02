@@ -27,7 +27,10 @@ import { ref, toRaw, watch } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
-import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import {
+  cacheNodeToLoad3dMap,
+  keepingLoadedModel,
+} from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
 import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
@@ -46,6 +49,7 @@ import { useApp } from '@/scripts/appInstance'
 
 type Load3dReadyCallback = (load3d: Load3d) => void
 export const nodeToLoad3dMap = new Map<LGraphNode, Load3d>()
+cacheNodeToLoad3dMap(nodeToLoad3dMap)
 
 export type Load3dCachedOutput = {
   image: string

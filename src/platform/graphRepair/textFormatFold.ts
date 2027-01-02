@@ -20,7 +20,7 @@ export const textFormatFold: ExpressionFoldRule = {
     StringConcatenate: {
       template: {
         expression: '{string_a}{delimiter}{string_b}',
-        output: 0,
+        output: 'STRING',
       },
     },
   },
