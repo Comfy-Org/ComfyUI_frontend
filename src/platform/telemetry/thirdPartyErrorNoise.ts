@@ -89,11 +89,6 @@ function isVendorStorageError(exception: unknown): boolean {
   )
 }
 
-/**
- * EIP-1193 provider errors a wallet extension rejects with: 4001 the user
- * rejected the request, 4900/4901 the provider is disconnected. The app never
- * talks to a wallet provider.
- */
 const WALLET_PROVIDER_CODES: ReadonlySet<unknown> = new Set([4001, 4900, 4901])
 const WALLET_USER_REJECTED = /^user rejected the request\.?$/i
 
@@ -117,12 +112,6 @@ function isFramelessWalletRejection(
   )
 }
 
-/**
- * A rejection with an XMLHttpRequest look-alike: real XHRs have no
- * `RESPONSE_TYPE_*` constants, so this is a fetch shim injected by an
- * extension or network tool (seen rejecting with status 408 "Failed to fetch"
- * after a blocked analytics beacon).
- */
 function isFakeXhrRejection(exception: unknown, reason: unknown): boolean {
   if (typeof exception !== 'object' || exception === null) return false
   return (
@@ -134,11 +123,6 @@ function isFakeXhrRejection(exception: unknown, reason: unknown): boolean {
   )
 }
 
-/**
- * A storage write by the Doubao browser extension, which rejects with
- * `Failed to insert value "<json>" for key <name>` on pages it runs on. No
- * Comfy code or dependency raises this message.
- */
 const EXTENSION_STORAGE_WRITE = /^Failed to insert value [\s\S]* for key \S+$/
 
 function isFramelessExtensionStorageWrite(exception: unknown): boolean {
@@ -151,11 +135,6 @@ function isFramelessExtensionStorageWrite(exception: unknown): boolean {
   )
 }
 
-/**
- * Browser-native media controls the app never calls: iOS WebKit throws from
- * its own fullscreen and picture-in-picture buttons on `<video controls>` when
- * it refuses the request (no user activation, media not loaded).
- */
 const NATIVE_MEDIA_CONTROLS = new Set([
   'webkitEnterFullscreen',
   'requestPictureInPicture',
@@ -273,12 +252,6 @@ function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
   )
 }
 
-/**
- * Values a browser's or extension's fetch wrapper throws into app code. The
- * app reports them through its own catch blocks, so the stack is first-party,
- * but nothing in the app or its dependencies raises them (an injected fetch
- * proxy rejects every request with `illegal access` during a network blackout).
- */
 const FOREIGN_THROWN_VALUES: ReadonlySet<unknown> = new Set(['illegal access'])
 
 function thrownValueOrigin(

@@ -653,26 +653,28 @@ describe('sentryBeforeSend', () => {
 })
 
 describe('sentryBeforeSend foreign thrown values', () => {
-  const reported = (value: string): ErrorEvent => ({
-    type: undefined,
-    tags: { surface: 'billing' },
-    exception: {
-      values: [
-        {
-          type: 'Error',
-          value,
-          stacktrace: {
-            frames: [
-              {
-                function: 'reportBillingRefreshError',
-                abs_path: 'https://cloud.comfy.org/assets/index-abc.js',
-              },
-            ],
+  function reported(value: string): ErrorEvent {
+    return {
+      type: undefined,
+      tags: { surface: 'billing' },
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value,
+            stacktrace: {
+              frames: [
+                {
+                  function: 'reportBillingRefreshError',
+                  abs_path: 'https://cloud.comfy.org/assets/index-abc.js',
+                },
+              ],
+            },
           },
-        },
-      ],
-    },
-  })
+        ],
+      },
+    }
+  }
 
   it('tags a fetch wrapper illegal access value as third-party', () => {
     expect(sentryBeforeSend(reported('illegal access'), {})).toMatchObject({
@@ -683,6 +685,7 @@ describe('sentryBeforeSend foreign thrown values', () => {
   it('leaves another first-party message untagged', () => {
     const result = sentryBeforeSend(reported('illegal access to billing'), {})
 
+    expect(result).not.toBeNull()
     expect(result?.tags?.error_origin).toBeUndefined()
   })
 })

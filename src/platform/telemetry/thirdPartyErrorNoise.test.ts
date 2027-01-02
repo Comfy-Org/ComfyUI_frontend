@@ -311,12 +311,12 @@ describe('wallet extension request rejections', () => {
 })
 
 describe('browser and extension rejections with no app frame', () => {
-  const unhandled = (
+  function unhandled(
     type: string,
     value: string,
     frames?: Array<Record<string, unknown>>,
-  ) =>
-    ({
+  ): ErrorEvent {
+    return {
       type: undefined,
       exception: {
         values: [
@@ -331,7 +331,8 @@ describe('browser and extension rejections with no app frame', () => {
           },
         ],
       },
-    }) satisfies ErrorEvent
+    }
+  }
 
   const APP_FRAME = { abs_path: 'https://cloud.comfy.org/assets/index-abc.js' }
   const FAKE_XHR = {
@@ -414,15 +415,16 @@ describe('browser and extension rejections with no app frame', () => {
 })
 
 describe('native media controls errors', () => {
-  const thrownBy = (
+  function thrownBy(
     type: string,
     value: string,
     frames: Array<Record<string, unknown>>,
-  ) =>
-    ({
+  ): ErrorEvent {
+    return {
       type: undefined,
       exception: { values: [{ type, value, stacktrace: { frames } }] },
-    }) satisfies ErrorEvent
+    }
+  }
 
   it.for([
     {
