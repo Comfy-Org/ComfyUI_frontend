@@ -1081,7 +1081,14 @@
       "removeFilter": "Remove {label} filter",
       "viewGridSmall": "Grid (small)",
       "viewGridLarge": "Grid (large)",
-      "viewSettings": "View settings"
+      "viewSettings": "View settings",
+      "layout": "Layout",
+      "cardSize": "Size",
+      "cardSizeSmall": "Small",
+      "cardSizeMedium": "Medium",
+      "cardSizeLarge": "Large",
+      "decreaseCardSize": "Decrease card size",
+      "increaseCardSize": "Increase card size"
     },
     "backToAssets": "Back to all assets",
     "folderView": {

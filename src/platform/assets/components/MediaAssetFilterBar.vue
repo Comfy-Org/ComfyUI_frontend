@@ -36,6 +36,7 @@
           <template #default>
             <MediaAssetSettingsMenu
               v-model:view-mode="viewMode"
+              v-model:view-settings="viewSettings"
               v-model:sort-by="sortBy"
               :show-sort-options
               :show-generation-time-sort
@@ -94,7 +95,10 @@ import MediaAssetFilterMenu from './MediaAssetFilterMenu.vue'
 import MediaAssetSettingsButton from './MediaAssetSettingsButton.vue'
 import MediaAssetSettingsMenu from './MediaAssetSettingsMenu.vue'
 import type { SortBy } from './MediaAssetSettingsMenu.vue'
-import type { MediaAssetViewMode } from './mediaAssetViewOptions'
+import type {
+  MediaAssetViewMode,
+  MediaAssetViewSettings,
+} from './mediaAssetViewOptions'
 
 const {
   showFilters,
@@ -109,6 +113,7 @@ const {
 const searchQuery = defineModel<string>('searchQuery', { required: true })
 const sortBy = defineModel<SortBy>('sortBy', { required: true })
 const viewMode = defineModel<MediaAssetViewMode>('viewMode', { required: true })
+const viewSettings = defineModel<MediaAssetViewSettings>('viewSettings')
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
   required: true,
 })

@@ -387,6 +387,12 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly gridLargeOption: Locator
   public readonly gridItems: Locator
 
+  public readonly gridLayoutOption: Locator
+  public readonly listLayoutOption: Locator
+  public readonly cardSize: Locator
+  public readonly decreaseCardSizeButton: Locator
+  public readonly increaseCardSizeButton: Locator
+
   // --- Sort options (shown inside settings popover) ---
   public readonly sortNewestFirst: Locator
   public readonly sortOldestFirst: Locator
@@ -453,6 +459,20 @@ export class AssetsSidebarTab extends SidebarTab {
     this.gridSmallOption = page.getByText('Grid (small)')
     this.gridLargeOption = page.getByText('Grid (large)')
     this.gridItems = page.locator('[data-virtual-grid-item]')
+    const layoutOptions = page.getByRole('group', { name: 'Layout' })
+    this.gridLayoutOption = layoutOptions.getByRole('button', {
+      name: 'Grid view',
+    })
+    this.listLayoutOption = layoutOptions.getByRole('button', {
+      name: 'List view',
+    })
+    this.cardSize = page.getByRole('meter', { name: 'Size' })
+    this.decreaseCardSizeButton = page.getByRole('button', {
+      name: 'Decrease card size',
+    })
+    this.increaseCardSizeButton = page.getByRole('button', {
+      name: 'Increase card size',
+    })
     this.sortNewestFirst = page.getByText('Newest first')
     this.sortOldestFirst = page.getByText('Oldest first')
     this.sortAToZ = page.getByText('Name (A → Z)')
@@ -532,6 +552,51 @@ export class AssetsSidebarTab extends SidebarTab {
     })
   }
 
+  async gridColumnCount(): Promise<number> {
+    return this.gridItems.evaluateAll(
+      (items) =>
+        new Set(
+          items.map((item) => Math.round(item.getBoundingClientRect().left)),
+        ).size,
+    )
+  }
+
+  async expectColumnsPerCardSize(columns: {
+    large: number
+    medium: number
+    small: number
+  }) {
+    await expect(this.cardSize).toHaveAttribute('aria-valuetext', 'Large')
+    await expect(this.increaseCardSizeButton).toBeDisabled()
+    await expect.poll(() => this.gridColumnCount()).toBe(columns.large)
+
+    await this.decreaseCardSizeButton.click()
+    await expect(this.cardSize).toHaveAttribute('aria-valuetext', 'Medium')
+    await expect.poll(() => this.gridColumnCount()).toBe(columns.medium)
+
+    await this.decreaseCardSizeButton.click()
+    await expect(this.cardSize).toHaveAttribute('aria-valuetext', 'Small')
+    await expect(this.decreaseCardSizeButton).toBeDisabled()
+    await expect.poll(() => this.gridColumnCount()).toBe(columns.small)
+  }
+
+  async cardButtonsOverlap(card: Locator): Promise<boolean> {
+    return card.getByRole('button').evaluateAll((buttons) => {
+      const boxes = buttons.map((button) => button.getBoundingClientRect())
+      return boxes.some((a, i) =>
+        boxes
+          .slice(i + 1)
+          .some(
+            (b) =>
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom,
+          ),
+      )
+    })
+  }
+
   contextMenuItem(label: string) {
     return this.page.getByRole('menu').getByRole('menuitem', { name: label })
   }
@@ -586,6 +651,7 @@ export class AssetsSidebarTab extends SidebarTab {
       this.listViewOption
         .or(this.gridSmallOption)
         .or(this.gridLargeOption)
+        .or(this.listLayoutOption)
         .first(),
     ).toBeVisible()
   }
@@ -596,10 +662,11 @@ export class AssetsSidebarTab extends SidebarTab {
    * first or the click lands on the popover.
    */
   async closeSettingsMenu() {
-    if (!(await this.gridLargeOption.isVisible())) return
+    const openMenuOption = this.gridLargeOption.or(this.gridLayoutOption)
+    if (!(await openMenuOption.isVisible())) return
     // Escape does not dismiss this popover; toggling its trigger does.
     await this.settingsButton.click()
-    await expect(this.gridLargeOption).toBeHidden()
+    await expect(openMenuOption).toBeHidden()
   }
 
   async openFilterMenu() {
