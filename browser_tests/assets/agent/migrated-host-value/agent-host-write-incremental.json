@@ -1,0 +1,32 @@
+{
+  "op": "set_widget",
+  "op_id": "18f1bb093101044bc981c5b08d2c774a",
+  "actor": "agent:probe:turn-1",
+  "base_version": 0,
+  "stamp": [0, "agent:probe:turn-1"],
+  "node_id": "insert:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:root:node:62",
+  "widget": "text",
+  "value": "synthetic first agent prompt",
+  "old": "synthetic harbour at dawn",
+  "promoted": {
+    "instance_path": ["insert:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:root:node:62"],
+    "value_index": 0,
+    "repair": {
+      "ids": {
+        "insert:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:root/definition:%22406cf93b-f2d9-4ec9-a89b-45c1956ea70a%22:node:25.noise_seed": {
+          "input": "a0a3c722-ac57-4fce-8820-aaf02516ffa9",
+          "links": [3818800503846548]
+        }
+      }
+    },
+    "host_widgets_values": [
+      "synthetic first agent prompt",
+      "synthetic-unet-a.safetensors",
+      "synthetic-clip-b.safetensors",
+      "synthetic-vae-c.safetensors",
+      "synthetic-lora-d.safetensors",
+      true,
+      424242
+    ]
+  }
+}
