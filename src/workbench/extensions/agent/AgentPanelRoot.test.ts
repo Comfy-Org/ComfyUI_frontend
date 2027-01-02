@@ -804,6 +804,14 @@ async function sendFromComposer(text: string): Promise<void> {
   await screen.findByRole('button', { name: 'Stop' })
 }
 
+function forgetAgentStoresAsReloadDoes(): void {
+  const pinia = getActivePinia()
+  for (const store of [useAgentComposerStore(), useAgentConversationStore()]) {
+    store.$dispose()
+    delete pinia?.state.value[store.$id]
+  }
+}
+
 async function renderAndSend(text: string): Promise<void> {
   renderWithSelectedTarget()
   await sendFromComposer(text)
@@ -24020,6 +24028,47 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull(),
     )
     expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
+  })
+
+  it('O0-04 paywall: a reload puts a 402-refused message back in the composer, ready to send after a top-up', async () => {
+    paywallHasFunds.value = false
+    bindTab('wf-42')
+    const acceptedBodies = mockMessagesEndpoint('wf-42')
+    respondToFetch(
+      { method: 'POST', url: /\/messages$/ },
+      () =>
+        json(402, {
+          error: {
+            type: 'PAYMENT_REQUIRED',
+            reason: 'no_funds',
+            message: 'Out of credits.',
+          },
+        }),
+      { times: 1 },
+    )
+
+    const beforeReload = renderWithSelectedTarget()
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('Animate my reference drawing')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await findInlinePaywallButton(i18n.global.t('agent.paywall.addCredits'))
+
+    beforeReload.unmount()
+    forgetAgentStoresAsReloadDoes()
+    paywallHasFunds.value = true
+    renderWithSelectedTarget()
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox')).toHaveTextContent(
+        'Animate my reference drawing',
+      ),
+    )
+    expect(acceptedBodies).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(acceptedBodies).toHaveLength(1))
+    expect(acceptedBodies[0]).toMatchObject({
+      content: 'Animate my reference drawing',
+    })
   })
 
   it('O0-04 retry and delete: Retry sends once in place with a new client_message_id and Delete removes the message and releases its assets', async () => {
