@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -10,7 +10,11 @@ import { useExecutionStore } from '@/stores/executionStore'
 
 vi.mock(import('@/scripts/api'))
 
+const COMPACT_TERMINAL_QUERY =
+  '(max-width: 767px), (max-height: 500px) and (pointer: coarse)'
+
 const terminalMock = vi.hoisted(() => ({
+  options: { fontSize: 15 },
   open: vi.fn(),
   dispose: vi.fn(),
   write: vi.fn(),
@@ -23,10 +27,14 @@ const terminalMock = vi.hoisted(() => ({
   clearSelection: vi.fn(),
 }))
 
+const useAutoSizeMock = vi.hoisted(() =>
+  vi.fn((_options: { minCols?: () => number }) => ({ resize: vi.fn() })),
+)
+
 vi.mock<unknown>(import('@/composables/bottomPanelTabs/useTerminal'), () => ({
   useTerminal: vi.fn(() => ({
     terminal: terminalMock,
-    useAutoSize: vi.fn(() => ({ resize: vi.fn() })),
+    useAutoSize: useAutoSizeMock,
   })),
 }))
 
@@ -90,6 +98,7 @@ describe('LogsTerminal', () => {
       entries: [{ t: '00:00:00', m: 'log line\n' }],
       size: { cols: 80, row: 24 },
     })
+    terminalMock.options.fontSize = 15
     useExecutionStore().clientId = 'test-client'
   })
 
@@ -102,6 +111,41 @@ describe('LogsTerminal', () => {
       expect(terminalMock.write).toHaveBeenCalledWith('log line\n')
     })
   })
+
+  it.for([
+    {
+      label: 'compact screens',
+      matches: true,
+      minCols: Number.NEGATIVE_INFINITY,
+      fontSize: 12,
+    },
+    { label: 'wide screens', matches: false, minCols: 80, fontSize: 15 },
+  ])(
+    'uses the expected terminal geometry on $label',
+    async ({ matches, minCols, fontSize }) => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({
+          matches: matches && query === COMPACT_TERMINAL_QUERY,
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      )
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+
+      renderLogsTerminal()
+
+      await vi.waitFor(() => expect(useAutoSizeMock).toHaveBeenCalled())
+      const options = useAutoSizeMock.mock.calls.at(-1)?.[0]
+      expect(options?.minCols?.()).toBe(minCols)
+      expect(terminalMock.options.fontSize).toBe(fontSize)
+    },
+  )
 
   it('resyncs, snaps to tail, and re-subscribes on "reconnected"', async () => {
     renderLogsTerminal()

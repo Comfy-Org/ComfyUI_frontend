@@ -6,9 +6,14 @@ import type { ComponentPublicInstance } from 'vue'
 
 import type { MenuItem, MenuItemFilter } from './types'
 
-const { filter, items } = defineProps<{
+const {
+  filter,
+  items,
+  inline = false,
+} = defineProps<{
   filter: MenuItemFilter
   items: MenuItem[]
+  inline?: boolean
 }>()
 
 const query = ref('')
@@ -87,7 +92,11 @@ function measure(row: Element | ComponentPublicInstance | null) {
     v-else-if="results.length"
     ref="scroller"
     data-part="menu-filter-results"
-    class="max-h-80 w-72 overflow-y-auto"
+    :class="
+      inline
+        ? 'max-h-80 w-full min-w-0 overflow-y-auto'
+        : 'max-h-80 w-72 overflow-y-auto'
+    "
   >
     <div
       class="relative"

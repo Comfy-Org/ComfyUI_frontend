@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import axios from 'axios'
 import { ConfigProvider } from 'reka-ui'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -231,6 +231,52 @@ describe('HelpCenterMenuContent onboarding replay', () => {
 
     await user.hover(screen.getByRole('menuitem', { name: 'More...' }))
 
+    expect(
+      screen.queryByRole('menuitem', { name: 'Replay Onboarding' }),
+    ).toBeNull()
+  })
+
+  it('exposes the mobile More state and resets it when leaving mobile', async () => {
+    useSettingStore().settingValues['Comfy.DevMode'] = true
+    const listeners: ((event: MediaQueryListEvent) => void)[] = []
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        media: query,
+        matches: query.includes('max-width: 639'),
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: (
+          _type: string,
+          listener: (event: MediaQueryListEvent) => void,
+        ) => {
+          if (query.includes('max-width: 639')) listeners.push(listener)
+        },
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const { user } = renderComponent()
+    const more = screen.getByRole('menuitem', { name: 'More...' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveAttribute('aria-controls')
+
+    await user.click(more)
+
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('menuitem', { name: 'Replay Onboarding' }),
+    ).toBeInTheDocument()
+
+    expect(listeners).toHaveLength(1)
+    listeners[0]({ matches: false } as MediaQueryListEvent)
+    await nextTick()
+
+    expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(
       screen.queryByRole('menuitem', { name: 'Replay Onboarding' }),
     ).toBeNull()

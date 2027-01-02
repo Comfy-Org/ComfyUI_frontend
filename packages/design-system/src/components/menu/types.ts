@@ -90,3 +90,8 @@ export type MenuItem =
   | MenuItemSubmenu
   | MenuItemRadioGroup
   | MenuItemAction
+
+export interface MenuItemSlotProps {
+  item: MenuItem
+  hasSubmenu: boolean
+}

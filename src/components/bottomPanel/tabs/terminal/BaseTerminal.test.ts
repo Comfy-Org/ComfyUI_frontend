@@ -3,7 +3,7 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import type { Mock } from 'vitest'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -120,6 +120,26 @@ describe('BaseTerminal', () => {
 
     const button = screen.getByRole('button')
     expect(button).toHaveClass('opacity-0', 'pointer-events-none')
+  })
+
+  it('uses a touch-sized copy button on compact layouts', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('max-width: 767px'),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    renderBaseTerminal()
+
+    expect(screen.getByRole('button')).toHaveClass('size-11')
   })
 
   it('shows correct tooltip when no selection', async () => {

@@ -13,6 +13,28 @@ import MenuLabel from './MenuLabel.vue'
 import MenuSeparator from './MenuSeparator.vue'
 import type { MenuItem } from './types'
 
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+
+function stubViewport(query: string) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((media: string) => ({
+      matches: media === query,
+      media,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+}
+
 describe('Menu', () => {
   it('renders item badges in nested menus', async () => {
     render(Menu, {
@@ -30,6 +52,275 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Run' })).toHaveTextContent(
       'Beta',
     )
+  })
+
+  it('expands submenus inline in a mobile sheet', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === PHONE_LAYOUT_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const command = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'More', items: [{ label: 'Run', command }] }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    const trigger = await screen.findByTestId('menu-inline-submenu-trigger')
+    expect(trigger).toHaveAttribute('role', 'menuitem')
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(trigger).toHaveAttribute('aria-controls')
+    await user.click(trigger)
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('menu-inline-submenu')).toBeVisible()
+    await user.click(screen.getByRole('menuitem', { name: 'Run' }))
+    expect(command).toHaveBeenCalledOnce()
+  })
+
+  it('closes a mobile sheet from its close menu item', async () => {
+    stubViewport(PHONE_LAYOUT_QUERY)
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(await screen.findByRole('menuitem', { name: 'Close' }))
+
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('closes a mobile sheet from its close menu item with the keyboard', async () => {
+    stubViewport(PHONE_LAYOUT_QUERY)
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const close = await screen.findByRole('menuitem', { name: 'Close' })
+    close.focus()
+
+    await user.keyboard('{Enter}')
+
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps desktop padding clicks from dismissing a mobile-enabled menu', async () => {
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await screen.findByRole('menu')
+
+    await user.click(screen.getByRole('menu'))
+
+    expect(onUpdateOpen).not.toHaveBeenCalled()
+  })
+
+  it('keeps the mobile sheet wrapper out of desktop layouts', async () => {
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    await screen.findByRole('menu')
+
+    // oxlint-disable-next-line testing-library/no-node-access -- the sheet wrapper is an internal layout div
+    const panel = document.querySelector('[data-menu-mobile-sheet-panel]')
+    expect(panel).toHaveClass('contents')
+  })
+
+  it('preserves filtering inside an inline mobile submenu', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === PHONE_LAYOUT_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const search = vi.fn(() => [{ label: 'Run', command: vi.fn() }])
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [
+          {
+            label: 'More',
+            filter: {
+              placeholder: 'Search items',
+              emptyLabel: 'No matches',
+              search,
+            },
+            items: [{ label: 'Run', command: vi.fn() }],
+          },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(await screen.findByTestId('menu-inline-submenu-trigger'))
+
+    expect(await screen.findByPlaceholderText('Search items')).toBeVisible()
+    await user.type(screen.getByPlaceholderText('Search items'), 'Run')
+    expect(search).toHaveBeenCalledWith('Run')
+    // oxlint-disable-next-line testing-library/no-node-access -- the results container is an internal layout div
+    const results = document.querySelector('[data-part="menu-filter-results"]')
+    expect(results).toHaveClass('w-full', 'min-w-0')
+    expect(results).not.toHaveClass('w-72')
+  })
+
+  it('closes a mobile sheet when tapping outside its content', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === PHONE_LAYOUT_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await screen.findByRole('menuitem', { name: 'Close' })
+    await user.click(screen.getByRole('menu'))
+
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps Home on visible items when a desktop menu enables mobileSheet', async () => {
+    stubViewport('(min-width: 640px)')
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [
+          { label: 'Run', command: vi.fn() },
+          { label: 'Settings', command: vi.fn() },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    const settings = await screen.findByRole('menuitem', { name: 'Settings' })
+    expect(
+      screen.queryByRole('menuitem', { name: 'Close' }),
+    ).not.toBeInTheDocument()
+    settings.focus()
+    await user.keyboard('{Home}')
+
+    expect(screen.getByRole('menuitem', { name: 'Run' })).toHaveFocus()
+  })
+
+  it('keeps the sheet on the left when the sidebar rail is on the right', async () => {
+    stubViewport(PHONE_LAYOUT_QUERY)
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        mobileSheetLeftOffset: '56px',
+        mobileSheetSide: 'right',
+        items: [{ label: 'Run' }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+
+    await screen.findByRole('menuitem', { name: 'Close' })
+    const sheet = screen.getByRole('menu')
+    expect(sheet).toHaveAttribute('data-menu-mobile-sheet')
+    expect(sheet).toHaveStyle({
+      '--menu-mobile-sheet-offset': '56px',
+      '--menu-mobile-sheet-left': '0px',
+    })
+  })
+
+  it('keeps submenus as flyouts on desktop when mobileSheet is enabled', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(min-width: 640px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'More', items: [{ label: 'Run' }] }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+
+    expect(await screen.findByRole('menuitem', { name: 'More' })).toBeVisible()
+    expect(
+      screen.queryByTestId('menu-inline-submenu-trigger'),
+    ).not.toBeInTheDocument()
   })
 
   it('executes a quick press-and-hold click exactly once', async () => {

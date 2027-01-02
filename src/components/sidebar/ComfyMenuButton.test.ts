@@ -22,14 +22,22 @@ const i18n = createI18n({
   messages: { en: { g: { beta: 'BETA' } } },
 })
 
-async function openMenu({ vueNodesEnabled = false } = {}) {
+async function openMenu({
+  vueNodesEnabled = false,
+  sidebarLocation,
+}: {
+  vueNodesEnabled?: boolean
+  sidebarLocation?: 'left' | 'right'
+} = {}) {
   const user = userEvent.setup()
   const enabled = ref(vueNodesEnabled)
   const settingStore = useSettingStore()
 
-  vi.mocked(settingStore.get).mockImplementation((key) =>
-    key === 'Comfy.VueNodes.Enabled' ? enabled.value : undefined,
-  )
+  vi.mocked(settingStore.get).mockImplementation((key) => {
+    if (key === 'Comfy.VueNodes.Enabled') return enabled.value
+    if (key === 'Comfy.Sidebar.Location') return sidebarLocation
+    return undefined
+  })
   vi.mocked(settingStore.setInBackground).mockImplementation((key, value) => {
     if (key === 'Comfy.VueNodes.Enabled') enabled.value = Boolean(value)
   })
@@ -61,6 +69,17 @@ describe('ComfyMenuButton', () => {
         'Comfy.VueNodes.Enabled',
         true,
       )
+    })
+  })
+
+  it('keeps the mobile sheet beside a right-side sidebar rail', async () => {
+    await openMenu({ sidebarLocation: 'right' })
+
+    const sheet = screen.getByRole('menu')
+    expect(sheet).toHaveAttribute('data-menu-mobile-sheet')
+    expect(sheet).toHaveStyle({
+      '--menu-mobile-sheet-offset': 'var(--sidebar-default-connected-width)',
+      '--menu-mobile-sheet-left': '0px',
     })
   })
 
@@ -263,14 +282,13 @@ describe('ComfyMenuButton', () => {
   )
 
   describe('Back home', () => {
-    it('opens Desktop Home from the first menu item', async () => {
+    it('opens Desktop Home from its menu item', async () => {
       const showHome = vi.fn()
       vi.stubGlobal('__comfyDesktop2', { showHome })
       const menu = await openMenu()
 
-      const [firstItem] = screen.getAllByRole('menuitem')
-      expect(firstItem).toHaveAccessibleName(/menu\.backHome/)
-      await menu.user.click(firstItem)
+      const backHome = screen.getByRole('menuitem', { name: /menu\.backHome/ })
+      await menu.user.click(backHome)
 
       expect(showHome).toHaveBeenCalledOnce()
       expect(reportedEvents()).toEqual([
@@ -298,7 +316,9 @@ describe('ComfyMenuButton', () => {
       liveI18n.global.locale.value = 'es'
       await nextTick()
 
-      expect(screen.getAllByRole('menuitem')[0]).toHaveAccessibleName(/Volver/)
+      expect(
+        screen.getByRole('menuitem', { name: /Volver/ }),
+      ).toBeInTheDocument()
     })
 
     it('is absent where there is no home to go back to', async () => {

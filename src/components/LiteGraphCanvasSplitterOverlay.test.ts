@@ -1,7 +1,8 @@
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -187,6 +188,62 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     const probe = screen.getByTestId('agent-panel-probe')
     expect(probe.textContent).toBe('docked panel')
+  })
+
+  it('moves, traps, and restores focus for the fullscreen bottom panel on phones', async () => {
+    const matchMediaSpy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) =>
+        fromPartial<MediaQueryList>({
+          media: query,
+          matches: query.includes('max-width: 639'),
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }),
+      )
+    onTestFinished(() => matchMediaSpy.mockRestore())
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: {} },
+    })
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-toolbar': '<button type="button">Shortcuts trigger</button>',
+        'bottom-panel':
+          '<button type="button">First control</button><button type="button">Last control</button>',
+      },
+      global: { plugins: [getActivePinia()!, i18n] },
+    })
+    const trigger = screen.getByRole('button', { name: 'Shortcuts trigger' })
+    trigger.focus()
+    const bottomPanelStore = useBottomPanelStore()
+
+    bottomPanelStore.activePanel = 'shortcuts'
+    await nextTick()
+    await nextTick()
+
+    const first = screen.getByRole('button', { name: 'First control' })
+    const last = screen.getByRole('button', { name: 'Last control' })
+    expect(first).toHaveFocus()
+
+    const user = userEvent.setup()
+    last.focus()
+    await user.tab()
+    expect(first).toHaveFocus()
+
+    first.focus()
+    await user.tab({ shift: true })
+    expect(last).toHaveFocus()
+
+    bottomPanelStore.activePanel = null
+    await nextTick()
+
+    expect(trigger).toHaveFocus()
   })
 
   it('keeps tabs with the graph and Agent panel during graph node selection', async () => {

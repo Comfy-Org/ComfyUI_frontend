@@ -130,7 +130,7 @@
                       :class="
                         cn(
                           'pointer-events-auto translate-y-1 rounded-t-lg',
-                          !bottomPanelRendered && 'hidden',
+                          (isPhoneLayout || !bottomPanelRendered) && 'hidden',
                         )
                       "
                       @dragging="!$event && flushLayouts()"
@@ -138,9 +138,16 @@
                     <SplitterPanel
                       v-show="bottomPanelRendered"
                       id="bottom-panel"
+                      :ref="setBottomPanelRef"
                       :order="2"
                       :default-size="bottomPanelDefaultSizes[1]"
-                      class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden"
+                      :class="
+                        cn(
+                          'bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden',
+                          isPhoneLayout &&
+                            'fixed inset-0 z-overlay h-dvh rounded-none border-0',
+                        )
+                      "
                     >
                       <slot name="bottom-panel" />
                     </SplitterPanel>
@@ -222,12 +229,16 @@ import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useElementSize } from '@vueuse/core'
+import {
+  useElementSize,
+  useMediaQuery,
+} from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
 import { storeToRefs } from 'pinia'
 import type { ComponentPublicInstance } from 'vue'
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   ref,
   shallowRef,
@@ -409,6 +420,88 @@ const bottomPanelRendered = computed(
     !focusMode.value &&
     !agentNodeSelectionActive.value,
 )
+const isPhoneLayout = useMediaQuery(
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)',
+)
+const bottomPanelRef = ref<HTMLElement | null>(null)
+const setBottomPanelRef = (value: TemplateRefValue) => {
+  const element =
+    value instanceof HTMLElement
+      ? value
+      : value && '$el' in value
+        ? value.$el
+        : null
+  bottomPanelRef.value = element instanceof HTMLElement ? element : null
+}
+const BOTTOM_PANEL_FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+let bottomPanelReturnFocus: HTMLElement | null = null
+let bottomPanelFullscreenOpen = false
+
+function bottomPanelFocusableElements(panel: HTMLElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(BOTTOM_PANEL_FOCUSABLE),
+  ).filter((element) => !element.hasAttribute('inert'))
+}
+
+function focusBottomPanel(panel: HTMLElement) {
+  const first = bottomPanelFocusableElements(panel)[0]
+  if (first) {
+    first.focus()
+    return
+  }
+  if (!panel.hasAttribute('tabindex')) panel.tabIndex = -1
+  panel.focus()
+}
+
+function onBottomPanelKeydown(event: KeyboardEvent) {
+  const panel = bottomPanelRef.value
+  if (!panel || !isPhoneLayout.value || event.key !== 'Tab') return
+  const focusable = bottomPanelFocusableElements(panel)
+  if (focusable.length === 0) {
+    event.preventDefault()
+    focusBottomPanel(panel)
+    return
+  }
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey) {
+    if (active === first || !panel.contains(active)) {
+      event.preventDefault()
+      last.focus()
+    }
+  } else if (active === last || !panel.contains(active)) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+watch([bottomPanelRendered, isPhoneLayout], async ([open, phone]) => {
+  const fullscreenOpen = open && phone
+  if (fullscreenOpen && !bottomPanelFullscreenOpen) {
+    bottomPanelReturnFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    bottomPanelFullscreenOpen = true
+    await nextTick()
+    const panel = bottomPanelRef.value
+    if (panel && bottomPanelRendered.value && isPhoneLayout.value) {
+      panel.addEventListener('keydown', onBottomPanelKeydown)
+      focusBottomPanel(panel)
+    }
+  } else if (!fullscreenOpen && bottomPanelFullscreenOpen) {
+    bottomPanelFullscreenOpen = false
+    bottomPanelRef.value?.removeEventListener('keydown', onBottomPanelKeydown)
+    const target = bottomPanelReturnFocus
+    bottomPanelReturnFocus = null
+    if (target?.isConnected) target.focus()
+  }
+})
+onBeforeUnmount(() => {
+  bottomPanelRef.value?.removeEventListener('keydown', onBottomPanelKeydown)
+})
 
 const bothSidePanelsVisible = computed(
   () =>

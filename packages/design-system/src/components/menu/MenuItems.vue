@@ -1,27 +1,27 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
-import { computed, toValue } from 'vue'
+import { computed, ref, toValue } from 'vue'
 import type { Slot } from 'vue'
 
 import MenuAction from './MenuAction.vue'
 import MenuItemContent from './MenuItemContent.vue'
 import MenuSeparator from './MenuSeparator.vue'
-import MenuSubmenu from './MenuSubmenu.vue'
-import type { MenuItem, MenuItemAction } from './types'
+import MenuSubmenuEntry from './MenuSubmenuEntry.vue'
+import type { MenuItem, MenuItemAction, MenuItemSlotProps } from './types'
 
 defineOptions({ name: 'MenuItems' })
-
-type MenuItemSlotProps = {
-  item: MenuItem
-  hasSubmenu: boolean
-}
 
 const [DefineItemContent, ReuseItemContent] =
   createReusableTemplate<MenuItemSlotProps>()
 
-const { itemContent, items } = defineProps<{
+const {
+  itemContent,
+  items,
+  mobileSheet = false,
+} = defineProps<{
   items: MenuItem[]
   itemContent?: Slot<MenuItemSlotProps>
+  mobileSheet?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +32,16 @@ const emit = defineEmits<{
 const visibleItems = computed(() =>
   items.filter((item) => toValue(item.visible) !== false),
 )
+
+const expandedKey = ref<string | number | null>(null)
+
+function itemKey(item: MenuItem, index: number) {
+  return item.key ?? toValue(item.label) ?? index
+}
+
+function toggleSubmenu(key: string | number) {
+  expandedKey.value = expandedKey.value === key ? null : key
+}
 </script>
 
 <template>
@@ -50,17 +60,25 @@ const visibleItems = computed(() =>
     :key="item.key ?? toValue(item.label) ?? index"
   >
     <MenuSeparator v-if="item.separator" />
-    <MenuSubmenu v-else-if="item.items || item.radioGroup" :item>
+    <MenuSubmenuEntry
+      v-else-if="item.items || item.radioGroup"
+      :item
+      :expanded="expandedKey === itemKey(item, index)"
+      :mobile-sheet="mobileSheet"
+      @toggle="toggleSubmenu(itemKey(item, index))"
+      @select="emit('select')"
+    >
       <ReuseItemContent :item :has-submenu="true" />
       <template #content="{ items: childItems }">
         <MenuItems
           :items="childItems"
           :item-content="itemContent ?? $slots.item"
+          :mobile-sheet="mobileSheet"
           @select="emit('select')"
           @activate="emit('activate', $event)"
         />
       </template>
-    </MenuSubmenu>
+    </MenuSubmenuEntry>
     <MenuAction
       v-else
       :item
