@@ -1,28 +1,27 @@
 <template>
-  <div
-    :class="
-      cn(
-        'm-0 flex items-center justify-between px-3 py-0 pt-5',
-        collapsible && 'cursor-pointer select-none',
-      )
-    "
-    @click="collapsible && toggleCollapse()"
-  >
-    <h3 class="m-0 text-xs font-bold text-muted-foreground uppercase">
-      {{ title }}
-    </h3>
-    <i
+  <h3 class="m-0 text-xs font-bold text-muted-foreground uppercase">
+    <button
       v-if="collapsible"
-      :class="
-        cn(
-          'size-3 text-muted-foreground transition-transform duration-200',
-          isCollapsed
-            ? 'icon-[lucide--chevron-right]'
-            : 'icon-[lucide--chevron-down]',
-        )
-      "
-    />
-  </div>
+      type="button"
+      class="flex w-full cursor-pointer items-center justify-between rounded-sm px-3 pt-5 text-left uppercase select-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+      :aria-expanded="!isCollapsed"
+      @click="toggleCollapse"
+    >
+      {{ title }}
+      <i
+        :class="
+          cn(
+            'size-3 text-muted-foreground transition-transform duration-200',
+            isCollapsed
+              ? 'icon-[lucide--chevron-right]'
+              : 'icon-[lucide--chevron-down]',
+          )
+        "
+        aria-hidden="true"
+      />
+    </button>
+    <span v-else class="block px-3 pt-5">{{ title }}</span>
+  </h3>
 </template>
 
 <script setup lang="ts">
