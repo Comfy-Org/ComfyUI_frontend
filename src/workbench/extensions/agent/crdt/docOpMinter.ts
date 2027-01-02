@@ -11,6 +11,7 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 /**
@@ -86,6 +87,7 @@ import {
 } from './lifecycleTiming'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
+import { refusedWidgetCause } from './refusedWidgetCause'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
@@ -145,6 +147,8 @@ export interface DocOpMinterDeps {
    * when the document holds no such node.
    */
   docPromotedWidgets(nodeId: NodeId): DocPromotedWidgets | null
+  /** Whether the host would refuse this node's name-addressed widget writes. */
+  docStoresWidgetsOpaquely?(nodeId: NodeId, definitionId?: string): boolean
   /**
    * False until the bound document has caught up, unless this tab already
    * sent the root host's `add_node` into the same document. Every resubscribe
@@ -1392,6 +1396,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     { previous: unknown; value: unknown; timer: ReturnType<typeof setTimeout> }
   >()
   let restoringIntents = false
+  let revertingOpaqueWrite = false
 
   function refusedRestoreKey(event: IntentOf<'set_widget'>): string {
     return `${event.graphId}:${event.nodeId}:${event.name}`
@@ -1409,9 +1414,35 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     pendingRefusedRestores.delete(key)
   }
 
+  function revertOpaqueWrite(
+    owner: LGraphNode,
+    name: string,
+    previous: WidgetValue,
+  ): void {
+    revertingOpaqueWrite = true
+    try {
+      withGraphIntentSource('local', () =>
+        setNodeWidgetValue(owner, name, previous),
+      )
+    } finally {
+      revertingOpaqueWrite = false
+    }
+  }
+
+  function revertUnsentWrite(
+    owner: LGraphNode,
+    name: string,
+    previous: WidgetValue,
+  ): void {
+    withGraphIntentSource('agent-remote', () =>
+      setNodeWidgetValue(owner, name, previous),
+    )
+  }
+
   function scheduleRefusedRestore(
     owner: LGraphNode,
     event: IntentOf<'set_widget'>,
+    revert = revertUnsentWrite,
   ): void {
     const { name, value, previous } = event
     if (previous === undefined || !isWidgetValue(previous)) return
@@ -1434,9 +1465,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         )
           return
         try {
-          withGraphIntentSource('agent-remote', () =>
-            setNodeWidgetValue(owner, name, entry.previous),
-          )
+          revert(owner, name, entry.previous)
         } catch (error) {
           reportError(error, {
             surface: 'agent',
@@ -1457,11 +1486,58 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!('path' in routed) || !owner?.graph) return false
     if (hostsOfDefinition(owner.graph).length < 2) return false
     reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
-    if (!isAutomaticWidgetWrite()) {
-      if (!restoringIntents) scheduleRefusedRestore(owner, event)
-      deps.onWidgetWriteRefused(event.nodeId, event.name)
-    }
+    settleRefusedWrite(owner, event)
     return true
+  }
+
+  function settleRefusedWrite(
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>,
+    revert = revertUnsentWrite,
+  ): void {
+    if (isAutomaticWidgetWrite()) return
+    if (owner && !restoringIntents) scheduleRefusedRestore(owner, event, revert)
+    deps.onWidgetWriteRefused(event.nodeId, event.name)
+  }
+
+  function refusedOpaqueWrite(
+    routed: GraphOperation,
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    if (isPromotedSetWidget(routed)) return false
+    const definitionId =
+      'path' in routed ? (owner?.graph?.id ?? event.graphId) : undefined
+    if (!deps.docStoresWidgetsOpaquely?.(event.nodeId, definitionId))
+      return false
+    if (revertingOpaqueWrite) return true
+    reportOpaqueWrite(owner, event)
+    settleRefusedWrite(owner, event, revertOpaqueWrite)
+    return true
+  }
+
+  function reportOpaqueWrite(
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>,
+  ): void {
+    const key = `opaque:${nodeKey(event.graphId, event.nodeId)}:${event.name}`
+    if (reportedRefusals.has(key)) return
+    reportedRefusals.add(key)
+    const errorType = 'agent_crdt_opaque_widget_write_refused'
+    reportError(new Error(errorType), {
+      surface: 'agent',
+      errorType,
+      level: 'warning',
+      fingerprint: [errorType],
+      tags: {
+        widget_cause: refusedWidgetCause(owner ?? undefined, event.name),
+      },
+      context: {
+        nodeId: event.nodeId,
+        widget: event.name,
+        classType: owner?.type,
+      },
+    })
   }
 
   function soleRootHost(graph: LGraph): LGraphNode | null {
@@ -1742,6 +1818,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return
     }
     if (refusedSharedInteriorWrite(routed, owner, event)) return
+    if (refusedOpaqueWrite(routed, owner, event)) return
     rememberPendingWidgetValue(routed, event)
     schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
   }

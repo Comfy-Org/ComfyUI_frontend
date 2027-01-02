@@ -2,6 +2,7 @@ import {
   LEGACY_NODE_INCARNATION,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
+  WIDGET_FORM_KEY,
   linksMap,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
@@ -385,6 +386,47 @@ export function readSubgraphInteriorWidgets(
   doc: Y.Doc,
 ): Map<string, Map<string, InteriorWidgetValues>> {
   return readAllInteriors(doc, readInteriorWidgets)
+}
+
+function findDefinitionNodes(
+  source: Y.Map<unknown>,
+  definitionId: string,
+): Y.Map<unknown> | undefined {
+  const nodes = source.get('nodes')
+  if (plain(source.get('id')) === definitionId && nodes instanceof Y.Map)
+    return nodes
+  const nested = source.get('definitions')
+  if (!(nested instanceof Y.Map)) return undefined
+  const subgraphs = nested.get('subgraphs')
+  if (!(subgraphs instanceof Y.Map)) return undefined
+  for (const value of subgraphs.values()) {
+    if (!(value instanceof Y.Map)) continue
+    const found = findDefinitionNodes(value, definitionId)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** Whether the document stores a node's widget values without names. */
+export function docStoresWidgetsOpaquely(
+  doc: Y.Doc,
+  nodeId: string,
+  definitionId?: string,
+): boolean {
+  const isOpaque = (node: unknown) =>
+    node instanceof Y.Map &&
+    !node.has(WIDGET_FORM_KEY) &&
+    !(node.get('widgets') instanceof Y.Map) &&
+    node.has(OPAQUE_WIDGETS_KEY)
+  if (definitionId === undefined) return isOpaque(nodesMap(doc).get(nodeId))
+  const root = definitionsMap(doc)
+  if (!root) return false
+  for (const value of root.values()) {
+    if (!(value instanceof Y.Map)) continue
+    const nodes = findDefinitionNodes(value, definitionId)
+    if (nodes) return isOpaque(nodes.get(nodeId))
+  }
+  return false
 }
 
 /** Every definition's interior nodes as serialized records, in mint order. */

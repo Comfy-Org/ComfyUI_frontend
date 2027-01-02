@@ -16,17 +16,29 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { z } from 'zod'
 
 import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { placeholderInputSlot } from '@/core/graph/widgets/documentSlots'
+import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
+import { PrimitiveNode } from '@/extensions/core/widgetInputs'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   emitGraphIntent,
@@ -44,6 +56,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { app } from '@/scripts/app'
 import {
   emitGraphRestored,
   emitGraphStateCaptured,
@@ -54,7 +67,10 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { followedDoc } from './__fixtures__/followedDoc'
-import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
+import {
+  docStoresWidgetsOpaquely,
+  readDocPromotedWidgets,
+} from './agentSubgraphDefinitions'
 import {
   PROMOTED_WRITE_CATCH_UP_DEADLINE_MS,
   PROMOTED_WRITE_RETRY_MS,
@@ -438,6 +454,9 @@ describe('attachDocOpMinter', () => {
   let refusals: Array<[string, string]>
   let seededPromotedDocs: Set<ReturnType<typeof mint>>
   let dynamicComboDocs: Set<ReturnType<typeof mint>>
+  let docStoresOpaquely: NonNullable<
+    DocOpMinterDeps['docStoresWidgetsOpaquely']
+  >
   const onUnbound = vi.fn()
   let unboundLocalIntents: number
   let boundWorkflow: ComfyWorkflow
@@ -465,6 +484,7 @@ describe('attachDocOpMinter', () => {
     docInputNames = () => null
     docWidgetValue = () => undefined
     docPromotedWidgets = () => null
+    docStoresOpaquely = () => false
     mayWrite = true
     preMint = false
     docDefinitionIds = new Set()
@@ -511,6 +531,8 @@ describe('attachDocOpMinter', () => {
       docWidgetValue: (nodeId, widgetName) =>
         docWidgetValue(nodeId, widgetName),
       docPromotedWidgets: (nodeId) => docPromotedWidgets(nodeId),
+      docStoresWidgetsOpaquely: (nodeId, definitionId) =>
+        docStoresOpaquely(nodeId, definitionId),
       mayWritePromotedHost: () => mayWrite,
       isPreMintBinding: () => preMint,
       docHasSubgraphDefinition: (id) => docDefinitionIds.has(id),
@@ -2726,6 +2748,250 @@ describe('attachDocOpMinter', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  describe('a widget the document stores without names', () => {
+    const AUDIO_CATALOG: WidgetCatalog = {
+      types: {
+        SaveAudioMP3: { widget_order: ['filename_prefix', 'quality'] },
+      },
+    }
+
+    function widgetNode(
+      type: string,
+      widgets: Record<string, string>,
+    ): LGraphNode {
+      const node = new LGraphNode(type, type)
+      node.serialize_widgets = true
+      for (const [name, value] of Object.entries(widgets))
+        node.addWidget('text', name, value, () => {})
+      return node
+    }
+
+    function write(node: LGraphNode, name: string, value: string): void {
+      const widget = node.widgets?.find((candidate) => candidate.name === name)
+      assert.exists(widget)
+      widget.value = value
+    }
+
+    function read(node: LGraphNode, name: string): unknown {
+      return node.widgets?.find((candidate) => candidate.name === name)?.value
+    }
+
+    function bindDoc(adjust: (workflow: WorkflowJSON) => void = () => {}) {
+      const workflow = graph.serialize() as unknown as WorkflowJSON
+      adjust(workflow)
+      const doc = mint(workflow, AUDIO_CATALOG)
+      onTestFinished(() => doc.destroy())
+      docStoresOpaquely = (nodeId, definitionId) =>
+        docStoresWidgetsOpaquely(doc, String(nodeId), definitionId)
+      return doc
+    }
+
+    function load(...nodes: LGraphNode[]): void {
+      withGraphIntentSource('load', () => {
+        for (const node of nodes) graph.add(node)
+      })
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    it('keeps the other edits of the batch when a primitive value is refused', async () => {
+      const primitive = widgetNode('PrimitiveNode', { value: 'audio/old' })
+      const save = widgetNode('SaveAudioMP3', {
+        filename_prefix: 'audio/old',
+        quality: 'V0',
+      })
+      load(primitive, save)
+      const doc = bindDoc()
+
+      write(primitive, 'value', 'audio/new')
+      write(save, 'quality', '320k')
+      await vi.runAllTimersAsync()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: save.id,
+          widget: 'quality',
+          value: '320k',
+        },
+      ])
+      expect(applyOutcomes(doc, minted, AUDIO_CATALOG)).toEqual([
+        expect.objectContaining({ outcome: 'applied' }),
+      ])
+      expect(refusals).toEqual([[primitive.id, 'value']])
+      expect(read(primitive, 'value')).toBe('audio/old')
+      expect(read(save, 'quality')).toBe('320k')
+    })
+
+    function connectedPrimitive(target: LGraphNode, name: string): LGraphNode {
+      LiteGraph.registerNodeType('PrimitiveNode', PrimitiveNode)
+      const primitive = LiteGraph.createNode('PrimitiveNode')
+      assert.exists(primitive)
+      app.canvas = fromPartial({ graph_mouse: [0, 0] })
+      target.addInput(name, 'STRING').widget = {
+        name,
+        [GET_CONFIG]: () => ['STRING', {}],
+      }
+      load(target, primitive)
+      withGraphIntentSource('load', () => primitive.connect(0, target, 0))
+      return primitive
+    }
+
+    it('puts a connected primitive, its target and the document back together', async () => {
+      const save = widgetNode('SaveAudioMP3', {
+        filename_prefix: 'audio/old',
+        quality: 'V0',
+      })
+      const primitive = connectedPrimitive(save, 'filename_prefix')
+      const doc = bindDoc()
+
+      setNodeWidgetValue(primitive, 'value', 'audio/new')
+      expect(read(save, 'filename_prefix')).toBe('audio/new')
+      write(save, 'quality', '320k')
+      await vi.runAllTimersAsync()
+
+      const outcomes = minted.flatMap((operation, index) =>
+        applyMinted(doc, [operation], AUDIO_CATALOG, index + 1),
+      )
+      expect(new Set(outcomes)).toEqual(new Set(['applied']))
+      expect(read(primitive, 'value')).toBe('audio/old')
+      expect(read(save, 'filename_prefix')).toBe('audio/old')
+      expect(readDocWidgetValue(doc, String(save.id), 'filename_prefix')).toBe(
+        'audio/old',
+      )
+      expect(readDocWidgetValue(doc, String(save.id), 'quality')).toBe('320k')
+      expect(refusals).toEqual([[primitive.id, 'value']])
+    })
+
+    it('puts a connected primitive and a refused target back without sending either', async () => {
+      const custom = widgetNode('UncataloguedCustomNode', { prompt: 'old' })
+      const primitive = connectedPrimitive(custom, 'prompt')
+      bindDoc()
+
+      setNodeWidgetValue(primitive, 'value', 'new')
+      await vi.runAllTimersAsync()
+
+      expect(minted).toEqual([])
+      expect(read(primitive, 'value')).toBe('old')
+      expect(read(custom, 'prompt')).toBe('old')
+      expect(refusals).toEqual([
+        [primitive.id, 'value'],
+        [custom.id, 'prompt'],
+      ])
+    })
+
+    it('refuses every unnamed write of a batch, whatever its class', async () => {
+      const primitive = widgetNode('PrimitiveNode', { value: 'a' })
+      const custom = widgetNode('UncataloguedCustomNode', { prompt: 'b' })
+      const save = widgetNode('SaveAudioMP3', {
+        filename_prefix: 'c',
+        quality: 'V0',
+      })
+      load(primitive, custom, save)
+      bindDoc()
+
+      write(primitive, 'value', 'a2')
+      write(custom, 'prompt', 'b2')
+      write(save, 'filename_prefix', 'c2')
+      await vi.runAllTimersAsync()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ node_id: save.id, value: 'c2' }),
+      ])
+      expect(refusals).toEqual([
+        [primitive.id, 'value'],
+        [custom.id, 'prompt'],
+      ])
+    })
+
+    it('still sends a write to an uncatalogued node that declares its widget names', async () => {
+      const custom = widgetNode('UncataloguedCustomNode', { prompt: 'b' })
+      load(custom)
+      const doc = bindDoc(({ nodes }) => {
+        Object.assign(nodes[0], {
+          widgets_values: { prompt: 'b' },
+          widgets_values_form: { order: ['prompt'] },
+        })
+      })
+
+      write(custom, 'prompt', 'b2')
+      await vi.runAllTimersAsync()
+
+      expect(applyOutcomes(doc, minted, AUDIO_CATALOG)).toEqual([
+        expect.objectContaining({ outcome: 'applied' }),
+      ])
+      expect(refusals).toEqual([])
+    })
+
+    it('refuses only the unnamed write inside a subgraph', async () => {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      const primitive = widgetNode('PrimitiveNode', { value: 'a' })
+      const save = widgetNode('SaveAudioMP3', {
+        filename_prefix: 'c',
+        quality: 'V0',
+      })
+      withGraphIntentSource('load', () => {
+        graph.add(host)
+        subgraph.add(primitive)
+        subgraph.add(save)
+      })
+      bindDoc()
+
+      write(primitive, 'value', 'a2')
+      write(save, 'quality', '320k')
+      await vi.runAllTimersAsync()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          path: [String(host.id), String(save.id)],
+          inner_widget: 'quality',
+        }),
+      ])
+      expect(refusals).toEqual([[primitive.id, 'value']])
+      expect(read(primitive, 'value')).toBe('a')
+    })
+
+    it('keeps an automatic value on the canvas without a notice', async () => {
+      const primitive = widgetNode('PrimitiveNode', { value: 'a' })
+      load(primitive)
+      bindDoc()
+
+      asAutomaticWidgetWrite(() => write(primitive, 'value', 'a2'))
+      await vi.runAllTimersAsync()
+
+      expect(minted).toEqual([])
+      expect(refusals).toEqual([])
+      expect(read(primitive, 'value')).toBe('a2')
+    })
+
+    it('reports a refused widget once, with its class and cause', async () => {
+      const primitive = widgetNode('PrimitiveNode', { value: 'a' })
+      load(primitive)
+      bindDoc()
+
+      write(primitive, 'value', 'a2')
+      write(primitive, 'value', 'a3')
+      await vi.runAllTimersAsync()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('agent_crdt_opaque_widget_write_refused'),
+        expect.objectContaining({
+          level: 'warning',
+          tags: { widget_cause: 'no_node_def' },
+          context: {
+            nodeId: primitive.id,
+            widget: 'value',
+            classType: 'PrimitiveNode',
+          },
+        }),
+      )
     })
   })
 

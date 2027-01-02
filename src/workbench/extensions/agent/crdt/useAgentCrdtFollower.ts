@@ -48,6 +48,7 @@ import {
   docAddsInteriorThroughHost,
   docFeedsInteriorInputFromIo,
   docRoutesInteriorThroughHost,
+  docStoresWidgetsOpaquely,
   readInteriorInputNames,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds,
@@ -770,6 +771,8 @@ export function useAgentCrdtFollower(
       follower.value?.docWidgetValue(nodeId, widgetName),
     docPromotedWidgets: (nodeId: NodeId) =>
       follower.value?.docPromotedWidgets(nodeId) ?? null,
+    docStoresWidgetsOpaquely: (nodeId: NodeId, definitionId?: string) =>
+      follower.value?.docStoresWidgetsOpaquely(nodeId, definitionId) ?? false,
     mayWritePromotedHost: (nodeId: NodeId) =>
       follower.value?.mayWritePromotedHost(nodeId) ?? false,
     isPreMintBinding: () => follower.value?.isPreMintBinding() ?? false,
@@ -2488,6 +2491,12 @@ function startAgentCrdtFollower(
       readDocWidgetValue(bridge.follower.doc, String(nodeId), widgetName),
     docPromotedWidgets: (nodeId: NodeId) =>
       readDocPromotedWidgets(bridge.follower.doc, String(nodeId)),
+    docStoresWidgetsOpaquely: (nodeId: NodeId, definitionId?: string) =>
+      docStoresWidgetsOpaquely(
+        bridge.follower.doc,
+        String(nodeId),
+        definitionId,
+      ),
     mayWritePromotedHost: (nodeId: NodeId) =>
       bridge.isSubscribeBaselineIntegrated ||
       (sentAddsToCurrentDoc().has(String(nodeId)) &&

@@ -142,6 +142,8 @@ export function retainDocOpMinterForPage(
       session()?.docWidgetValue(nodeId, widgetName),
     docPromotedWidgets: (nodeId: NodeId) =>
       session()?.docPromotedWidgets(nodeId) ?? null,
+    docStoresWidgetsOpaquely: (nodeId: NodeId, definitionId?: string) =>
+      session()?.docStoresWidgetsOpaquely(nodeId, definitionId) ?? false,
     mayWritePromotedHost: (nodeId: NodeId) =>
       session()?.mayWritePromotedHost(nodeId) ?? false,
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
