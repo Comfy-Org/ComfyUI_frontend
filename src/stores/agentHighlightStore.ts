@@ -123,6 +123,33 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
     turns.set(chatId, withNodesAtStart(newTurn(turnId), workflow))
   }
 
+  /**
+   * A turn that arrives as a snapshot: the live turn resumed under another id
+   * keeps its edits, and so do edits that arrived before any turn was known
+   * (the snapshot names the turn that made them). A later turn after a
+   * finished one starts fresh.
+   */
+  function continueTurn(
+    chatId: string,
+    turnId: string,
+    workflow: WorkflowNodes | null,
+  ): void {
+    const turn = turns.get(chatId)
+    if (turn?.turnId === null) {
+      cancelEnding(chatId)
+      turns.set(
+        chatId,
+        withNodesAtStart({ ...turn, turnId, phase: 'working' }, workflow),
+      )
+      return
+    }
+    const isLive =
+      turn?.phase === 'working' &&
+      !endings.has(chatId) &&
+      turn.turnId !== turnId
+    if (!isLive) startTurn(chatId, turnId, workflow)
+  }
+
   function prepareEdit(chatId: string, workflow: WorkflowNodes | null): void {
     turns.set(
       chatId,
@@ -195,6 +222,7 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
     runIn,
     openChat,
     startTurn,
+    continueTurn,
     prepareEdit,
     recordEdits,
     finishTurn,

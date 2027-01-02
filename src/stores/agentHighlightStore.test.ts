@@ -236,6 +236,59 @@ describe(useAgentHighlightStore, () => {
     })
   })
 
+  it('keeps the edits when the live turn comes back as a snapshot under another id', () => {
+    const store = useAgentHighlightStore()
+    store.startTurn(chatId, 'turn-1', atStart)
+    record({ nodes: [first] })
+    store.continueTurn(chatId, 'snapshot-of-turn-1', atStart)
+
+    expect(store.runIn(rootGraphId)).toMatchObject({
+      nodes: [first],
+      phase: 'working',
+    })
+  })
+
+  it.for([0, 1000])(
+    'keeps edits that arrived before the snapshot named their turn (%i ms after they settled)',
+    (settled) => {
+      const store = useAgentHighlightStore()
+      store.prepareEdit(chatId, workflowWith(first))
+      record({ nodes: [second] })
+      store.finishTurn(chatId)
+      vi.advanceTimersByTime(settled)
+      store.continueTurn(chatId, 'turn-1', workflowWith(first, second))
+      record({ removedNodes: [second] })
+
+      expect(store.runIn(rootGraphId)).toBeNull()
+
+      store.startTurn(chatId, 'turn-1', workflowWith(first))
+      record({ removedNodes: [first] })
+      expect(store.runIn(rootGraphId)).toMatchObject({
+        removedNodes: [first],
+        phase: 'working',
+      })
+    },
+  )
+
+  it.for([0, 1000])(
+    'starts fresh when a later turn comes as a snapshot after a finished one (%i ms after it settled)',
+    (settled) => {
+      const store = useAgentHighlightStore()
+      store.startTurn(chatId, 'turn-1', workflowWith())
+      record({ nodes: [first] })
+      store.finishTurn(chatId)
+      vi.advanceTimersByTime(settled)
+      store.continueTurn(chatId, 'turn-2', workflowWith(first))
+      record({ removedNodes: [first] })
+
+      expect(store.runIn(rootGraphId)).toMatchObject({
+        nodes: [],
+        removedNodes: [first],
+        phase: 'working',
+      })
+    },
+  )
+
   it('keeps a turn while another chat with a working agent is open', () => {
     const store = useAgentHighlightStore()
     store.startTurn(chatId, 'turn-1', atStart)

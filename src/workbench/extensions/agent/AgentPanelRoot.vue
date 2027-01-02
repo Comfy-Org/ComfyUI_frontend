@@ -1058,12 +1058,11 @@ function startHighlightTurn(): void {
   if (!flags.agentHighlightEnabled) return
   const chatId = threadId.value
   const { activeTurnId, isActiveTurnSnapshot } = conversationStore
-  if (chatId === null || activeTurnId === null || isActiveTurnSnapshot) return
-  agentHighlight.startTurn(
-    chatId,
-    activeTurnId,
-    workflowNodesOf(canvasStore.currentGraph?.rootGraph),
-  )
+  if (chatId === null || activeTurnId === null) return
+  const workflow = workflowNodesOf(canvasStore.currentGraph?.rootGraph)
+  if (isActiveTurnSnapshot)
+    agentHighlight.continueTurn(chatId, activeTurnId, workflow)
+  else agentHighlight.startTurn(chatId, activeTurnId, workflow)
 }
 
 // Adoption (adoptTurnWorkflow) and tab activation (enqueueActiveTab) are the
