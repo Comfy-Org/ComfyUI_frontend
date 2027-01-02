@@ -4,7 +4,15 @@ import userEvent from '@testing-library/user-event'
 import type { RenderResult } from '@testing-library/vue'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import type { ComputedRef } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
@@ -754,6 +762,79 @@ describe('OutputHistory', () => {
       pressKey('ArrowRight')
       await nextTick()
       expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+    })
+  })
+
+  describe('with a modal dialog open', () => {
+    async function mountOnFirstOfTwoOutputs() {
+      mediaRef.value = [makeAsset('a1'), makeAsset('a2')]
+      allOutputsFn.mockReturnValue([makeResult('out.png')])
+      Object.assign(useAppModeStore(), { hasOutputs: true })
+      mountComponent()
+      await nextTick()
+      useLinearOutputStore().selectedId = 'history:a1:0'
+      await nextTick()
+    }
+
+    function addToBody(element: HTMLElement) {
+      document.body.appendChild(element)
+      onTestFinished(() => element.remove())
+      return element
+    }
+
+    function openModalDialog() {
+      const dialog = document.createElement('div')
+      dialog.setAttribute('role', 'dialog')
+      dialog.setAttribute('aria-modal', 'true')
+      return addToBody(dialog)
+    }
+
+    it('leaves arrow keys from a menu outside the dialog alone', async () => {
+      await mountOnFirstOfTwoOutputs()
+      const dialog = openModalDialog()
+      const menuItem = addToBody(document.createElement('button'))
+      const pressArrowRight = () => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'ArrowRight',
+          bubbles: true,
+          cancelable: true,
+        })
+        menuItem.dispatchEvent(event)
+        return event
+      }
+
+      expect(pressArrowRight().defaultPrevented).toBe(false)
+      expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+
+      dialog.remove()
+      pressArrowRight()
+      expect(useLinearOutputStore().selectedId).toBe('history:a2:0')
+    })
+
+    it('lets a zoom gesture reach the dialog content', async () => {
+      await mountOnFirstOfTwoOutputs()
+      const dialog = openModalDialog()
+      const image = document.createElement('img')
+      dialog.appendChild(image)
+      const zoom = vi.fn()
+      image.addEventListener('wheel', zoom)
+      const zoomGesture = () => {
+        const event = new WheelEvent('wheel', {
+          deltaY: 100,
+          bubbles: true,
+          cancelable: true,
+        })
+        Object.defineProperty(event, 'ctrlKey', { value: true })
+        return event
+      }
+
+      image.dispatchEvent(zoomGesture())
+      expect(zoom).toHaveBeenCalledOnce()
+      expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+
+      dialog.remove()
+      document.body.dispatchEvent(zoomGesture())
+      expect(useLinearOutputStore().selectedId).toBe('history:a2:0')
     })
   })
 })

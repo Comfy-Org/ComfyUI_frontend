@@ -30,6 +30,8 @@ import OutputHistoryItem from '@/renderer/extensions/linearMode/OutputHistoryIte
 import OutputPreviewItem from '@/renderer/extensions/linearMode/OutputPreviewItem.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import { useAppModeStore } from '@/stores/appModeStore'
+import { useDialogStore } from '@/stores/dialogStore'
+import { isModalOpen } from '@/utils/modalUtil'
 
 const { outputs, allOutputs, selectFirstHistory, mayBeActiveWorkflowPending } =
   useOutputHistory()
@@ -37,6 +39,7 @@ const { hasOutputs } = storeToRefs(useAppModeStore())
 const queueStore = useQueueStore()
 const store = useLinearOutputStore()
 const workflowStore = useWorkflowStore()
+const dialogStore = useDialogStore()
 
 const emit = defineEmits<{
   updateSelection: [selection: OutputSelection]
@@ -252,6 +255,7 @@ useEventListener(
   'wheel',
   function (e: WheelEvent) {
     if (!e.ctrlKey && !e.metaKey) return
+    if (isModalOpen(dialogStore.dialogStack.length)) return
     e.preventDefault()
     e.stopPropagation()
 
@@ -294,7 +298,8 @@ useEventListener(document.body, 'keydown', (e: KeyboardEvent) => {
   if (
     !(e.key in keyHandlers) ||
     e.target instanceof HTMLTextAreaElement ||
-    e.target instanceof HTMLInputElement
+    e.target instanceof HTMLInputElement ||
+    isModalOpen(dialogStore.dialogStack.length)
   )
     return
 
