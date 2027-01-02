@@ -4,12 +4,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { normalizeAgentTranscript } from '@/workbench/extensions/agent/services/agent/agentTranscript'
 
 import UserMessage from './UserMessage.vue'
+
+vi.mock(import('@/composables/useFeatureFlags'))
+
+const mockIsCloud = vi.hoisted(() => ({ value: false }))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return mockIsCloud.value
+  },
+}))
 
 const clipboard = vi.hoisted(() => ({
   text: '',
@@ -20,6 +31,7 @@ const clipboard = vi.hoisted(() => ({
 }))
 
 beforeEach(() => {
+  mockIsCloud.value = false
   clipboard.text = ''
   clipboard.copyToClipboard.mockClear()
 })
@@ -270,6 +282,71 @@ describe('UserMessage', () => {
       expect(JSON.parse(grid?.dataset.assets ?? '[]')).toEqual([
         expect.objectContaining({ kind }),
       ])
+    },
+  )
+
+  it.for([
+    {
+      source: 'its asset content route when the assets API is on',
+      cloud: false,
+      assetsEnabled: true,
+      name: 'upload.png',
+      kind: 'image',
+      url: expect.stringMatching(
+        /\/api\/assets\/asset-9\/content\?disposition=inline$/,
+      ),
+    },
+    {
+      source: 'its input filename when the assets API is off',
+      cloud: false,
+      assetsEnabled: false,
+      name: 'upload.png',
+      kind: 'image',
+      url: expect.stringContaining('/view?filename=upload.png&type=input'),
+    },
+    {
+      source: 'its input filename on Cloud, which resolves across workspaces',
+      cloud: true,
+      assetsEnabled: true,
+      name: 'upload.png',
+      kind: 'image',
+      url: expect.stringContaining('/view?filename=upload.png&type=input'),
+    },
+    {
+      source:
+        'its input filename for a 3D model, whose viewer reads the filename',
+      cloud: false,
+      assetsEnabled: true,
+      name: 'mesh.glb',
+      kind: '3D',
+      url: expect.stringContaining('/view?filename=mesh.glb&type=input'),
+    },
+  ])(
+    'previews a rehydrated attachment by $source',
+    ({ cloud, assetsEnabled, name, kind, url }) => {
+      mockIsCloud.value = cloud
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
+      const persisted: AgentMessages[number] = {
+        id: 'row-1',
+        thread_id: 'thread-1',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        turn_id: 'turn-a',
+        content: {
+          text: 'upscale this',
+          attachments: [name],
+          attachment_refs: [{ name, id: 'asset-9' }],
+        },
+      }
+      const { userAttachments } = normalizeAgentTranscript([persisted])
+
+      renderMessage({
+        text: 'upscale this',
+        attachments: userAttachments.get(toTurnId('turn-a')),
+      })
+
+      expect(stubbedAssets()).toEqual([{ url, filename: name, kind }])
     },
   )
 
