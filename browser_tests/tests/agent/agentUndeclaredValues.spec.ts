@@ -163,12 +163,12 @@ for (const { shape, install, expected, settings, definition } of [
       }
       checkSavedValues()
       const gets = persistence.servedContentGets()
+      const before = socket.subscribeCount()
       await comfyPage.workflow.openPersistedWorkflow(name)
       await expect.poll(persistence.servedContentGets).toBeGreaterThan(gets)
 
       await expect(prompt).toHaveValue('accepted edit')
       await expect(detail).toHaveValue('preserve me')
-      const before = socket.subscribeCount()
       await panel.composer.fill('continue')
       await panel.root
         .getByRole('button', { name: enMessages.agent.send })
