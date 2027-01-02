@@ -34,6 +34,8 @@ import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
 
+export type AdvertisingConsent = 'denied' | 'granted'
+
 /**
  * Google Tag Manager telemetry provider.
  * Pushes events to the GTM dataLayer for GA4 and marketing integrations.
@@ -42,8 +44,10 @@ import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
  */
 export class GtmTelemetryProvider implements TelemetryProvider {
   private initialized = false
+  private readonly advertisingConsent: AdvertisingConsent
 
-  constructor() {
+  constructor(advertisingConsent: AdvertisingConsent = 'denied') {
+    this.advertisingConsent = advertisingConsent
     this.initialize()
   }
 
@@ -51,6 +55,9 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     if (typeof window === 'undefined') return
 
     const gtmId = window.__CONFIG__?.gtm_container_id
+    const measurementId = window.__CONFIG__?.ga_measurement_id
+    if (gtmId || measurementId) this.configureConsent()
+
     if (gtmId) {
       this.initializeGtm(gtmId)
     } else {
@@ -59,7 +66,6 @@ export class GtmTelemetryProvider implements TelemetryProvider {
       }
     }
 
-    const measurementId = window.__CONFIG__?.ga_measurement_id
     if (measurementId) {
       this.bootstrapGtag(measurementId)
     }
@@ -81,7 +87,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     this.initialized = true
   }
 
-  private bootstrapGtag(measurementId: string): void {
+  private configureConsent(): void {
     window.dataLayer = window.dataLayer || []
 
     if (typeof window.gtag !== 'function') {
@@ -94,6 +100,16 @@ export class GtmTelemetryProvider implements TelemetryProvider {
       window.gtag = gtag
     }
 
+    const ads = this.advertisingConsent
+    window.gtag('consent', 'default', {
+      ad_storage: ads,
+      ad_user_data: ads,
+      ad_personalization: ads,
+    })
+    window.gtag('set', 'ads_data_redaction', ads === 'denied')
+  }
+
+  private bootstrapGtag(measurementId: string): void {
     const gtagScriptSrc = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`
     const existingGtagScript = document.querySelector(
       `script[src="${gtagScriptSrc}"]`,
@@ -140,7 +156,8 @@ export class GtmTelemetryProvider implements TelemetryProvider {
   }
 
   trackAuth(metadata: AuthMetadata): void {
-    const normalizedEmail = normalizeEmail(metadata.email)
+    const normalizedEmail =
+      this.advertisingConsent === 'granted' && normalizeEmail(metadata.email)
     const payload = {
       method: metadata.method,
       ...(metadata.user_id ? { user_id: metadata.user_id } : {}),

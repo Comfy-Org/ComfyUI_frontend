@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { GtmTelemetryProvider } from './GtmTelemetryProvider'
+import type { AdvertisingConsent } from './GtmTelemetryProvider'
 
-function createInitializedProvider(): GtmTelemetryProvider {
+function createInitializedProvider(
+  consent: AdvertisingConsent = 'denied',
+): GtmTelemetryProvider {
   window.__CONFIG__ = { gtm_container_id: 'GTM-TEST123' }
-  return new GtmTelemetryProvider()
+  return new GtmTelemetryProvider(consent)
 }
 
 function lastDataLayerEntry(): Record<string, unknown> | undefined {
-  const dl = window.dataLayer as unknown[] | undefined
-  return dl?.[dl.length - 1] as Record<string, unknown> | undefined
+  return window.dataLayer?.at(-1)
 }
 
 describe('GtmTelemetryProvider', () => {
@@ -20,7 +22,7 @@ describe('GtmTelemetryProvider', () => {
     document.head.innerHTML = ''
   })
 
-  it('injects the GTM runtime script', () => {
+  it('queues denied advertising consent before the first GTM event', () => {
     window.__CONFIG__ = {
       gtm_container_id: 'GTM-TEST123',
     }
@@ -33,6 +35,21 @@ describe('GtmTelemetryProvider', () => {
 
     expect(gtmScript).not.toBeNull()
     expect(window.dataLayer?.[0]).toMatchObject({
+      0: 'consent',
+      1: 'default',
+      2: {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+      },
+    })
+    expect(window.dataLayer?.[0]?.[2]).not.toHaveProperty('analytics_storage')
+    expect(window.dataLayer?.[1]).toMatchObject({
+      0: 'set',
+      1: 'ads_data_redaction',
+      2: true,
+    })
+    expect(window.dataLayer?.[2]).toMatchObject({
       event: 'gtm.js',
     })
   })
@@ -47,19 +64,21 @@ describe('GtmTelemetryProvider', () => {
     const gtagScript = document.querySelector(
       'script[src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"]',
     )
-    const dataLayer = window.dataLayer as unknown[]
-
     expect(gtagScript).not.toBeNull()
     expect(typeof window.gtag).toBe('function')
-    expect(dataLayer).toHaveLength(2)
-    expect(Array.from(dataLayer[0] as IArguments)[0]).toBe('js')
-    expect(Array.from(dataLayer[1] as IArguments)).toEqual([
-      'config',
-      'G-TEST123',
-      {
+    expect(window.dataLayer?.[0]).toMatchObject({
+      0: 'consent',
+      1: 'default',
+      2: { ad_storage: 'denied' },
+    })
+    expect(window.dataLayer?.[2]?.[0]).toBe('js')
+    expect(window.dataLayer?.[3]).toMatchObject({
+      0: 'config',
+      1: 'G-TEST123',
+      2: {
         send_page_view: false,
       },
-    ])
+    })
   })
 
   it('does not inject duplicate gtag scripts across repeated init', () => {
@@ -428,8 +447,24 @@ describe('GtmTelemetryProvider', () => {
       expect(lastDataLayerEntry()).not.toHaveProperty('share_id')
     })
 
-    it('pushes normalized email inside the auth event payload', () => {
+    it('keeps the analytics event without the advertising email by default', () => {
       const provider = createInitializedProvider()
+      provider.trackAuth({
+        method: 'email',
+        is_new_user: false,
+        user_id: 'uid-123',
+        email: 'test@example.com',
+      })
+      expect(lastDataLayerEntry()).toEqual({
+        event: 'login',
+        method: 'email',
+        user_id: 'uid-123',
+      })
+      expect(JSON.stringify(window.dataLayer)).not.toContain('test@example.com')
+    })
+
+    it('pushes normalized email inside the auth event payload with advertising consent', () => {
+      const provider = createInitializedProvider('granted')
 
       provider.trackAuth({
         method: 'email',
@@ -439,7 +474,7 @@ describe('GtmTelemetryProvider', () => {
         share_id: 'share-1',
       })
 
-      const dl = window.dataLayer as Record<string, unknown>[]
+      const dl = window.dataLayer ?? []
       const authEvent = dl.find((entry) => entry.event === 'sign_up')
       expect(authEvent).toMatchObject({
         event: 'sign_up',
@@ -456,7 +491,7 @@ describe('GtmTelemetryProvider', () => {
     })
 
     it('omits user_data when email is absent', () => {
-      const provider = createInitializedProvider()
+      const provider = createInitializedProvider('granted')
 
       provider.trackAuth({
         method: 'google',
