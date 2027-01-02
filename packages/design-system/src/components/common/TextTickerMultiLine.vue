@@ -1,5 +1,5 @@
 <template>
-  <div ref="containerRef" class="w-full">
+  <div ref="containerRef" data-slot="text-ticker-multi-line" class="w-full">
     <div
       ref="measureRef"
       class="pointer-events-none invisible absolute inset-x-0 top-0 overflow-hidden whitespace-nowrap"

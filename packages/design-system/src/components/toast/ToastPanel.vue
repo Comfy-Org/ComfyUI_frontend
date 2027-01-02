@@ -25,6 +25,7 @@ function toggle() {
   >
     <div
       v-if="visible"
+      data-slot="toast-panel"
       data-testid="toast-panel"
       :class="
         cn(

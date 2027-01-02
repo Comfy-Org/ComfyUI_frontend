@@ -1,6 +1,7 @@
 <template>
   <PaginationRoot
     v-model:page="page"
+    data-slot="pagination"
     :total
     :items-per-page
     :sibling-count="1"

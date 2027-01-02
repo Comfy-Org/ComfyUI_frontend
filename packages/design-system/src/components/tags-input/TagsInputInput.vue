@@ -40,6 +40,7 @@ onUnmounted(() => {
   <TagsInputInput
     v-if="showInput"
     :ref="forwardRef"
+    data-slot="tags-input-input"
     v-bind="forwardedProps"
     :class="
       cn(

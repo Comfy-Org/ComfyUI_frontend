@@ -7,7 +7,11 @@
     leave-from-class="max-w-10 opacity-100 ml-2"
     leave-to-class="max-w-0 opacity-0 ml-0"
   >
-    <div v-if="show" class="ml-2 flex items-center overflow-hidden">
+    <div
+      v-if="show"
+      data-slot="collapse-toggle-button"
+      class="ml-2 flex items-center overflow-hidden"
+    >
       <Button
         :tooltip="label"
         tooltip-side="bottom"

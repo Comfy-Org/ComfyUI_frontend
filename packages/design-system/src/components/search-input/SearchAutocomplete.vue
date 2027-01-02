@@ -3,6 +3,7 @@
     ref="comboboxRef"
     v-model:open="isOpen"
     v-model="selectedKeys"
+    data-slot="search-autocomplete"
     :multiple
     ignore-filter
     :reset-search-term-on-blur="false"

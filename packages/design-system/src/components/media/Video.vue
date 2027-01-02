@@ -1,5 +1,5 @@
 <template>
-  <div v-if="showsVideo" class="relative grid">
+  <div v-if="showsVideo" data-slot="video" class="relative grid">
     <video
       ref="video"
       v-bind="attrsWithoutClass"

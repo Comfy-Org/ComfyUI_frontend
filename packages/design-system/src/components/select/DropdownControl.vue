@@ -1,5 +1,8 @@
 <template>
-  <div class="relative flex min-h-6 items-center gap-2.5">
+  <div
+    data-slot="dropdown-control"
+    class="relative flex min-h-6 items-center gap-2.5"
+  >
     <span class="text-left font-sans text-xs text-muted-foreground">{{
       label
     }}</span>

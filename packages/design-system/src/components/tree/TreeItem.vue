@@ -2,6 +2,7 @@
   <RekaTreeItem
     ref="item"
     v-slot="{ isExpanded, handleToggle }"
+    data-slot="tree-item"
     v-bind="restProps"
     :class="cn(treeItemClass, className)"
     :style="treeItemIndent(restProps.level)"

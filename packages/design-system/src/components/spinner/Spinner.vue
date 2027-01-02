@@ -9,6 +9,7 @@ const { class: customClass = '' } = defineProps<{
 
 <template>
   <svg
+    data-slot="spinner"
     role="progressbar"
     :class="cn('size-6 animate-spin text-muted-foreground', customClass)"
     viewBox="0 0 24 24"

@@ -1,6 +1,7 @@
 <template>
   <div
     ref="containerRef"
+    data-slot="text-ticker"
     :class="
       cn('overflow-hidden whitespace-nowrap', !isScrolling && 'text-ellipsis')
     "

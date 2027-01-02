@@ -12,6 +12,7 @@ const forwardedProps = useForwardProps(restProps)
 
 <template>
   <ToastDescription
+    data-slot="toast-description"
     v-bind="forwardedProps"
     :class="
       cn(

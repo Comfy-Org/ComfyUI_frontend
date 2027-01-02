@@ -2,6 +2,7 @@
   <div
     v-if="isActive"
     :id="`tabpanel-${value}`"
+    data-slot="tab-panel"
     role="tabpanel"
     tabindex="0"
     :aria-labelledby="`tab-${value}`"

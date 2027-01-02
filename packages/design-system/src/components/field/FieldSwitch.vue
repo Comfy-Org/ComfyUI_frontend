@@ -13,7 +13,7 @@ const modelValue = defineModel<boolean>({ default: false })
 </script>
 
 <template>
-  <LayoutField singleline :label :tooltip>
+  <LayoutField data-slot="field-switch" singleline :label :tooltip>
     <Switch
       :id
       v-model="modelValue"

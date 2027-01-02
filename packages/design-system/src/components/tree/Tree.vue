@@ -4,6 +4,7 @@
     v-bind="forwarded"
     v-model="selected"
     v-model:expanded="expanded"
+    data-slot="tree"
     :class="cn('m-0 min-h-px min-w-0 list-none p-0', className)"
   >
     <slot :flatten-items />

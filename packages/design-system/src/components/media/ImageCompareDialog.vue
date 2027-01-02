@@ -111,6 +111,7 @@ watch(open, (isOpen) => {
     <DialogPortal>
       <DialogOverlay class="bg-black/90" />
       <DialogContent
+        data-slot="image-compare-dialog"
         surface="none"
         size="full"
         maximized

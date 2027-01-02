@@ -1,5 +1,9 @@
 <template>
-  <i :class="icon" class="size-4 shrink-0 text-foreground" />
+  <i
+    data-slot="nav-icon"
+    :class="icon"
+    class="size-4 shrink-0 text-foreground"
+  />
 </template>
 
 <script setup lang="ts">

@@ -78,6 +78,7 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <div
     ref="root"
+    data-slot="knob"
     role="slider"
     :tabindex="disabled ? -1 : 0"
     :aria-valuemin="min"

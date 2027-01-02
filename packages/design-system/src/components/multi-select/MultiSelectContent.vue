@@ -1,6 +1,7 @@
 <template>
   <ComboboxPortal :key="Number(open)">
     <ComboboxContent
+      data-slot="multi-select-content"
       position="popper"
       :side-offset="8"
       align="start"

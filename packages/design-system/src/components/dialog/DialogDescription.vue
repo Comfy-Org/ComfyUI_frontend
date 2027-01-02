@@ -11,6 +11,7 @@ const { class: customClass = '', ...delegated } = defineProps<
 
 <template>
   <DialogDescription
+    data-slot="dialog-description"
     v-bind="delegated"
     :class="cn('text-sm text-muted-foreground', customClass)"
   >

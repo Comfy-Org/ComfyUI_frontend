@@ -1,5 +1,6 @@
 <template>
   <svg
+    data-slot="comfy-logo"
     :class="iconClass"
     :width="size"
     :height="size"

@@ -16,6 +16,7 @@ const dialogRoot = injectDialogRootContext(null)
 <template>
   <Primitive
     :id="dialogRoot?.titleId"
+    data-slot="dialog-title"
     :as
     :as-child
     :class="

@@ -33,6 +33,7 @@ function close(event: MouseEvent) {
 <template>
   <div
     v-if="visible"
+    data-slot="message"
     role="alert"
     aria-live="assertive"
     aria-atomic="true"

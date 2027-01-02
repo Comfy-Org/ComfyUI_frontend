@@ -9,6 +9,7 @@ const { accent } = defineProps<{
 
 <template>
   <div
+    data-slot="canvas-banner"
     :class="
       cn(
         'pointer-events-auto relative flex items-center gap-12 rounded-lg border border-l-4 bg-background p-4 shadow-md',

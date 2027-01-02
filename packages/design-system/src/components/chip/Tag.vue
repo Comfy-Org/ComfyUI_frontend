@@ -50,6 +50,7 @@ function handleKeyup(event: KeyboardEvent): void {
 
 <template>
   <span
+    data-slot="tag"
     :role="interactive ? 'button' : undefined"
     :tabindex="interactive ? 0 : undefined"
     :class="

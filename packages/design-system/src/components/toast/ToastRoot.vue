@@ -13,6 +13,7 @@ const forwarded = useForwardPropsEmits(restProps, emits)
 
 <template>
   <ToastRoot
+    data-slot="toast-root"
     v-bind="forwarded"
     aria-live="off"
     :class="

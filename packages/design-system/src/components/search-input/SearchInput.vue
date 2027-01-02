@@ -1,5 +1,11 @@
 <template>
-  <ComboboxRoot :open="false" ignore-filter :disabled :class="className">
+  <ComboboxRoot
+    data-slot="search-input"
+    :open="false"
+    ignore-filter
+    :disabled
+    :class="className"
+  >
     <ComboboxAnchor
       :class="
         cn(

@@ -1,5 +1,6 @@
 <template>
   <label
+    data-slot="property-number-field"
     class="flex min-w-0 flex-1 items-center gap-1 rounded-md border bg-secondary px-1.5 py-1"
   >
     <span class="shrink-0 text-xs text-muted-foreground">{{ label }}</span>

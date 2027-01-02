@@ -7,7 +7,7 @@ const forwarded = useForwardProps(props)
 </script>
 
 <template>
-  <DropdownMenuGroup v-bind="forwarded">
+  <DropdownMenuGroup data-part="menu-group" v-bind="forwarded">
     <slot />
   </DropdownMenuGroup>
 </template>

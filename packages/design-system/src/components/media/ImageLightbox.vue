@@ -29,7 +29,7 @@ const {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay />
-      <DialogContent surface="none" size="fit">
+      <DialogContent data-slot="image-lightbox" surface="none" size="fit">
         <VisuallyHidden>
           <DialogTitle>{{ alt || fallbackTitle }}</DialogTitle>
           <DialogDescription v-if="alt">{{ alt }}</DialogDescription>

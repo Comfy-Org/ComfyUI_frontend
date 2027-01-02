@@ -9,6 +9,7 @@
     <ComboboxAnchor as-child>
       <ComboboxTrigger
         ref="trigger"
+        data-slot="searchable-single-select"
         v-bind="attrsWithoutClass"
         tabindex="0"
         :aria-label="accessibleLabel"

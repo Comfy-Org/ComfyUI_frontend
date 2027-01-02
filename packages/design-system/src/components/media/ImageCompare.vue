@@ -33,6 +33,7 @@ const frameStyle = computed(() => {
 
 <template>
   <div
+    data-slot="image-compare"
     data-testid="compare-image-frame"
     class="relative overflow-hidden rounded-lg bg-accent"
     :style="frameStyle"

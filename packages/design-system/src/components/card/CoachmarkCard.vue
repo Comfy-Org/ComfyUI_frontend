@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="coachmark-card"
     class="flex w-full flex-col items-start justify-center gap-3 rounded-2xl bg-secondary p-4 drop-shadow-md"
   >
     <div

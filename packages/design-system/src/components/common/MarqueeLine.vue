@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="marquee-line"
     class="@container overflow-hidden mask-[linear-gradient(to_right,black_70%,transparent)] motion-safe:group-hover:mask-none"
   >
     <span

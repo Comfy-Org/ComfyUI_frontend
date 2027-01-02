@@ -16,6 +16,7 @@ const forwardedProps = useForwardProps(restProps)
 <template>
   <ToastViewport v-bind="forwardedProps" as-child>
     <ol
+      data-slot="toast-viewport"
       class="z-toast"
       :class="
         cn(

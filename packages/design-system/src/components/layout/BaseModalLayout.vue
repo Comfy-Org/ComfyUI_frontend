@@ -1,5 +1,6 @@
 <template>
   <div
+    data-slot="base-modal-layout"
     :class="
       cn(
         'relative overflow-hidden rounded-2xl border bg-background shadow-lg',

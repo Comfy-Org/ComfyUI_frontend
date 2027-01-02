@@ -1,5 +1,5 @@
 <template>
-  <div class="wrap-break-word">
+  <div data-slot="markdown-text" class="wrap-break-word">
     <div v-if="!hasMarkdown" v-text="text" />
     <div v-else>
       <template v-for="(segment, index) in parsedSegments" :key="index">

@@ -8,7 +8,10 @@ const { class: className } = defineProps<{
 </script>
 
 <template>
-  <div :class="cn('flex items-center justify-end gap-4 p-4', className)">
+  <div
+    data-slot="card-footer"
+    :class="cn('flex items-center justify-end gap-4 p-4', className)"
+  >
     <slot />
   </div>
 </template>

@@ -1,5 +1,6 @@
 <template>
   <svg
+    data-slot="tiny-chevron-icon"
     class="h-[5px] min-h-[5px] w-[8px] min-w-[8px]"
     :class="{ 'rotate-180': rotateUp }"
     xmlns="http://www.w3.org/2000/svg"

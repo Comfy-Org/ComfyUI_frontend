@@ -44,6 +44,7 @@ const pressed = ref(false)
 <template>
   <SliderRoot
     v-model="sliderValue"
+    data-slot="gradient-slider"
     :min
     :max
     :step

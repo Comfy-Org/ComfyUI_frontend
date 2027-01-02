@@ -89,6 +89,7 @@ function handleKeydownEnter(event: KeyboardEvent) {
 
 <template>
   <label
+    data-slot="async-search-input"
     :class="
       cn(
         'group',

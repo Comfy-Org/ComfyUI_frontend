@@ -31,6 +31,7 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
 
 <template>
   <div
+    data-slot="properties-accordion-item"
     :class="
       cn(
         'flex flex-col bg-background',

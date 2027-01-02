@@ -12,6 +12,7 @@ const { tooltip, class: className } = defineProps<{
 
 <template>
   <Button
+    data-slot="tag-remove-button"
     :tooltip
     type="button"
     variant="textonly"

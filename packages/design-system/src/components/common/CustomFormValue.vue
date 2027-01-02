@@ -1,5 +1,5 @@
 <template>
-  <div ref="container" />
+  <div ref="container" data-slot="custom-form-value" />
 </template>
 
 <script setup lang="ts">

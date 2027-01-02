@@ -1,5 +1,6 @@
 <template>
   <th
+    data-slot="table-head"
     scope="col"
     :class="
       cn(

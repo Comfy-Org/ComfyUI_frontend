@@ -1,5 +1,8 @@
 <template>
-  <thead :class="cn('[&_tr]:border-b [&_tr]:border-border/30', className)">
+  <thead
+    data-slot="table-header"
+    :class="cn('[&_tr]:border-b [&_tr]:border-border/30', className)"
+  >
     <slot />
   </thead>
 </template>

@@ -1,5 +1,5 @@
 <template>
-  <div :class="containerClasses">
+  <div data-slot="card-container" :class="containerClasses">
     <slot name="top"></slot>
     <slot name="bottom"></slot>
   </div>

@@ -63,6 +63,7 @@ onClickOutside(rootEl, () => {
 <template>
   <TagsInputRoot
     v-slot="{ modelValue }"
+    data-slot="tags-input"
     v-bind="forwarded"
     :class="
       cn(

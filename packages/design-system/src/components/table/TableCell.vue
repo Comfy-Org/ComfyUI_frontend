@@ -1,5 +1,8 @@
 <template>
-  <td :class="cn('px-2 py-2.5 align-middle whitespace-nowrap', className)">
+  <td
+    data-slot="table-cell"
+    :class="cn('px-2 py-2.5 align-middle whitespace-nowrap', className)"
+  >
     <slot />
   </td>
 </template>

@@ -51,6 +51,7 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <SliderRoot
     v-model="slider"
+    data-slot="compare-divider"
     :min="0"
     :max="100"
     :step="0.1"

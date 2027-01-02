@@ -13,6 +13,7 @@ const forwardedProps = useForwardProps(restProps)
 
 <template>
   <TagsInputItemText
+    data-slot="tags-input-item-text"
     v-bind="forwardedProps"
     :class="cn('min-w-0 truncate bg-transparent text-xs', className)"
   />

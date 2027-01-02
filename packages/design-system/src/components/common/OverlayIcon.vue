@@ -1,5 +1,8 @@
 <template>
-  <span class="relative inline-flex items-center justify-center">
+  <span
+    data-slot="overlay-icon"
+    class="relative inline-flex items-center justify-center"
+  >
     <i :class="mainIcon" />
     <i
       :class="

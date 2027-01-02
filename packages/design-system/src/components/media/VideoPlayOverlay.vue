@@ -1,7 +1,11 @@
 <template>
   <template v-if="visible">
-    <div :class="cn('pointer-events-none absolute inset-0', overlayClass)" />
     <div
+      data-slot="video-play-overlay"
+      :class="cn('pointer-events-none absolute inset-0', overlayClass)"
+    />
+    <div
+      data-slot="video-play-overlay-icon"
       class="pointer-events-none absolute inset-0 flex items-center justify-center"
     >
       <i

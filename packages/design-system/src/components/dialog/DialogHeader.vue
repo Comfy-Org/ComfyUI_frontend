@@ -9,6 +9,7 @@ const { class: customClass = '' } = defineProps<{
 
 <template>
   <div
+    data-slot="dialog-header"
     :class="
       cn(
         'flex shrink-0 items-center justify-between gap-2 px-4 pt-4 pb-2',
