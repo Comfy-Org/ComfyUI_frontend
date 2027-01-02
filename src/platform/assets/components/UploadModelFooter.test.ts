@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -17,7 +18,7 @@ const i18n = createI18n({
 function renderFooter(
   props: Partial<InstanceType<typeof UploadModelFooter>['$props']> = {},
 ) {
-  render(UploadModelFooter, {
+  return render(UploadModelFooter, {
     props: {
       currentStep: 3,
       isFetchingMetadata: false,
@@ -41,6 +42,15 @@ describe('UploadModelFooter', () => {
     renderFooter()
 
     expect(screen.getByRole('button', { name: 'Import Another' })).toBeEnabled()
+  })
+
+  it('emits restartImport when clicking Import Another', async () => {
+    const user = userEvent.setup()
+    const { emitted } = renderFooter()
+
+    await user.click(screen.getByRole('button', { name: 'Import Another' }))
+
+    expect(emitted('restartImport')).toHaveLength(1)
   })
 
   it('disables importing another model when the upload resolves a missing model', () => {

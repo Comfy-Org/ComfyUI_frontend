@@ -77,7 +77,7 @@
         size="lg"
         data-attr="upload-model-step3-import-another-button"
         :disabled="!canImportAnother"
-        @click="emit('importAnother')"
+        @click="emit('restartImport')"
       >
         {{ $t('assetBrowser.importAnother') }}
       </Button>
@@ -151,6 +151,6 @@ const emit = defineEmits<{
   (e: 'fetchMetadata'): void
   (e: 'upload'): void
   (e: 'close'): void
-  (e: 'importAnother'): void
+  (e: 'restartImport'): void
 }>()
 </script>
