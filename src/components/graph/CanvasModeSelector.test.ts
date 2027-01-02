@@ -48,6 +48,13 @@ async function openMenu() {
 }
 
 describe('CanvasModeSelector', () => {
+  it('sends an explicit Hand choice when the canvas is temporarily read-only', async () => {
+    useCanvasStore().canvas = fromPartial({ read_only: true })
+    const { user } = await openMenu()
+    await user.click(screen.getByRole('menuitemradio', { name: 'Hand' }))
+    expect(useCommandStore().execute).toHaveBeenCalledWith('Comfy.Canvas.Lock')
+  })
+
   it.for([
     { event: 'resize', target: window },
     { event: 'scroll', target: document },

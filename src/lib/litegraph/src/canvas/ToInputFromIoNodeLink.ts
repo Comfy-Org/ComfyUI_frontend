@@ -25,7 +25,9 @@ import type { RenderLink } from './RenderLink'
 
 export class ToInputFromIoNodeLink implements RenderLink {
   readonly toType = 'input'
-  readonly fromSlotIndex: SlotIndex
+  get fromSlotIndex(): SlotIndex {
+    return this.node.slots.indexOf(this.fromSlot)
+  }
   readonly fromPos: Point
   fromDirection: LinkDirection = LinkDirection.RIGHT
   readonly existingLink?: LLink
@@ -49,7 +51,6 @@ export class ToInputFromIoNodeLink implements RenderLink {
       )
     }
 
-    this.fromSlotIndex = outputIndex
     this.fromPos = fromReroute ? fromReroute.pos : fromSlot.pos
     this.existingLink = existingLink
     this.disconnectOnDrop = true

@@ -34,6 +34,10 @@ import type {
 
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import {
+  bindLinkDrag,
+  canStartLinkDrag,
+} from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
@@ -173,7 +177,7 @@ export abstract class SubgraphIONodeBase<
     e: CanvasPointerEvent,
     pointer: CanvasPointer,
     linkConnector: LinkConnector,
-  ): void {
+  ): 'blocked' | void {
     const slot = this.getSlotInPosition(e.canvasX, e.canvasY)
     if (!slot || e.button !== 0) return
 
@@ -185,9 +189,13 @@ export abstract class SubgraphIONodeBase<
       }
       return
     }
-    pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
-    pointer.onDragEnd = (eUp) => linkConnector.dropLinks(this.subgraph, eUp)
-    pointer.finally = () => linkConnector.reset(true)
+    if (!canStartLinkDrag(linkConnector)) return 'blocked'
+    pointer.onDragStart = () => {
+      if (!linkConnector.isConnecting) this.dragNewLink(linkConnector, slot)
+    }
+    bindLinkDrag(pointer, linkConnector, (eUp) =>
+      linkConnector.dropLinks(this.subgraph, eUp),
+    )
   }
 
   // #region Hoverable

@@ -169,6 +169,265 @@ describe('LGraphCanvas link drag auto-pan', () => {
     )
   })
 
+  it.for([false, true])(
+    'ends Space panning on blur and restores read_only=%s without a keyup',
+    (readOnly) => {
+      dragLinkTo(300, 300)
+      canvas.read_only = readOnly
+      space('keydown')
+      expect(canvas.dragging_canvas).toBe(true)
+
+      window.dispatchEvent(new Event('blur'))
+      const offset = [...canvas.ds.offset]
+      canvas.processMouseMove(
+        new PointerEvent('pointermove', {
+          buttons: 0,
+          clientX: 350,
+          clientY: 320,
+          isPrimary: true,
+        }),
+      )
+
+      expect([...canvas.ds.offset]).toEqual(offset)
+      expect(canvas.dragging_canvas).toBe(false)
+      expect(canvas.read_only).toBe(readOnly)
+      expect(canvas.linkConnector.isConnecting).toBe(false)
+    },
+  )
+
+  it.for([false, true])(
+    'restores read_only=%s when the initiating pointer cancels before blur',
+    (readOnly) => {
+      dragLinkTo(300, 300)
+      canvas.read_only = readOnly
+      space('keydown')
+      expect(canvas.dragging_canvas).toBe(true)
+      canvas.processMouseCancel(
+        new PointerEvent('pointercancel', { isPrimary: true }),
+      )
+      window.dispatchEvent(new Event('blur'))
+
+      expect(canvas.linkConnector.isConnecting).toBe(false)
+      expect(canvas.read_only).toBe(readOnly)
+      expect(canvas.dragging_canvas).toBe(false)
+    },
+  )
+
+  it('ignores Space auto-repeat after pointer cancellation until a fresh press', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.processMouseCancel(
+      new PointerEvent('pointercancel', { isPrimary: true }),
+    )
+    expect(canvas.read_only).toBe(false)
+
+    const repeat = new KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      cancelable: true,
+    })
+    canvas.processKey(repeat)
+    window.dispatchEvent(new Event('blur'))
+    expect(repeat.defaultPrevented).toBe(true)
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.dragging_canvas).toBe(false)
+
+    space('keydown')
+    expect(canvas.read_only).toBe(true)
+    space('keyup')
+    expect(canvas.read_only).toBe(false)
+  })
+
+  it.for(['pointerup', 'pointercancel'] as const)(
+    'keeps blur cleanup on the original link press after a second primary pointer sends %s',
+    (end) => {
+      dragLinkTo(300, 300)
+      space('keydown')
+      const pen = {
+        pointerType: 'pen',
+        pointerId: 2,
+        isPrimary: true,
+        clientX: 350,
+        clientY: 320,
+      }
+      canvas.processMouseDown(
+        new PointerEvent('pointerdown', { ...pen, buttons: 1 }),
+      )
+      canvas.processMouseMove(
+        new PointerEvent('pointermove', { ...pen, buttons: 1 }),
+      )
+      expect([...canvas.mouse]).toEqual([300, 300])
+      const finish = {
+        pointerup: () =>
+          canvas.processMouseUp(new PointerEvent('pointerup', pen)),
+        pointercancel: () =>
+          canvas.processMouseCancel(new PointerEvent('pointercancel', pen)),
+      }
+      finish[end]()
+      expect(canvas.linkConnector.isConnecting).toBe(true)
+      window.dispatchEvent(new Event('blur'))
+      expect(canvas.read_only).toBe(false)
+      expect(canvas.dragging_canvas).toBe(false)
+      expect(canvas.linkConnector.isConnecting).toBe(false)
+    },
+  )
+
+  function startZoom() {
+    canvas.dragZoomEnabled = true
+    canvas.processMouseDown(
+      new PointerEvent('pointerdown', {
+        buttons: 1,
+        ctrlKey: true,
+        shiftKey: true,
+      }),
+    )
+  }
+
+  it.for(['keyup', 'blur'] as const)(
+    'keeps an explicit unlock after repeated Space keydown and %s',
+    (end) => {
+      dragLinkTo(300, 300)
+      space('keydown')
+      canvas.read_only = false
+      space('keydown')
+
+      const finish = {
+        keyup: () => space('keyup'),
+        blur: () => window.dispatchEvent(new Event('blur')),
+      }
+      finish[end]()
+      expect(canvas.read_only).toBe(false)
+    },
+  )
+
+  it.for(['Space', 'zoom'] as const)(
+    'restores editing when %s ends first during a Space-panned link drag',
+    (first) => {
+      dragLinkTo(300, 300)
+      space('keydown')
+      startZoom()
+
+      const endZoom = () =>
+        canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
+      const endSpace = () => space('keyup')
+      const [endFirst, endLast] = {
+        Space: [endSpace, endZoom],
+        zoom: [endZoom, endSpace],
+      }[first]
+      endFirst()
+      expect(canvas.read_only).toBe(true)
+      endLast()
+      expect(canvas.read_only).toBe(false)
+    },
+  )
+
+  it('still ends Space panning on window blur after a vetoed Escape', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.linkConnector.events.addEventListener(
+      'reset',
+      (e) => e.preventDefault(),
+      { once: true },
+    )
+    canvas.processKey(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(canvas.linkConnector.isConnecting).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.dragging_canvas).toBe(false)
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+  })
+
+  it('keeps the link pan active when an element loses focus', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    document.body.dispatchEvent(new FocusEvent('blur'))
+    expect(canvas.dragging_canvas).toBe(true)
+    expect(canvas.read_only).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.read_only).toBe(false)
+  })
+
+  it('leaves an ordinary Space pan alone after the link press finishes', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.pointer.reset()
+    canvas.processMouseDown(
+      new PointerEvent('pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientX: 400,
+        clientY: 300,
+        isPrimary: true,
+      }),
+    )
+    expect(canvas.dragging_canvas).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.dragging_canvas).toBe(true)
+    expect(canvas.read_only).toBe(true)
+    space('keyup')
+  })
+
+  it('restores editing after a Space-panned link drag loses focus during zoom', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    startZoom()
+    window.dispatchEvent(new Event('blur'))
+
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+  })
+
+  it('keeps a lock toggled during a Space-panned link drag after blur', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.editing.toggle()
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+    expect(canvas.read_only).toBe(true)
+  })
+
+  it('preserves a canvas lock applied during a Space-panned link drag', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.read_only = true
+    window.dispatchEvent(new Event('blur'))
+    space('keyup')
+
+    expect(canvas.read_only).toBe(true)
+    expect(canvas.dragging_canvas).toBe(false)
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+  })
+
+  it('cancels the link and stops auto-pan when the window loses focus', () => {
+    dragLinkTo(5, 300)
+    expect(canvas.linkConnector.isConnecting).toBe(true)
+
+    window.dispatchEvent(new Event('blur'))
+    const offset = [...canvas.ds.offset]
+    vi.advanceTimersByTime(16)
+
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+    expect([...canvas.ds.offset]).toEqual(offset)
+  })
+
+  it('leaves a subsequent canvas press alone after a link drag ends', () => {
+    dragLinkTo(5, 300)
+    canvas.pointer.reset()
+    canvas.processMouseDown(
+      new PointerEvent('pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientX: 400,
+        clientY: 300,
+        isPrimary: true,
+      }),
+    )
+
+    window.dispatchEvent(new Event('blur'))
+
+    expect(canvas.pointer.isDown).toBe(true)
+  })
+
   it('pans the viewport when pointer is near edge', () => {
     dragLinkTo(5, 300)
 

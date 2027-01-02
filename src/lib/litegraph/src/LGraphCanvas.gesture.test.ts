@@ -588,6 +588,132 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
+    it('ends Space pan when Space precedes the first link movement', () => {
+      a.addOutput('value', 'number')
+      a.updateArea()
+      const [x, y] = a.getOutputPos(0)
+      gesture.press([x, y])
+      canvas.processKey(keyEvent('keydown', ' '))
+      gesture.move(EMPTY)
+      expect(canvas.linkConnector.isConnecting).toBe(true)
+      window.dispatchEvent(new Event('blur'))
+      expect(canvas.dragging_canvas).toBe(false)
+      expect(canvas.read_only).toBe(false)
+    })
+
+    it('preserves a pending canvas drop when a second slot press loses focus', () => {
+      a.addOutput('value', 'number')
+      a.updateArea()
+      const [x, y] = a.getOutputPos(0)
+      const connector = canvas.linkConnector
+      connector.events.addEventListener(
+        'dropped-on-canvas',
+        (event) => {
+          event.preventDefault()
+          connector.events.addEventListener(
+            'reset',
+            (reset) => reset.preventDefault(),
+            { once: true },
+          )
+        },
+        { once: true },
+      )
+      gesture.press([x, y])
+      gesture.move(EMPTY)
+      gesture.release(EMPTY)
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+
+      gesture.press([x, y])
+      window.dispatchEvent(new Event('blur'))
+
+      expect(connector.renderLinks.at(0)).toBe(pending)
+    })
+
+    it('does not complete a pending link when dragging a different output to an input', () => {
+      const original = a.addOutput('original', 'number')
+      a.addOutput('other', 'number')
+      b.addInput('target', 'number')
+      a.updateArea()
+      b.updateArea()
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, original)
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+
+      const target = b.getInputPos(0)
+      gesture.press(a.getOutputPos(1))
+      gesture.move(target)
+      gesture.release(target)
+
+      expect(graph.links.size).toBe(0)
+      expect(connector.renderLinks.at(0)).toBe(pending)
+    })
+
+    it.for(['node', 'slot'] as const)(
+      'releases a pending link when its source %s disappears during a press',
+      (removed) => {
+        const original = a.addOutput('original', 'number')
+        b.addOutput('other', 'number')
+        a.updateArea()
+        b.updateArea()
+        const connector = canvas.linkConnector
+        connector.dragNewFromOutput(graph, a, original)
+        const other = b.getOutputPos(0)
+        gesture.press(other)
+        const remove = {
+          node: () => graph.remove(a),
+          slot: () => a.removeOutput(0),
+        }
+        remove[removed]()
+        window.dispatchEvent(new Event('blur'))
+        expect(connector.isConnecting).toBe(false)
+
+        gesture.press(other)
+        gesture.move(EMPTY)
+        expect(connector.renderLinks.at(0)?.node).toBe(b)
+        window.dispatchEvent(new Event('blur'))
+      },
+    )
+
+    it('keeps a pending output when an earlier slot is removed during a press', () => {
+      a.addOutput('earlier', 'number')
+      const original = a.addOutput('original', 'number')
+      b.addOutput('other', 'number')
+      a.updateArea()
+      b.updateArea()
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, original)
+      gesture.press(b.getOutputPos(0))
+      a.removeOutput(0)
+      window.dispatchEvent(new Event('blur'))
+
+      expect(a.outputs[0]).toBe(original)
+      expect(connector.renderLinks.at(0)?.fromSlot).toBe(original)
+      b.addInput('target', 'number')
+      const link = a.connect(0, b, 0)
+      assert.exists(link)
+      const reroute = graph.createReroute([220, 120], link)
+      assert.exists(reroute)
+      expect(connector.isRerouteValidDrop(reroute)).toBe(false)
+      expect(connector.renderLinks.at(0)?.fromSlotIndex).toBe(0)
+    })
+
+    it('starts a fresh drag if the pending source was removed before the press', () => {
+      const original = a.addOutput('original', 'number')
+      b.addOutput('other', 'number')
+      a.updateArea()
+      b.updateArea()
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, original)
+      graph.remove(a)
+
+      gesture.press(b.getOutputPos(0))
+      gesture.move(EMPTY)
+      expect(connector.renderLinks.at(0)?.node).toBe(b)
+      window.dispatchEvent(new Event('blur'))
+    })
+
     it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()
@@ -888,6 +1014,26 @@ describe('LGraphCanvas pointer gestures', () => {
       },
     )
 
+    it('keeps output links when a second pointer tries to break them before drag start', () => {
+      const links = connectTwoOutputLinks()
+      const [x, y] = a.getOutputPos(0)
+      gesture.press([x, y])
+      canvas.processMouseDown(
+        new PointerEvent('pointerdown', {
+          pointerId: 2,
+          isPrimary: false,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: y,
+          ctrlKey: true,
+          altKey: true,
+        }),
+      )
+      window.dispatchEvent(new Event('blur'))
+      expect([...graph.links.keys()]).toEqual(links)
+    })
+
     it('dragging from an output selects no links', () => {
       connectTwoOutputLinks()
 
@@ -974,6 +1120,18 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(log).toEqual([])
       expect(canvas.ds.offset).toEqual(FAR)
       expect(canvas.dragging_canvas).toBe(false)
+    })
+
+    it('leaves a pending connection intact on a shift press and blur', () => {
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, a.outputs[0])
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+
+      gesture.press(LINK_CENTER, { shiftKey: true })
+      window.dispatchEvent(new Event('blur'))
+
+      expect(connector.renderLinks.at(0)).toBe(pending)
     })
 
     it('starts a modified link drag when links are hidden', () => {
