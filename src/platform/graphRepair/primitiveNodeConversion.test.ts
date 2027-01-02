@@ -1,9 +1,10 @@
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets } from '@/scripts/widgets'
 
@@ -104,6 +105,82 @@ function legacyPrimitive(
 }
 
 describe('planPrimitiveNodeConversion', () => {
+  it('uses a compatible PrimitiveInt without creating an unused SeedNode', () => {
+    const { graph, primitive } = legacyPrimitive(
+      'INT',
+      17,
+      { min: 0, max: 100, step2: 1 },
+      'fixed',
+    )
+    LiteGraph.registerNodeType(
+      'SeedNode',
+      class extends LGraphNode {
+        override onNodeCreated() {
+          throw new Error('Unused SeedNode creation failed')
+        }
+      },
+    )
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+    expect(plan.skipped).toEqual([])
+    expect(plan.convertible[0].rewrite.nodes[0].type).toBe('PrimitiveInt')
+  })
+
+  it.for([
+    { fallbackWidget: 'number', converted: ['SeedNode'], reasons: [] },
+    { fallbackWidget: 'text', converted: [], reasons: ['rounding'] },
+  ] as const)(
+    'preserves candidate preference with a $fallbackWidget fallback',
+    ({ fallbackWidget, converted, reasons }) => {
+      const { graph, primitive } = legacyPrimitive(
+        'INT',
+        17,
+        { min: 0, max: 100, step2: 1 },
+        'fixed',
+      )
+      registerCoreNode('PrimitiveInt', (node) => {
+        node.addOutput('INT', 'INT')
+        node.addWidget('number', 'value', 0, () => {}, { round: 1 })
+      })
+      registerCoreNode('SeedNode', (node) => {
+        node.addOutput('INT', 'INT')
+        node.addWidget(fallbackWidget, 'seed', 0, () => {})
+      })
+
+      const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+      expect(
+        plan.convertible.map(({ rewrite }) => rewrite.nodes[0].type),
+      ).toEqual(converted)
+      expect(plan.skipped.map(({ reason }) => reason)).toEqual(reasons)
+    },
+  )
+
+  it('leaves a Primitive with a floating output reroute unchanged', () => {
+    const { graph, primitive } = legacyPrimitive(
+      'INT',
+      37,
+      { min: 1, max: 99, step2: 1 },
+      'fixed',
+    )
+    const target = new LGraphNode('Floating target')
+    target.addInput('value', 'INT')
+    graph.add(target)
+    const link = primitive.connect(0, target, 0)
+    assert.exists(link)
+    graph.createReroute([120, 80], link)
+    target.disconnectInput(0, true)
+    const before = graph.serialize()
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+    const converted = convertPrimitiveNodes(graph, plan.convertible)
+
+    expect(plan.skipped).toEqual([{ node: primitive, reason: 'floatingLink' }])
+    expect(converted).toEqual([])
+    expect(graph.serialize()).toEqual(before)
+  })
+
   it('copies the downstream range into the core primitive limits', () => {
     const { graph, primitive } = legacyPrimitive(
       'INT',
@@ -131,10 +208,58 @@ describe('planPrimitiveNodeConversion', () => {
     const plan = planPrimitiveNodeConversion(graph, [primitive])
 
     expect(plan.skipped).toEqual([])
-    expect(plan.convertible[0]).toMatchObject({
-      replacement: { new_node_id: 'PrimitiveInt' },
+    const [converted] = convertPrimitiveNodes(graph, plan.convertible)
+    expect(converted).toMatchObject({
+      type: 'PrimitiveInt',
       properties: { min: 1, max: 10000, step: 1 },
     })
+  })
+
+  it('keeps identity, outgoing links and custom properties while retiring legacy metadata', () => {
+    const { graph, primitive } = legacyPrimitive(
+      'INT',
+      37,
+      { min: 1, max: 99, step2: 1 },
+      'fixed',
+    )
+    primitive.properties = {
+      'Run widget replace on values': false,
+      'Node name for S&R': 'PrimitiveNode',
+      custom: 'kept',
+      cnr_id: 'legacy-pack',
+      aux_id: 'legacy-source',
+      ver: 'old',
+    }
+    const [link] = outputLinks(graph, primitive.id, 0)
+    const otherSource = new LGraphNode('Other source')
+    otherSource.addOutput('INT', 'INT')
+    const otherTarget = new LGraphNode('Other target')
+    otherTarget.addInput('value', 'INT')
+    graph.add(otherSource)
+    graph.add(otherTarget)
+    otherSource.connect(0, otherTarget, 0)
+    const before = graph.serialize().links
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+    expect(graph.getNodeById(primitive.id)).toBe(primitive)
+
+    const [converted] = convertPrimitiveNodes(graph, plan.convertible)
+
+    expect(converted.id).toBe(primitive.id)
+    expect(converted).not.toBe(primitive)
+    expect(primitive.graph).toBeNull()
+    expect(outputLinks(graph, converted.id, 0)[0]).toBe(link)
+    expect(graph.serialize().links).toEqual(before)
+    expect(converted.widgets?.[0].value).toBe(37)
+    expect(converted.properties).toMatchObject({
+      custom: 'kept',
+      'Node name for S&R': 'PrimitiveInt',
+    })
+    expect(converted.properties).not.toHaveProperty(
+      'Run widget replace on values',
+    )
+    expect(converted.properties).not.toHaveProperty('cnr_id')
+    expect(converted.properties).not.toHaveProperty('aux_id')
+    expect(converted.properties).not.toHaveProperty('ver')
   })
 
   it.for([

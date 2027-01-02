@@ -58,6 +58,10 @@ vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
 
+import {
+  commitNodeReplacement,
+  prepareNodeReplacement,
+} from '@/core/graph/nodeShell/nodeShellLifecycle'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { app } from '@/scripts/app'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
@@ -344,6 +348,48 @@ function registerStringFixture(type: string, module: string, widget: string) {
 }
 
 describe('useNodeReplacement', () => {
+  it('prepares without changing the live graph and refuses a detached source at commit', () => {
+    const graph = createReplacementGraph()
+    const source = addSlottedNode(graph, 'Source', [], ['image'])
+    const placeholder = addSlottedNode(graph, 'OldNode', ['image'])
+    source.connect(0, placeholder, 0)
+    markPlaceholder(placeholder)
+    const newNode = createSlottedNode('NewNode', ['image'])
+    newNode.onAdded = vi.fn()
+    const before = graph.serialize()
+
+    const prepared = prepareNodeReplacement(placeholder, newNode)
+
+    assert.exists(prepared)
+    expect(prepared.newNode).toBe(newNode)
+    expect(graph.serialize()).toEqual(before)
+    expect(graph.getNodeById(placeholder.id)).toBe(placeholder)
+    expect(transferReplacementOwnership).not.toHaveBeenCalled()
+    expect(newNode.onAdded).not.toHaveBeenCalled()
+
+    const competing = prepareNodeReplacement(
+      placeholder,
+      createSlottedNode('NewNode', ['image']),
+    )
+    assert.exists(competing)
+    competing.newNode.properties.finalValue = 42
+    const description = {
+      editorOnly: true,
+      assignedWidgets: [],
+      outputSources: [],
+      topologyPlan: { updates: [], removals: [] },
+    }
+    expect(commitNodeReplacement(competing, description)).toBe(true)
+    expect(graph.getNodeById(placeholder.id)?.properties.finalValue).toBe(42)
+    const afterReplacement = graph.serialize()
+    vi.mocked(transferReplacementOwnership).mockClear()
+
+    expect(commitNodeReplacement(prepared, description)).toBe(false)
+    expect(graph.serialize()).toEqual(afterReplacement)
+    expect(transferReplacementOwnership).not.toHaveBeenCalled()
+    expect(newNode.onAdded).not.toHaveBeenCalled()
+  })
+
   it.for([
     { readOnly: false, type: 'PrimitiveString', widget: 'value' },
     { readOnly: true, type: 'JWString', widget: 'text' },
@@ -390,6 +436,48 @@ describe('useNodeReplacement', () => {
       expect(inputLink(graph, consumer.id, 0)).toBe(link)
     },
   )
+
+  it('preserves shell properties and mapped widgets from the same serialization', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const SourceNode = registerStringFixture(
+      'JWString',
+      'custom_nodes.comfyui-various',
+      'text',
+    )
+    const TargetNode = registerStringFixture(
+      'PrimitiveString',
+      'comfy_extras.nodes_primitive',
+      'value',
+    )
+    const graph = createReplacementGraph()
+    const previousCanvas = app.canvas
+    Object.assign(app, {
+      canvas: { graph, state: { readOnly: false }, selectedItems: new Set() },
+    })
+    onTestFinished(() => {
+      Object.assign(app, { canvas: previousCanvas })
+    })
+    const source = new SourceNode()
+    graph.add(source)
+    let revision = 0
+    source.onSerialize = (serialized) => {
+      revision += 1
+      serialized.title = `Revision ${revision}`
+      serialized.properties = { snapshotTitle: serialized.title }
+      serialized.widgets_values_named = { text: serialized.title }
+    }
+    vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+    useNodeReplacement().replaceInstalledNodes([source])
+
+    const saved = graph.getNodeById(source.id)?.serialize()
+    assert.exists(saved)
+    expect(saved.title).toMatch(/^Revision \d+$/)
+    expect(saved).toMatchObject({
+      properties: { snapshotTitle: saved.title },
+      widgets_values_named: { value: saved.title },
+    })
+  })
 
   it('replaces two eligible installed nodes and leaves an ineligible node alone', () => {
     useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
@@ -539,6 +627,7 @@ describe('useNodeReplacement', () => {
       showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode()
+      newNode.type = 'Replacement'
       newNode.properties = {
         precision: 'fp32',
         device: 'auto',
@@ -679,20 +768,26 @@ describe('useNodeReplacement', () => {
         graph,
         'ResizeImagesByLongerEdge',
         [],
-        ['unmapped', 'IMAGE'],
+        ['unmapped', 'IMAGE', 'unconnected'],
       )
       const target = addSlottedNode(graph, 'Target', ['image'])
       const link = createTestLink(graph, placeholder, 1, target, 0)
       markPlaceholder(placeholder)
-      const [unmappedKey, imageKey] = outputKeys(graph, placeholder)
+      const [unmappedKey, imageKey, unconnectedKey] = outputKeys(
+        graph,
+        placeholder,
+      )
       useOutputNameStore().set(unmappedKey, [{ name: 'lost', label: 'lost' }])
       useOutputNameStore().set(imageKey, [
         { name: 'picture', label: 'picture' },
       ])
+      useOutputNameStore().set(unconnectedKey, [
+        { name: 'saved', label: 'saved' },
+      ])
       const newNode = createSlottedNode(
         'ImageScaleToMaxDimension',
         ['image'],
-        ['IMAGE'],
+        ['IMAGE', 'unconnected'],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -707,7 +802,10 @@ describe('useNodeReplacement', () => {
             { new_id: 'largest_size', old_id: 'longer_edge' },
             { new_id: 'upscale_method', set_value: 'lanczos' },
           ],
-          output_mapping: [{ new_idx: 0, old_idx: 1 }],
+          output_mapping: [
+            { new_idx: 0, old_idx: 1 },
+            { new_idx: 1, old_idx: 2 },
+          ],
         }),
       ])
 
@@ -717,6 +815,7 @@ describe('useNodeReplacement', () => {
       expect(outputLinks(graph, newNode.id, 0)).toEqual([link])
       expect(newNode.serialize().properties?.outputNames).toEqual({
         [newNode.outputs[0].name]: [{ name: 'picture', label: 'picture' }],
+        [newNode.outputs[1].name]: [{ name: 'saved', label: 'saved' }],
       })
     })
 
@@ -2569,6 +2668,7 @@ describe('useNodeReplacement', () => {
         { name: 'unused', link: null },
         { name: 'new_input', link: null },
       ])
+      newNode.type = 'NewNode'
       const notificationError = new Error('input notification failed')
       newNode.onConnectionsChange = vi.fn(() => {
         throw notificationError

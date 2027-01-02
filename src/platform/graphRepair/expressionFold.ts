@@ -7,9 +7,10 @@ import type { LLink } from '@/lib/litegraph/src/LLink'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { rewriteBlocker } from '@/platform/graphRepair/graphRewrite'
 import type {
+  ExistingInput,
   GraphRewrite,
   RewriteBlocker,
-  RewiredLink,
+  RewriteNode,
 } from '@/platform/graphRepair/graphRewrite'
 import { isInstalledFrom } from '@/platform/graphRepair/packIdentity'
 
@@ -70,13 +71,17 @@ interface Refusal {
 }
 type Folded = { ok: true; text: string } | Refusal
 
+type Inspection =
+  | { kind: 'unmatched' }
+  | { kind: 'refused'; reason: ExpressionFoldSkipReason }
+  | { kind: 'foldable'; template: ExpressionTemplate }
+
 interface Fold {
   region: Set<LGraphNode>
   names: Map<string, string>
-  inputs: RewiredLink[]
+  inputs: { from: ExistingInput; input: string | null }[]
 }
 
-const foldedKey = 'folded'
 const placeholder = /\{(\w+)\}/
 
 function written(text: string): Folded {
@@ -121,40 +126,29 @@ function feedsItself(graph: LGraph, members: ReadonlySet<LGraphNode>): boolean {
 
 function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   const { target, templates } = rule
+  const inspections = new Map<LGraphNode, Inspection>()
 
-  function covers(node: LGraphNode): boolean {
-    if (!Object.hasOwn(templates, node.type)) return false
-    const { packs } = templates[node.type]
-    return packs === undefined || isInstalledFrom(node, packs)
-  }
-
-  function templateOrReason(
-    node: LGraphNode,
-  ): ExpressionTemplate | ExpressionFoldSkipReason {
-    const { template } = templates[node.type]
-    return typeof template === 'function' ? template(node) : template
-  }
-
-  function templateOf(node: LGraphNode): ExpressionTemplate | undefined {
-    if (!covers(node)) return undefined
-    const template = templateOrReason(node)
-    return typeof template === 'string' ? undefined : template
-  }
-
-  function skipReasonOf(
-    node: LGraphNode,
-  ): ExpressionFoldSkipReason | undefined {
+  function inspect(node: LGraphNode): Inspection {
+    if (!Object.hasOwn(templates, node.type)) return { kind: 'unmatched' }
+    const { packs, template } = templates[node.type]
+    if (packs !== undefined && !isInstalledFrom(node, packs))
+      return { kind: 'unmatched' }
     const reason = rewriteBlocker(graph, node)
-    if (reason) return reason
-    const template = templateOrReason(node)
-    if (typeof template === 'string') return template
+    if (reason) return { kind: 'refused', reason }
+    const resolved = typeof template === 'function' ? template(node) : template
+    if (typeof resolved === 'string')
+      return { kind: 'refused', reason: resolved }
     if (target.minInputs > 0 && !inputLinks(graph, node).length)
-      return 'noLinkedInput'
-    return undefined
+      return { kind: 'refused', reason: 'noLinkedInput' }
+    return { kind: 'foldable', template: resolved }
   }
 
-  function foldableTemplate(node: LGraphNode): ExpressionTemplate | undefined {
-    return covers(node) && !skipReasonOf(node) ? templateOf(node) : undefined
+  function resolve(node: LGraphNode): Inspection {
+    const known = inspections.get(node)
+    if (known) return known
+    const inspection = inspect(node)
+    inspections.set(node, inspection)
+    return inspection
   }
 
   function soleReader(node: LGraphNode): LGraphNode | undefined {
@@ -162,10 +156,11 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     if (links.length !== 1) return undefined
     const [link] = links
     const reader = graph.getNodeById(link.target_id)
-    const template = reader && foldableTemplate(reader)
-    if (!template) return undefined
+    if (!reader) return undefined
+    const inspection = resolve(reader)
+    if (inspection.kind !== 'foldable') return undefined
     const input = reader.inputs[link.target_slot]?.name
-    const reads = templateInputs(template.expression).filter(
+    const reads = templateInputs(inspection.template.expression).filter(
       (name) => name === input,
     )
     return reads.length === 1 ? reader : undefined
@@ -190,18 +185,18 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     return graph.getNodeById(link.origin_id)?.outputs[link.origin_slot]?.type
   }
 
-  function variableFor(link: LLink, fold: Fold): Folded {
+  function variableFor(link: LLink, from: ExistingInput, fold: Fold): Folded {
     if (!target.accepts(sourceType(link))) return refused('unsupportedSource')
     const source = `${link.origin_id}:${link.origin_slot}`
     const known = fold.names.get(source)
-    if (known !== undefined) return written(target.variable(known))
-    const name = target.variables.at(fold.names.size)
+    const name = known ?? target.variables.at(fold.names.size)
     if (name === undefined) return refused('tooManyInputs')
+    if (!fold.inputs.some((input) => input.from.slot === from.slot))
+      fold.inputs.push({
+        from,
+        input: known === undefined ? `${target.inputGroup}.${name}` : null,
+      })
     fold.names.set(source, name)
-    fold.inputs.push({
-      link,
-      target: { key: foldedKey, input: `${target.inputGroup}.${name}` },
-    })
     return written(target.variable(name))
   }
 
@@ -218,11 +213,13 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     const link = slot === -1 ? undefined : inputLink(graph, node.id, slot)
     if (!link) return literalFor(node, name, slot)
     const origin = graph.getNodeById(link.origin_id)
-    if (origin && fold.region.has(origin)) return refused('cycle')
-    const template = origin && foldableTemplate(origin)
-    return template && soleReader(origin) === node
-      ? foldNode(origin, template, fold)
-      : variableFor(link, fold)
+    if (origin) {
+      if (fold.region.has(origin)) return refused('cycle')
+      const inspection = resolve(origin)
+      if (inspection.kind === 'foldable' && soleReader(origin) === node)
+        return foldNode(origin, inspection.template, fold)
+    }
+    return variableFor(link, { node, slot: node.inputs[slot] }, fold)
   }
 
   function foldNode(
@@ -250,57 +247,51 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   function rewriteFrom(
     root: LGraphNode,
   ): { ok: true; rewrite: GraphRewrite } | (Refusal & { chain: LGraphNode[] }) {
-    const template = foldableTemplate(root)
-    if (!template)
+    const inspection = resolve(root)
+    if (inspection.kind !== 'foldable')
       return { ok: false, reason: 'unsupportedOperation', chain: [root] }
+    const { template } = inspection
     const fold: Fold = { region: new Set(), names: new Map(), inputs: [] }
     const folded = foldNode(root, template, fold)
     const chain = [...fold.region]
     if (!folded.ok) return { ...folded, chain }
     if (feedsItself(graph, fold.region))
       return { ok: false, reason: 'cycle', chain }
-    if (fold.inputs.length < target.minInputs)
+    if (fold.names.size < target.minInputs)
       return { ok: false, reason: 'noLinkedInput', chain }
+    const replacement: RewriteNode = {
+      type: target.type,
+      pos: [root.pos[0], root.pos[1]],
+      widgets: { [target.expressionWidget]: folded.text },
+    }
     return {
       ok: true,
       rewrite: {
         remove: chain,
-        add: [
-          {
-            key: foldedKey,
-            type: target.type,
-            pos: [root.pos[0], root.pos[1]],
-            widgets: { [target.expressionWidget]: folded.text },
-          },
-        ],
-        connect: [],
-        rewire: [
-          ...fold.inputs,
-          ...allOutputLinks(graph, root).map((link) => ({
-            link,
-            origin: { key: foldedKey, output: template.output },
-          })),
-        ],
+        nodes: [replacement],
+        inputs: fold.inputs.map(({ from, input }) => ({
+          from,
+          to: input === null ? null : { node: replacement, input },
+        })),
+        outputs: root.outputs.map((slot) => ({
+          from: { node: root, slot },
+          to: { node: replacement, output: template.output },
+        })),
       },
     }
   }
 
-  return { covers, skipReasonOf, rootOf, rewriteFrom }
+  return { resolve, rootOf, rewriteFrom }
 }
 
 function inputSources(graph: LGraph, rewrite: GraphRewrite): LGraphNode[] {
-  return rewrite.rewire.flatMap((rewired) =>
-    'target' in rewired
-      ? (graph.getNodeById(rewired.link.origin_id) ?? [])
-      : [],
-  )
+  return (rewrite.inputs ?? []).flatMap(({ from }) => {
+    const slot = from.node.inputs.indexOf(from.slot)
+    const link = inputLink(graph, from.node.id, slot)
+    return link ? (graph.getNodeById(link.origin_id) ?? []) : []
+  })
 }
 
-/**
- * Plans one rewrite per chain of the rule's nodes reachable from `nodes`: each chain, or node on its own,
- * becomes a single target node whose expression combines it. A rewrite comes after the rewrites that feed it.
- * Lists every node it leaves unchanged, with the reason. A node in a loop of links is one of them.
- */
 export function planExpressionFold(
   graph: LGraph,
   nodes: Iterable<LGraphNode>,
@@ -310,9 +301,11 @@ export function planExpressionFold(
   const plan: ExpressionFoldPlan = { rewrites: [], skipped: [] }
   const roots = new Set<LGraphNode>()
   for (const node of nodes) {
-    if (node.graph !== graph || !folder.covers(node)) continue
-    const reason = folder.skipReasonOf(node)
-    if (reason) plan.skipped.push({ node, reason })
+    if (node.graph !== graph) continue
+    const inspection = folder.resolve(node)
+    if (inspection.kind === 'unmatched') continue
+    if (inspection.kind === 'refused')
+      plan.skipped.push({ node, reason: inspection.reason })
     else roots.add(folder.rootOf(node))
   }
   const settled = new Set<LGraphNode>()

@@ -7,18 +7,10 @@ import type {
   UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-/**
- * Load3D Service - provides access to Load3D instances
- *
- * This service uses lazy imports to avoid pulling THREE.js into the main bundle.
- * The nodeToLoad3dMap is accessed lazily - it will only be available after
- * the load3d extension has been loaded.
- */
 import { toRaw } from 'vue'
 
 import {
-  cacheNodeToLoad3dMap,
-  getNodeToLoad3dMapSync,
+  nodeToLoad3dMap,
   removeLoad3d,
 } from '@/extensions/core/load3d/load3dInstances'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -70,15 +62,6 @@ type UseLoad3dViewerFn = (node?: LGraphNode) => {
 // Cache for lazy-loaded modules
 let cachedUseLoad3dViewer: UseLoad3dViewerFn | null = null
 
-// Async loader for nodeToLoad3dMap - also caches for sync access
-async function loadNodeToLoad3dMap(): Promise<Map<LGraphNode, Load3d>> {
-  const cached = getNodeToLoad3dMapSync()
-  if (cached) return cached
-  const module = await import('@/extensions/core/load3d/composables/useLoad3d')
-  cacheNodeToLoad3dMap(module.nodeToLoad3dMap)
-  return module.nodeToLoad3dMap
-}
-
 async function loadUseLoad3dViewer() {
   if (!cachedUseLoad3dViewer) {
     const module =
@@ -107,30 +90,13 @@ class Load3dService {
     return Load3dService.instance
   }
 
-  /**
-   * Get Load3d instance for a node (synchronous).
-   * Returns null if the load3d module hasn't been loaded yet.
-   */
   getLoad3d(node: LGraphNode): Load3d | null {
     const rawNode = toRaw(node)
-    const map = getNodeToLoad3dMapSync()
-    if (!map) return null
-    return map.get(rawNode) || null
-  }
-
-  /**
-   * Get Load3d instance for a node (async, loads module if needed).
-   */
-  async getLoad3dAsync(node: LGraphNode): Promise<Load3d | null> {
-    const rawNode = toRaw(node)
-    const map = await loadNodeToLoad3dMap()
-    return map.get(rawNode) || null
+    return nodeToLoad3dMap.get(rawNode) ?? null
   }
 
   clear() {
-    const map = getNodeToLoad3dMapSync()
-    if (!map) return
-    for (const [node] of map) {
+    for (const [node] of nodeToLoad3dMap) {
       removeLoad3d(node)
     }
   }
