@@ -19,15 +19,19 @@ function makeDistFixture(files: Record<string, string>) {
 }
 
 describe('scanDistDirectory', () => {
-  it('passes on a clean OSS build directory', () => {
-    const dir = makeDistFixture({
-      'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
-      'assets/app-123.js': 'export const ok = true;',
-      'assets/inter.woff2': 'font-bytes',
-    })
+  it.for(['Tr1psYFt', 'SyFt-abc', 'abc-SyFt'])(
+    'passes on a clean OSS build with chunk hash %s',
+    (hash) => {
+      const dir = makeDistFixture({
+        'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
+        'assets/app-123.js': `import "./nodeReplacementStore-${hash}.js";`,
+        [`assets/nodeReplacementStore-${hash}.js`]: 'export const ok = true;',
+        'assets/inter.woff2': 'font-bytes',
+      })
 
-    expect(scanDistDirectory(dir)).toEqual([])
-  })
+      expect(scanDistDirectory(dir)).toEqual([])
+    },
+  )
 
   it.for([
     {
@@ -81,23 +85,38 @@ describe('scanDistDirectory', () => {
       file: 'assets/chunk.js',
       content: 'fetch("https://sy-d.io/collect");',
     },
+    ...[
+      'window.syft.track("event");',
+      'window.syftc = { sourceId: "source" };',
+      'const config = { syftdata_source_id: "source" };',
+      'class SyftTelemetryProvider {}',
+      'const sdk = "https://cdn.sy-d.io/syftnext/syft.umd.js";',
+      'import "./nodeReplacementStore-Tr1psYFt.js"; window.syft.page();',
+    ].map((content) => ({
+      checkId: 'syft',
+      file: 'assets/chunk.js',
+      content,
+    })),
     {
       checkId: 'turnstile',
       file: 'assets/chunk.js',
       content: 'const key = "0x4AAAAAADnYZPVOpFCL_zeo";',
     },
-  ])('flags $checkId violation in $file', ({ checkId, file, content }) => {
-    const dir = makeDistFixture({
-      'index.html':
-        '<!doctype html><script type="module" src="/assets/entry.mjs"></script>',
-      'assets/app.js': 'console.info("clean");',
-      [file]: content,
-    })
+  ])(
+    'flags $checkId violation in $file: $content',
+    ({ checkId, file, content }) => {
+      const dir = makeDistFixture({
+        'index.html':
+          '<!doctype html><script type="module" src="/assets/entry.mjs"></script>',
+        'assets/app.js': 'console.info("clean");',
+        [file]: content,
+      })
 
-    const matches = scanDistDirectory(dir, [checkId])
-    expect(matches.length).toBeGreaterThan(0)
-    expect(matches[0]).toMatchObject({ checkId, file })
-  })
+      const matches = scanDistDirectory(dir, [checkId])
+      expect(matches.length).toBeGreaterThan(0)
+      expect(matches[0]).toMatchObject({ checkId, file })
+    },
+  )
 
   it('fails closed on missing or empty dist directories and unknown checks', () => {
     expect(() => scanDistDirectory('/nonexistent-dist-dir')).toThrow(

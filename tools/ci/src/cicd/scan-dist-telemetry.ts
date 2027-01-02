@@ -113,7 +113,11 @@ export const DIST_CHECKS: readonly DistCheck[] = [
     id: 'syft',
     label: 'Syft',
     kind: 'text-patterns',
-    patterns: [/syft/i, /sy-d\.io/i],
+    patterns: [
+      /(?<![\w$-])syft(?:c|data_source_id)?(?![\w$-])/i,
+      /SyftTelemetryProvider/,
+      /sy-d\.io/i,
+    ],
     failureTitle: 'Syft references found in dist assets!',
     guidance: [
       'Syft must be properly tree-shaken from OSS builds.',
