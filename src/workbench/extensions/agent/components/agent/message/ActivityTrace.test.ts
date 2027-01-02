@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/vue'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -209,9 +209,6 @@ describe('ActivityTrace', () => {
 
     function useClockAtStart() {
       vi.useFakeTimers({ now: START })
-      onTestFinished(() => {
-        vi.useRealTimers()
-      })
     }
 
     it('appears after ten seconds and keeps counting', async () => {
