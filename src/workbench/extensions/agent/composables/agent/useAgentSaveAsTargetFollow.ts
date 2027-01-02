@@ -16,18 +16,8 @@ interface AgentSaveAsTargetFollowOptions {
 }
 
 /**
- * Keeps the panel's retained send target on whichever side of a Save As the
- * user is looking at, while the open chat is the one Save As moved.
- *
- * The binding store moves the chat to the copy (`followsSaveAs`), but the
- * panel keeps a retained target, and tab follow does not retarget when the
- * same chat is already open. So after Save As the target moves to the copy;
- * going back to the original moves it back, and returning to the copy moves
- * it to the copy again. Closing the copy returns the target to the original
- * (closing the original sends it to the copy). A turn already running keeps
- * its target until it settles; the target then follows the visible side.
- * Without the in-memory pair (after a reload, a close or a second Save As),
- * the target moves to the visible tab once it remembers the open chat.
+ * After Save As, keeps the panel's send target on the side of the pair the user
+ * sees. A running turn keeps its target until it settles.
  */
 export function useAgentSaveAsTargetFollow({
   boundWorkflowId,
@@ -58,8 +48,6 @@ export function useAgentSaveAsTargetFollow({
     const { source, target: copy } = linked
     const copyOpen = isOpen(copy)
     const sourceOpen = isOpen(source)
-    // Closing one side ends the pair; a target left on the closed side moves
-    // to the side still open. The binding record may already be gone here.
     if (!copyOpen || !sourceOpen) {
       pair.value = null
       if (copyOpen && panelStore.isRetainedTarget(source))
@@ -88,9 +76,6 @@ export function useAgentSaveAsTargetFollow({
       if (movedChatId(event.target) === undefined || !isOpen(event.target))
         return
       const linked = pair.value
-      // A further Save As of the copy while the move still waits on a running
-      // turn extends the pair: the running turn keeps the original, and the
-      // newest copy is the side the chat now lives on.
       if (
         linked !== null &&
         linked.target.instanceId === event.source.instanceId

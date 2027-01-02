@@ -1,7 +1,8 @@
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
@@ -52,6 +53,14 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     state.value = reducePromptQueue(state.value, event)
     composer.holdAssets(heldAssetIds())
   }
+
+  onScopeDispose(
+    useWorkflowStore().onWorkflowSavedAs((event) => {
+      dispatch({ type: 'savedAs', event })
+      for (const [key, kept] of keptQueues)
+        keptQueues.set(key, reducePromptQueue(kept, { type: 'savedAs', event }))
+    }).off,
+  )
 
   function collectStateAssetIds(
     queueState: PromptQueueState,
