@@ -683,7 +683,6 @@ const KNOWN_SEND_RESPONSE_CODES = [
   'catalog_mismatch',
   'UNAUTHORIZED',
   'FORBIDDEN',
-  // The step a local agent's 500 failed at (cloud: local/internal/server/send_failure.go).
   'workflow_check_failed',
   'thread_read_failed',
   'turn_check_failed',
@@ -694,7 +693,6 @@ const KNOWN_SEND_RESPONSE_CODES = [
   'turn_start_failed',
 ] as const
 
-/** Why that step failed, from the same file; any other reason is `other`. */
 const KNOWN_SEND_FAILURE_REASONS = [
   'canceled',
   'timeout',
@@ -726,7 +724,6 @@ function responseReasonOf(
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
-  // Tags only, never the fingerprint: grouping of existing issues stays put.
   const diagnostics = describeAgentRequestFailure(error)
   const diagnosticTags =
     Object.keys(diagnostics).length > 0 ? diagnostics : undefined
