@@ -220,6 +220,18 @@ const LOCAL_CORPUS: {
       'The provider rejected the audio track this model generated for the video (possible copyright match). The video itself was fine. Turn off generate_audio to get a silent video, or adjust the prompt and try again.',
   },
   {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      'Task failed: {"task": {"id": "1", "model": "MiniMax-H3", "status": "failed", "error": {"code": "1026", "message": "input new_sensitive, input text sensitive"}, "task_type": "generation"}}',
+  },
+  {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      '{"task": {"id": "2", "model": "MiniMax-H3", "status": "failed", "error": {"code": "1027", "message": "output new_sensitive"}, "task_type": "generation"}}',
+  },
+  {
     expected: 'gpu_error',
     exceptionMessage:
       'CUDA error: no kernel image is available for execution on the device',
@@ -289,6 +301,16 @@ describe('resolveRuntimeCatalogMatch local ComfyUI errors', () => {
       ).toEqual({ catalogId: expected, detailsFallback: exceptionMessage })
     },
   )
+
+  it('reads a MiniMax polling refusal as blocked content', () => {
+    expect(
+      resolveRuntimeCatalogMatch({
+        exceptionType: 'Exception',
+        exceptionMessage:
+          'Polling aborted due to error: Task failed: {"task": {"id": "3", "model": "MiniMax-H3", "status": "failed", "error": {"code": "1027", "message": "output new_sensitive"}, "task_type": "generation"}}',
+      })?.catalogId,
+    ).toBe('content_blocked')
+  })
 
   it('does not read a missing audio input as blocked content', () => {
     expect(
