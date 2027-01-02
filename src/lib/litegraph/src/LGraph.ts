@@ -59,6 +59,7 @@ import { toString } from 'es-toolkit/compat'
 import { shallowRef, toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
+import { adoptSavedFavoritedWidgets } from '@/core/graph/favoritedWidgets'
 import {
   adoptLegacyGetters,
   inheritOutputName,
@@ -508,6 +509,7 @@ function finalizeConfiguredGraph(
     for (const subgraph of graph._subgraphs.values())
       sortWidgetlessInputsFirst(subgraph)
     adoptLegacyGetters(graph)
+    adoptSavedFavoritedWidgets(graph)
   }
 
   graph.onConfigure?.(extensionConfigureView(graph, data))
