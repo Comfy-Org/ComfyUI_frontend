@@ -3,12 +3,15 @@ import { v4 as uuidv4 } from 'uuid'
 import type { Ref } from 'vue'
 import { computed, nextTick, watch } from 'vue'
 
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { PendingSendFailure } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import { queuedNodesFor } from '@/workbench/extensions/agent/stores/agent/promptQueueState'
+import type { PromptQueueItem } from '@/workbench/extensions/agent/stores/agent/promptQueueState'
 import { promptSkillCount } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
 
@@ -75,9 +78,18 @@ export function useAgentQueuedSend({
   const promptQueueStore = useAgentPromptQueueStore()
   const workflowStore = useWorkflowStore()
   const workspaceStore = useTeamWorkspaceStore()
+  const bindingStore = useAgentWorkflowTabBindingStore()
   const { chatDrafts } = drafts
 
   const busy = computed(isBusy)
+
+  function queuedNodesAt(item: PromptQueueItem, target: ComfyWorkflow | null) {
+    const movedToCopy =
+      item.target !== null &&
+      target !== null &&
+      bindingStore.isSaveAsCopyOf(target, item.target)
+    return queuedNodesFor(item, movedToCopy ? item.target : target)
+  }
 
   const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
     isBusy: () => busy.value,
@@ -106,7 +118,7 @@ export function useAgentQueuedSend({
         const outcome = await dispatch.sendTurn(
           item.text,
           item.attachments,
-          (target) => queuedNodesFor(item, target),
+          (target) => queuedNodesAt(item, target),
           item.references,
           {
             clientMessageId,

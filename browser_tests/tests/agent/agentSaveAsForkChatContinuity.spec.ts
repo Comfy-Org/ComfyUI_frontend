@@ -6,6 +6,7 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
@@ -467,6 +468,36 @@ test.describe(
       await expect(topbar.tabs).toHaveCount(1)
       await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
       await expect(panel.sendButton).toBeVisible()
+
+      await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(2)
+      expect(posted.at(-1)).toMatchObject({
+        content: ORIGINAL_FOLLOW_UP,
+        workflowId: originalId,
+      })
+    })
+
+    test('sends from the original under its own id after the open copy is deleted in the sidebar', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, savedTab, originalId } = chat
+
+      await chat.saveAs(COPY_NAME)
+      await expect(topbar.tabs).toHaveCount(2)
+
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      await sidebar.getPersistedItem(COPY_NAME).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+      await new ConfirmDialog(page).click('delete')
+      await expect(sidebar.getPersistedItem(COPY_NAME)).toHaveCount(0)
+      await sidebar.close()
+
+      await expect(topbar.tabs).toHaveCount(1)
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
 
       await panel.sendMessage(ORIGINAL_FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(2)

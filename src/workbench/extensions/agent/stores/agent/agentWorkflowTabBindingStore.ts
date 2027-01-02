@@ -1021,6 +1021,18 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         : undefined
     }
 
+    /** Whether `copy` is the open Save As copy that took over `source`'s chat. */
+    function isSaveAsCopyOf(
+      copy: ComfyWorkflow,
+      source: ComfyWorkflow,
+    ): boolean {
+      const carrier = saveAsCarrierFor(copy)
+      return (
+        carrier !== undefined &&
+        saveAsSources.get(carrier)?.tab === toRaw(source)
+      )
+    }
+
     /** Routes the copy's own id to its tab without moving the chat. */
     function routeSaveAsCopy(tab: ComfyWorkflow, copyId: string): void {
       const carrier = saveAsCarrierFor(tab)
@@ -1180,6 +1192,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       bind,
       followsSaveAs,
       saveAsCarrierFor,
+      isSaveAsCopyOf,
       routeSaveAsCopy,
       saveAsCopyTabFor,
       unbind,
