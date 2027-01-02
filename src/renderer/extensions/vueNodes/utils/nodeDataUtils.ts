@@ -18,7 +18,7 @@ function coerceINodeSlot(input: INodeInputSlot): INodeSlot {
       }
 }
 
-function inputHasWidget(input: INodeInputSlot) {
+export function inputHasWidget(input: INodeInputSlot) {
   return isSlotObject(input) && 'widget' in input && input.widget
 }
 
