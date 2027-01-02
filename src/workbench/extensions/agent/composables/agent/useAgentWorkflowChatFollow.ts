@@ -58,6 +58,7 @@ type FollowDeps = {
   openChatFor: (workflowId: string) => string | undefined
   workflowIdForChat?: (threadId: string) => string | undefined
   forgetOpenChat: (threadId: string) => void
+  carriesChat?: (workflowId: string, threadId: string) => boolean
   followsVisibleWorkflow: () => boolean
   userEngaged: () => boolean
   hasBlankPendingSend: (workflow: ComfyWorkflow) => boolean
@@ -197,9 +198,12 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     threadId: string,
     workflowId: string,
   ): boolean {
-    return deps
-      .chatsFor(workflowId)
-      .some((chat) => chat.id === threadId && chat.workflowId === workflowId)
+    return (
+      deps.carriesChat?.(workflowId, threadId) === true ||
+      deps
+        .chatsFor(workflowId)
+        .some((chat) => chat.id === threadId && chat.workflowId === workflowId)
+    )
   }
 
   function chatBelongsToOtherWorkflow(

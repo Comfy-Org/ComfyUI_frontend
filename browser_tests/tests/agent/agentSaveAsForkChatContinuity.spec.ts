@@ -151,6 +151,15 @@ async function chatOnSavedWorkflow(
     )
     await expect(panel.stopButton).toHaveCount(0)
   }
+  const finishTurnOf = (turn: AgentTurnAccepted) => {
+    assert(socket, 'Agent WebSocket was not connected')
+    socket.send(
+      JSON.stringify({
+        type: 'agent_message_done',
+        data: { message_id: turn.message_id, thread_id: turn.thread_id },
+      }),
+    )
+  }
   const saveAs = async (name: string) => {
     const count = workflowSelection.savedPaths.length
     const saving = topbar.saveWorkflowAs(name)
@@ -188,8 +197,38 @@ async function chatOnSavedWorkflow(
     originalId,
     saveAs,
     finishTurn,
+    finishTurnOf,
     targetMismatch,
   }
+}
+
+/** Serves a second chat, started from the workflow's New chat button. */
+async function serveSecondChat(page: Page, workflowId: string) {
+  const turn = {
+    thread_id: '7d2e4f60-9a1b-4c3d-8e5f-1a2b3c4d5e6f',
+    message_id: '2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091',
+    workflow_id: workflowId,
+  } satisfies AgentTurnAccepted
+  const transcript = agentUserTranscript(
+    turn.thread_id,
+    workflowId,
+    SECOND_PROMPT,
+  )
+  await page.route('**/api/agent/threads/*/messages', (route) => {
+    const request = route.request()
+    const isSecondChat = request.url().includes(turn.thread_id)
+    if (request.method() === 'GET')
+      return isSecondChat
+        ? route.fulfill(jsonRoute(transcript))
+        : route.fallback()
+    const { content, client_message_id } = zAgentPostMessageRequest.parse(
+      request.postDataJSON(),
+    )
+    if (content !== SECOND_PROMPT) return route.fallback()
+    transcript[0].content = { text: content, client_message_id }
+    return route.fulfill({ ...jsonRoute(turn), status: 202 })
+  })
+  return turn
 }
 
 async function sendFromOriginal(
@@ -478,6 +517,51 @@ test.describe(
         content: ORIGINAL_FOLLOW_UP,
         workflowId: originalId,
       })
+    })
+  },
+)
+
+test.describe(
+  'Agent chats after the original of a Save As starts a new one',
+  { tag: ['@cloud', '@agent'] },
+  () => {
+    test('keeps the first chat on the copy and the new chat on the original', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection, true)
+      const { panel, topbar, posted, savedTab, originalId } = chat
+      assert(originalId)
+      const secondChat = await serveSecondChat(page, originalId)
+      const copyTab = await chat.saveAs(COPY_NAME)
+      const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
+
+      await savedTab.click()
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await panel.newChatButton.click()
+      await panel.sendMessage(SECOND_PROMPT)
+      await expect(panel.stopButton).toBeVisible()
+      chat.finishTurnOf(secondChat)
+      await expect(panel.stopButton).toHaveCount(0)
+      await expect(panel.userMessageBubbles).toHaveText([SECOND_PROMPT])
+
+      await copyTab.click()
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await savedTab.click()
+      await expect(panel.userMessageBubbles).toHaveText([SECOND_PROMPT])
+
+      await copyTab.click()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await panel.reload()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await panel.sendMessage(FOLLOW_UP)
+      await expect
+        .poll(() => posted.at(-1))
+        .toMatchObject({ content: FOLLOW_UP, workflowId: copyId })
     })
   },
 )

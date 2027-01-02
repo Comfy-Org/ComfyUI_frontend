@@ -804,6 +804,33 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(reloaded.workflowIdFor(copyPath)).toBe('wf-copy')
   })
 
+  it('gives the copy and the original their own records once the original takes another chat', async () => {
+    const sourcePath = 'workflows/Original.json'
+    const copyPath = 'workflows/Original copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    bindings.settleSaveAs('wf-source', 'wf-copy', 'chat-first')
+    await nextTick()
+    bindings.$dispose()
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(reloaded.tabPathFor('wf-source')).toBe(sourcePath)
+    expect(reloaded.followsSaveAs('wf-source')).toBe(false)
+    expect(reloaded.tabPathFor('wf-copy')).toBe(copyPath)
+    expect(reloaded.carriedChatFor('wf-copy')).toBe('chat-first')
+  })
+
   it('routes the copy id to the Save As copy without moving the chat', async () => {
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
     const sourcePath = 'workflows/Source.json'

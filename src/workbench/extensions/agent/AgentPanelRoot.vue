@@ -1221,8 +1221,32 @@ function knownWorkflowIdForChat(id: string): string | undefined {
 }
 
 function rememberedOpenChatFor(workflowId: string): string | undefined {
-  const id = openChats.recall(workflowId)
+  const id = openChats.recall(workflowId) ?? carriedChatFor(workflowId)
   return id !== undefined && !history.isDeleted(id) ? id : undefined
+}
+
+function carriedChatFor(workflowId: string): string | undefined {
+  return history.sessionsFor(workflowId).length === 0
+    ? bindingStore.carriedChatFor(workflowId)
+    : undefined
+}
+
+function keepChatOnSaveAsCopy(workflowId: string, nextChatId: string): void {
+  const shownChatId = openChats.recall(workflowId)
+  const copyPath = bindingStore.tabPathFor(workflowId)
+  if (
+    shownChatId === undefined ||
+    shownChatId === nextChatId ||
+    copyPath === undefined ||
+    copyPath === selectedTarget.value?.path ||
+    !bindingStore.followsSaveAs(workflowId)
+  )
+    return
+  const copy = workflowStore.getWorkflowByPath(copyPath)
+  const copyId = copy === null ? undefined : ownCloudIdFor(copy)
+  if (copyId === undefined) return
+  bindingStore.settleSaveAs(workflowId, copyId, shownChatId)
+  openChats.remember(copyId, shownChatId)
 }
 
 function hasChatFor(workflowId: string): boolean {
@@ -1271,6 +1295,8 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   openChatFor: rememberedOpenChatFor,
   workflowIdForChat: knownWorkflowIdForChat,
   forgetOpenChat: openChats.forget,
+  carriesChat: (workflowId, id) =>
+    bindingStore.carriedChatFor(workflowId) === id,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
   hasBlankPendingSend: (workflow) =>
@@ -1335,8 +1361,10 @@ watch(
         (selectedTarget.value !== null &&
           nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId)) &&
       knownWorkflowIdForChat(id) === workflowId
-    )
+    ) {
+      keepChatOnSaveAsCopy(workflowId, id)
       openChats.remember(workflowId, id)
+    }
   },
   { immediate: true, flush: 'sync' },
 )

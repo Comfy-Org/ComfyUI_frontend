@@ -128,6 +128,11 @@ A persisted binding is keyed by tab path and proven by document identity.
   visible (back to the original, then to the copy again), and closing one
   side moves a target left on it to the other. A turn already running keeps
   its target until it settles, then the target follows the visible side.
+  When the original starts another chat, the pair splits: the copy gets a
+  record under its own id that names the chat it kept (`carriedChat`), and the
+  original gets its id back. That chat's server row names the original until
+  the copy sends, so restoring it goes to the copy first. Otherwise a reload
+  would open the original and send the copy's next message there.
   Rejected: keeping the
   chat on the original (the user is no longer looking at it), and retargeting
   the server thread on Save As (no API for it today; FRONT-3405 tracks
