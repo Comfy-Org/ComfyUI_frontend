@@ -62,6 +62,7 @@
           :copy
           @apply="emit('applyPromotionCode', $event)"
           @invalidate="emit('invalidateQuote')"
+          @restore="emit('restoreQuote')"
         />
       </template>
     </div>
@@ -196,6 +197,7 @@ const emit = defineEmits<{
   back: []
   applyPromotionCode: [code: string]
   invalidateQuote: []
+  restoreQuote: []
   cancelPayment: []
 }>()
 

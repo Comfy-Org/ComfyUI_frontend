@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import WorkflowTabStatus from '@/components/topbar/WorkflowTabStatus.vue'
+import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
 import type { ChatHistoryItem } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
@@ -102,7 +102,7 @@ function onRenameBlur(event: FocusEvent): void {
         type="text"
         :aria-label="t('g.rename')"
         :maxlength="MAX_TITLE_LENGTH"
-        class="h-6 flex-1 px-2 py-1 text-xs"
+        class="flex-1"
         @keydown="onRenameKeydown"
         @blur="onRenameBlur"
       />

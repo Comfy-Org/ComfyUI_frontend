@@ -14,7 +14,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
  * the FE-1901 bounded subscribe retry, the FE-1902 sessionStorage rebind,
  * the frame-handler status surface, and total teardown.
  */
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 
@@ -23,10 +31,16 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
-import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
+import type {
+  DocNodeDelta,
+  FrameOutcome,
+  RetryOutcome,
+} from './agentCrdtProjection'
 import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
+import type { DeferredLinkInput } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
+import type { DocumentAbsence, RemoteApplyContext } from './liveGraphApplier'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import {
   documentMayHaveMissedFrames,
@@ -65,15 +79,20 @@ const bridgeState = (() => {
     sendHumanOps = vi.fn()
     reseed = vi.fn(() => true)
     canReseed = vi.fn(() => false)
+    currentLineageSeq: number | null = 1
     subscribedWorkflowId: string | null = 'wf-1'
     lastSequence = 41
     isSubscribeBaselineIntegrated = false
     isCatchingUp = false
     follower = {
       updatesApplied: 0,
+      claimLatestDeletions: vi.fn(),
       doc: {
         share: new Map(),
-        getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
+        getMap: (): { toJSON: () => object; get: (id: string) => unknown } => ({
+          toJSON: () => ({}),
+          get: () => undefined,
+        }),
       },
     }
   }
@@ -123,22 +142,43 @@ const projectionState = vi.hoisted(() => {
     failureCount,
     failureKinds: {},
   })
+  const retried = (
+    failureCount = 0,
+    recovered: readonly RemoteApplyContext[] = [],
+  ): RetryOutcome => ({
+    applied: true,
+    createdNodeIds: [],
+    failureCount,
+    recovered,
+  })
   return {
     NO_NODES,
     notApplied,
     applied,
+    retried,
     bind: vi.fn(),
     unbind: vi.fn(),
     applyFrame: vi.fn((_update: unknown): FrameOutcome => applied()),
     applyCollected: vi.fn((_workflowId: string): FrameOutcome => applied()),
-    retryFailed: vi.fn(
-      (_workflowId: string): Extract<FrameOutcome, { applied: true }> | null =>
-        null,
+    reconcileLinks: vi.fn(
+      (
+        _workflowId: string,
+        _ownsInput?: (nodeId: string, slot: number) => boolean,
+      ): FrameOutcome => applied(),
     ),
+    retryFailed: vi.fn((_workflowId: string): RetryOutcome | null => null),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    hasRecordedRepair: vi.fn((_workflowId: string) => false),
+    hasFailedRepair: vi.fn((_workflowId: string) => false),
+    canvasAbsenceFromDocument: vi.fn(
+      (_workflowId: string): DocumentAbsence => 'none',
+    ),
     revertRejected: vi.fn(
-      (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
-        applied([], NO_NODES, 0, true),
+      (
+        _workflowId: string,
+        _ops: readonly Op[],
+        _ownsInput?: (nodeId: string, slot: number) => boolean,
+      ): FrameOutcome => applied([], NO_NODES, 0, true),
     ),
     replaceOnNextFrame: vi.fn(),
     discardPending: vi.fn((_workflowId: string): DocNodeDelta => NO_NODES),
@@ -170,8 +210,12 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     unbind = projectionState.unbind
     applyFrame = projectionState.applyFrame
     applyCollected = projectionState.applyCollected
+    reconcileLinks = projectionState.reconcileLinks
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasRecordedRepair = projectionState.hasRecordedRepair
+    hasFailedRepair = projectionState.hasFailedRepair
+    canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending
@@ -182,6 +226,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
 }))
 
 vi.mock(import('./crdtLog'), { spy: true })
+vi.mock(import('@/platform/auth/agentAuth'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: telemetryState.reportError,
@@ -192,6 +237,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { graph: null, canvas: null },
 }))
 
+import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
@@ -200,6 +246,9 @@ import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
+  destroyAgentFollowerSessions,
+  reconcileRetainedAgentFollowerGraphs,
+  retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
@@ -251,25 +300,32 @@ function mountFollower(
   status: () => AgentCrdtStatus
   enqueue: (operations: GraphOperation[]) => void
   retry: () => void
+  appliedDocSequence: (target: string) => number | null
 } {
   const workflowId = ref<string | null>(initial)
   const isTargetActive = ref(initiallyActive)
   let exposedStatus!: () => AgentCrdtStatus
   let enqueue!: (operations: GraphOperation[]) => void
   let retry!: () => void
+  let appliedDocSequence!: (target: string) => number | null
   const host = defineComponent({
     setup() {
-      const { status, enqueueHumanOperations, retrySubscription } =
-        useAgentCrdtFollower(workflowId, {
-          transport,
-          isTargetActive,
-          getGraph,
-          events,
-          canvasFor,
-        })
+      const {
+        status,
+        enqueueHumanOperations,
+        retrySubscription,
+        appliedDocSequence: sequenceFor,
+      } = useAgentCrdtFollower(workflowId, {
+        transport,
+        isTargetActive,
+        getGraph,
+        events,
+        canvasFor,
+      })
       exposedStatus = () => status.value as AgentCrdtStatus
       enqueue = enqueueHumanOperations
       retry = retrySubscription
+      appliedDocSequence = sequenceFor
       return () => null
     },
   })
@@ -281,6 +337,7 @@ function mountFollower(
     status: exposedStatus,
     enqueue,
     retry,
+    appliedDocSequence: (target) => appliedDocSequence(target),
   }
 }
 
@@ -330,8 +387,14 @@ describe('useAgentCrdtFollower', () => {
       .mockReturnValue(
         projectionState.applied([], projectionState.NO_NODES, 0, true),
       )
+    projectionState.hasPendingFailure.mockReset().mockReturnValue(false)
+    projectionState.hasRecordedRepair.mockReset().mockReturnValue(false)
+    projectionState.hasFailedRepair.mockReset().mockReturnValue(false)
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
+    projectionState.canvasAbsenceFromDocument
+      .mockReset()
+      .mockReturnValue('none')
   })
 
   it('records only the length of an outbound frame that is not a JSON object', async () => {
@@ -461,12 +524,360 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('ignores a late subscription confirmation for a replaced workflow', () => {
+    const { unmount } = mountFollower('wf-2')
+    projectionState.retryFailed.mockClear()
+    dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
+    expect(projectionState.retryFailed).not.toHaveBeenCalled()
+    dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-2' })
+    expect(projectionState.retryFailed).toHaveBeenCalledWith('wf-2')
+    unmount()
+  })
+
   it('subscribes immediately to a bound workflow and reports it in status', () => {
     const { unmount, status } = mountFollower('wf-1')
 
     expect(bridge().subscribe).toHaveBeenCalledWith('wf-1')
     expect(status().workflowId).toBe('wf-1')
     expect(status().enabled).toBe(true)
+    unmount()
+  })
+
+  it('BE-29908: reports an applied sequence only once the baseline is integrated', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+
+    // Acked at 41, catch-up not integrated: the canvas may be older than 41.
+    expect(appliedDocSequence('wf-1')).toBeNull()
+
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+    expect(appliedDocSequence('wf-other')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while local edits are unconfirmed', () => {
+    const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+
+    // The canvas holds this edit; the host sequence does not reflect it yet.
+    enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence once the follower is no longer connected', () => {
+    const { unmount, appliedDocSequence, status } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+
+    // A socket (re)open drops `connected` until the resubscribe is confirmed,
+    // without marking the canvas stale.
+    agentSocket.open()
+
+    expect(status().connected).toBe(false)
+    expect(status().canvasMayBeStale).toBe(false)
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while the canvas may be stale', () => {
+    const { unmount, appliedDocSequence, status } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+    projectionState.applyFrame.mockReturnValueOnce(
+      projectionState.applied([], projectionState.NO_NODES, 1),
+    )
+
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 41, catchUp: false })
+
+    expect(status().connected).toBe(true)
+    expect(status().canvasMayBeStale).toBe(true)
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: reports a sequence below the document while the canvas holds an entity the document deleted', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    projectionState.canvasAbsenceFromDocument.mockReturnValue('removed')
+
+    expect(appliedDocSequence('wf-1')).toBe(40)
+    expect(projectionState.canvasAbsenceFromDocument).toHaveBeenCalledWith(
+      'wf-1',
+    )
+    unmount()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+  it('BE-29908: withholds the sequence while the canvas holds an entity the document never deleted', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    projectionState.canvasAbsenceFromDocument.mockReturnValue('unconfirmed')
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  async function reloadAcceptedConnect({
+    pending = false,
+    grow = false,
+    reconnect = false,
+  } = {}) {
+    const graph = fromPartial<LGraph>({})
+    let current = graph
+    const { unmount, enqueue, appliedDocSequence } = mountFollower(
+      'wf-1',
+      true,
+      () => current,
+    )
+    retainAgentFollowerSessionsForPage(agentSocket.transport)
+    onTestFinished(destroyAgentFollowerSessions)
+    dispatchFrame('doc_subscribed', {
+      ok: true,
+      workflow_id: 'wf-1',
+      seq: 41,
+    })
+    bridge().isSubscribeBaselineIntegrated = true
+    await nextTick()
+    if (reconnect)
+      enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    else
+      enqueue([
+        {
+          op: 'connect',
+          from_node: 3,
+          from_slot: 0,
+          link_type: 'IMAGE',
+          link_id: 1,
+          to_node: 2,
+          ...(grow
+            ? { to_slot: null, grow: { name: 'image_2', type: 'IMAGE' } }
+            : { to_slot: 0 }),
+        },
+      ])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    const acknowledge = () =>
+      dispatchFrame('doc_ops_result', {
+        workflowId: 'wf-1',
+        ok: true,
+        seq: 42,
+        applied: [ops[0].op_id],
+        skipped: [],
+      })
+
+    if (reconnect) {
+      enqueue([
+        {
+          op: 'connect',
+          from_node: 4,
+          from_slot: 0,
+          link_type: 'IMAGE',
+          link_id: 2,
+          to_node: 2,
+          to_slot: 0,
+        },
+      ])
+      await Promise.resolve()
+    }
+    if (!pending) acknowledge()
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      !grow,
+    )
+    onTestFinished(unmount)
+    return {
+      acknowledge,
+      appliedDocSequence,
+      graph,
+      enqueue,
+      switchGraph() {
+        current = fromPartial<LGraph>({})
+      },
+      echo() {
+        projectionState.reconcileLinks.mockClear()
+        if (grow)
+          bridge().follower.doc.getMap = () => ({
+            toJSON: () => ({}),
+            get: (id) =>
+              id === '2'
+                ? new Map([
+                    [
+                      'inputs',
+                      [
+                        { name: 'image_1' },
+                        { name: 'image_2', grow_id: 9 },
+                        { name: 'image_3', grow_id: 1 },
+                      ],
+                    ],
+                  ])
+                : undefined,
+          })
+        bridge().lastSequence = 42
+        dispatchFrame('doc_update', {
+          workflowId: 'wf-1',
+          seq: 42,
+          actor: ops[0].actor,
+          catchUp: false,
+        })
+      },
+    }
+  }
+
+  it('retries a pre-ack reload when the echo follows acknowledgement', async () => {
+    const { acknowledge, echo } = await reloadAcceptedConnect({ pending: true })
+    acknowledge()
+    echo()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('retries a pre-ack reload when acknowledgement follows the echo', async () => {
+    const { acknowledge, echo } = await reloadAcceptedConnect({ pending: true })
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+    acknowledge()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('resolves concurrent grows by link identity after renaming', async () => {
+    const { echo, appliedDocSequence } = await reloadAcceptedConnect({
+      grow: true,
+    })
+    echo()
+    expect(appliedDocSequence('wf-1')).toBe(42)
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 2)).toBe(false)
+    expect(owns?.('2', 1)).toBe(true)
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('3', 1)).toBe(true)
+  })
+  it('retries only the reloaded input on its own connect echo', async () => {
+    const { echo } = await reloadAcceptedConnect()
+    echo()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 0)).toBe(false)
+    expect(owns?.('2', 1)).toBe(true)
+  })
+  it('preserves a newer disconnect when the earlier connect echoes', async () => {
+    const { echo, enqueue } = await reloadAcceptedConnect()
+    enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    echo()
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      true,
+    )
+  })
+  it('retries after the last pending batch on the same input settles', async () => {
+    const { echo, acknowledge, appliedDocSequence } =
+      await reloadAcceptedConnect({
+        pending: true,
+        reconnect: true,
+      })
+    acknowledge()
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    echo()
+    projectionState.reconcileLinks.mockClear()
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 43,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+    bridge().lastSequence = 43
+    dispatchFrame('doc_update', {
+      workflowId: 'wf-1',
+      seq: 43,
+      actor: ops[0].actor,
+      catchUp: false,
+    })
+    expect(appliedDocSequence('wf-1')).toBe(43)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('cancels deferred repair on undo or redo', async () => {
+    const { graph, echo } = await reloadAcceptedConnect()
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: true })
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+  })
+  it('does not retry a reload on a different graph', async () => {
+    const { switchGraph, echo } = await reloadAcceptedConnect()
+    switchGraph()
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+  })
+
+  it('protects a disconnected input on reload until its acknowledged edit is integrated', async () => {
+    const graph = fromPartial<LGraph>({})
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)
+    retainAgentFollowerSessionsForPage(agentSocket.transport)
+    onTestFinished(destroyAgentFollowerSessions)
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    await nextTick()
+    enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('2', 1)).toBe(false)
+
+    bridge().lastSequence = 42
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 42 })
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence until it reaches the acknowledged sequence', async () => {
+    const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+
+    const result: DocOpsResult = {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    }
+    dispatchFrame('doc_ops_result', result)
+
+    // Acked at 42, echo not yet applied: the canvas is ahead of 41.
+    expect(appliedDocSequence('wf-1')).toBeNull()
+
+    bridge().lastSequence = 42
+    expect(appliedDocSequence('wf-1')).toBe(42)
     unmount()
   })
 
@@ -487,10 +898,14 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
 
     // Six attempts is the budget: refusals beyond it schedule nothing.
-    for (let attempt = 2; attempt < 6; attempt++) {
-      dispatchFrame('doc_subscribed', { ok: false })
-      vi.advanceTimersByTime(500 * 2 ** attempt)
-    }
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(2000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(4000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(8000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(16_000)
     expect(bridge().resubscribe).toHaveBeenCalledTimes(6)
     dispatchFrame('doc_subscribed', { ok: false })
     vi.advanceTimersByTime(60_000)
@@ -610,7 +1025,11 @@ describe('useAgentCrdtFollower', () => {
       expect(status().connected).toBe(false)
       expect(status().workflowId).toBe('wf-1')
 
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
 
       expect(status().terminal).toBeNull()
       expect(status().connected).toBe(true)
@@ -619,13 +1038,21 @@ describe('useAgentCrdtFollower', () => {
 
     it('reports a schema error as terminal, cleared by the next confirmed subscribe', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
 
       dispatchFrame('schema_error', { workflowId: 'wf-1', code: 'unreadable' })
       expect(status().terminal).toBe('schema_error')
       expect(status().workflowId).toBe('wf-1')
 
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 2 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 2,
+      })
       expect(status().terminal).toBeNull()
       unmount()
     })
@@ -645,7 +1072,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('an ordinary reconnect drops connected without becoming terminal', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       expect(status().connected).toBe(true)
 
       agentSocket.drop()
@@ -658,7 +1089,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('names the socket drop that made the canvas stale', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       expect(status().canvasStaleCause).toBeNull()
 
       agentSocket.drop()
@@ -670,9 +1105,17 @@ describe('useAgentCrdtFollower', () => {
 
     it('names a sequence gap rather than the socket', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
 
-      dispatchFrame('doc_gap', { workflowId: 'wf-1', expected: 3, received: 5 })
+      dispatchFrame('doc_gap', {
+        workflowId: 'wf-1',
+        expected: 3,
+        received: 5,
+      })
 
       expect(status().canvasStaleCause).toBe('doc_gap')
       unmount()
@@ -680,7 +1123,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('names a lineage reset rather than the socket', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
 
       dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 })
 
@@ -690,7 +1137,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('names the schema read-gate failure rather than the socket', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
 
       dispatchFrame('schema_error', { workflowId: 'wf-1', code: 'unreadable' })
 
@@ -700,12 +1151,20 @@ describe('useAgentCrdtFollower', () => {
 
     it('drops the cause when the catch-up clears the staleness', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       agentSocket.drop()
       agentSocket.open()
       expect(status().canvasStaleCause).toBe('socket_closed')
 
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 0 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 0,
+      })
 
       expect(status().canvasMayBeStale).toBe(false)
       expect(status().canvasStaleCause).toBeNull()
@@ -714,7 +1173,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('names the tab switch when it is the latest edge, even after a socket drop', async () => {
       const { unmount, status, isTargetActive } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       agentSocket.drop()
       expect(status().canvasStaleCause).toBe('socket_closed')
 
@@ -810,7 +1273,7 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().canvasMayBeStale).toBe(true)
 
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 3,
@@ -865,6 +1328,96 @@ describe('useAgentCrdtFollower', () => {
       expect(status().canvasMayBeStale).toBe(false)
       unmount()
     })
+
+    it('settles a deferred catch-up when a live frame retries its failed projection', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const { unmount, status } = mountFollower('wf-1', true, () => graph.value)
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
+      agentSocket.drop()
+      agentSocket.open()
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 2,
+      })
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied(),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true,
+      })
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fromPartial<LGraph>({})
+      await nextTick()
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.retried(1),
+      )
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 3 })
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4 })
+
+      expect(status().canvasMayBeStale).toBe(false)
+      expect(status().canvasStaleCause).toBeNull()
+      unmount()
+    })
+
+    it.for([
+      { state: 'reconnected', outcome: projectionState.applied() },
+      { state: 'already present', outcome: projectionState.notApplied() },
+    ])(
+      'clears a failed configure repair when the link is $state',
+      async ({ outcome }) => {
+        const graph = fromPartial<LGraph>({})
+        const { unmount, status } = mountFollower('wf-1', true, () => graph)
+        retainAgentFollowerSessionsForPage(agentSocket.transport)
+        onTestFinished(destroyAgentFollowerSessions)
+        dispatchFrame('doc_subscribed', {
+          ok: true,
+          workflow_id: 'wf-1',
+          seq: 0,
+        })
+        bridge().isSubscribeBaselineIntegrated = true
+        await nextTick()
+        expect(status().canvasMayBeStale).toBe(false)
+
+        projectionState.reconcileLinks.mockReturnValueOnce(
+          projectionState.applied([], projectionState.NO_NODES, 1),
+        )
+        projectionState.hasFailedRepair.mockReturnValue(true)
+        reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+        expect(status().canvasMayBeStale).toBe(true)
+
+        dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
+
+        expect(status().canvasMayBeStale).toBe(true)
+        expect(status().canvasStaleCause).toBe('projection_failed')
+
+        projectionState.hasRecordedRepair.mockReturnValueOnce(true)
+        projectionState.hasFailedRepair.mockReturnValue(false)
+        projectionState.reconcileLinks.mockReturnValueOnce(outcome)
+        reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+        expect(status().canvasMayBeStale).toBe(false)
+        unmount()
+      },
+    )
 
     it('keeps a stale canvas through a deferred live frame until projection applies', async () => {
       const graph = shallowRef<LGraph | null>(null)
@@ -990,7 +1543,11 @@ describe('useAgentCrdtFollower', () => {
       // PM-2041: the binding moved to another chat while wf-1 was followed;
       // the tab still shows wf-1's canvas, which can fall behind the document.
       const { unmount, workflowId } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -1004,7 +1561,11 @@ describe('useAgentCrdtFollower', () => {
 
       workflowId.value = 'wf-1'
       await nextTick()
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 3 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 3,
+      })
       expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
 
       dispatchFrame('doc_update', {
@@ -1018,7 +1579,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('remembers a document left behind by a tab switch until its catch-up applies', async () => {
       const { unmount, isTargetActive } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -1031,7 +1596,11 @@ describe('useAgentCrdtFollower', () => {
 
       isTargetActive.value = true
       await nextTick()
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 2 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 2,
+      })
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -1043,7 +1612,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('keeps the mark across a second detour that leaves before the catch-up', async () => {
       const { unmount, workflowId } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -1060,7 +1633,11 @@ describe('useAgentCrdtFollower', () => {
       expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
       workflowId.value = 'wf-1'
       await nextTick()
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 0 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 0,
+      })
       expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
       unmount()
     })
@@ -1069,7 +1646,11 @@ describe('useAgentCrdtFollower', () => {
       // A cleared canvas whose deletes reached the document holds nothing
       // the document lacks; its next draft must still be sent.
       const { unmount, workflowId } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -1085,7 +1666,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('remembers a document left with an unresolved projection failure, whoever wrote last', async () => {
       const { unmount, workflowId } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.applied([], projectionState.NO_NODES, 1),
       )
@@ -1185,7 +1770,7 @@ describe('useAgentCrdtFollower', () => {
       agentSocket.open()
       bridge().isSubscribeBaselineIntegrated = true
       projectionState.retryFailed.mockReturnValueOnce(
-        projectionState.applied([], projectionState.NO_NODES, 1),
+        projectionState.retried(1),
       )
 
       dispatchFrame('doc_subscribed', {
@@ -1201,7 +1786,7 @@ describe('useAgentCrdtFollower', () => {
       agentSocket.drop()
       expect(status().canvasStaleCause).toBe('socket_closed')
       agentSocket.open()
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_subscribed', {
         ok: true,
         workflow_id: 'wf-1',
@@ -1254,7 +1839,7 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().canvasMayBeStale).toBe(true)
 
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -1286,7 +1871,11 @@ describe('useAgentCrdtFollower', () => {
 
     it('does not spend the retry budget while the events socket is down', () => {
       const { unmount, status } = mountFollower('wf-1')
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
       agentSocket.drop()
       bridge().resubscribe.mockReturnValue(false)
 
@@ -1509,6 +2098,21 @@ describe('useAgentCrdtFollower', () => {
         expect(status().terminal).toBeNull()
         expect(agentSocket.reconnect).toHaveBeenCalledOnce()
         expect(bridge().resubscribe).toHaveBeenCalledTimes(attempts)
+        unmount()
+      })
+
+      it('reports the refused credential before reconnecting, so Desktop replaces it', () => {
+        const { unmount } = mountFollower('wf-1')
+        agentSocket.open()
+        vi.mocked(reportAgentSocketCredentialRefused).mockClear()
+
+        refuseCredential()
+
+        expect(reportAgentSocketCredentialRefused).toHaveBeenCalledOnce()
+        expect(
+          vi.mocked(reportAgentSocketCredentialRefused).mock
+            .invocationCallOrder[0],
+        ).toBeLessThan(agentSocket.reconnect.mock.invocationCallOrder[0])
         unmount()
       })
 
@@ -1788,6 +2392,18 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  function sendSteadyUpdates(count: number) {
+    for (let seq = 1; seq <= count; seq++) {
+      vi.advanceTimersByTime(20_000)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq,
+        actor: 'agent',
+        update: new Uint8Array(),
+      })
+    }
+  }
+
   it('FEC-5: live doc traffic slides the persisted expiry', () => {
     vi.useFakeTimers()
     const setup = mountFollower('wf-1')
@@ -1805,15 +2421,7 @@ describe('useAgentCrdtFollower', () => {
 
     // Six minutes of steady updates: past the 5-minute TTL, but the channel is
     // healthy so the stale probe never fires and nothing resubscribes.
-    for (let seq = 1; seq <= 18; seq++) {
-      vi.advanceTimersByTime(20_000)
-      dispatchFrame('doc_update', {
-        workflowId: 'wf-1',
-        seq,
-        actor: 'agent',
-        update: new Uint8Array(),
-      })
-    }
+    sendSteadyUpdates(18)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
     expect(persistedRecord()?.expiresAt).toBeGreaterThan(stampedAt ?? 0)
     setup.unmount()
@@ -1962,6 +2570,7 @@ describe('useAgentCrdtFollower', () => {
     // and clear applied state without arming a lineage replacement.
     const replacementFollower = {
       updatesApplied: 7,
+      claimLatestDeletions: vi.fn(),
       doc: {
         share: new Map(),
         getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
@@ -2238,6 +2847,36 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('reports a failed frame applied once, when a later retry recovers it', () => {
+    const onAppliedUpdate = vi.fn()
+    const { unmount } = mountFollower('wf-1', true, () => null, {
+      onAppliedUpdate,
+    })
+    projectionState.applyFrame.mockReturnValueOnce(
+      projectionState.applied([], projectionState.NO_NODES, 1),
+    )
+    dispatchFrame('doc_update', {
+      workflowId: 'wf-1',
+      seq: 7,
+      opIds: ['op-delete'],
+    })
+    expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+    projectionState.retryFailed.mockReturnValueOnce(
+      projectionState.retried(0, [
+        { actor: 'agent:revert', opIds: ['op-rejected'], rollback: true },
+        { actor: 'agent:comfy:host', opIds: ['op-delete'], catchUp: false },
+      ]),
+    )
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 8, opIds: [] })
+
+    expect(onAppliedUpdate.mock.calls).toEqual([
+      [{ workflowId: 'wf-1', opIds: ['op-delete'], isLive: true }],
+      [{ workflowId: 'wf-1', opIds: [], isLive: true }],
+    ])
+    unmount()
+  })
+
   describe('s5-metrics-1: per-outcome counters', () => {
     it('counts received and applied for a frame that passes the filter', () => {
       const { unmount, status } = mountFollower('wf-1')
@@ -2310,7 +2949,11 @@ describe('useAgentCrdtFollower', () => {
 
       dispatchFrame('doc_subscribed', { ok: true })
 
-      dispatchFrame('doc_gap', { workflowId: 'wf-1', expected: 3, received: 5 })
+      dispatchFrame('doc_gap', {
+        workflowId: 'wf-1',
+        expected: 3,
+        received: 5,
+      })
 
       expect(status().connected).toBe(false)
       expect(status().canvasMayBeStale).toBe(true)
@@ -2377,7 +3020,11 @@ describe('useAgentCrdtFollower', () => {
     it('counts appliedLive for a live update but not for a subscribe catch-up frame', () => {
       const { unmount, status } = mountFollower('wf-1')
 
-      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4, catchUp: true })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 4,
+        catchUp: true,
+      })
       expect(status().outcomes.applied).toBe(1)
       expect(status().outcomes.appliedLive).toBe(0)
 
@@ -2396,7 +3043,11 @@ describe('useAgentCrdtFollower', () => {
 
       dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
       dispatchFrame('doc_update', { workflowId: 'wf-other', seq: 2 })
-      dispatchFrame('doc_gap', { workflowId: 'wf-1', expected: 2, received: 4 })
+      dispatchFrame('doc_gap', {
+        workflowId: 'wf-1',
+        expected: 2,
+        received: 4,
+      })
       dispatchFrame('doc_stale', { workflowId: 'wf-1', seq: 1 })
       dispatchFrame('schema_error', { workflowId: 'wf-1', code: 'unreadable' })
       dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4 })
@@ -2644,15 +3295,126 @@ describe('useAgentCrdtFollower', () => {
       })
       expect(
         useTelemetry()?.trackAgentGraphProjection,
-      ).toHaveBeenLastCalledWith({
-        op_id: null,
-        op_count: 0,
-        sequence: 9,
-        stage: 'applied_deferred',
-        added_count: 1,
-        removed_count: 0,
-        apply_failure_count: 1,
+      ).not.toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'applied_deferred' }),
+      )
+      unmount()
+    })
+
+    it('does not acknowledge a later deferred frame while an older projection still fails', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
       })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['3'], removed: [] }, 1),
+        )
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['4'], removed: [] }),
+        )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      graph.value = null
+      await nextTick()
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(onAppliedUpdate.mock.calls.flat()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
+      unmount()
+    })
+
+    it('does not acknowledge deferred frames on a clean live frame while an older projection still fails', async () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734934
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const deferredAcks = () =>
+        onAppliedUpdate.mock.calls
+          .flat()
+          .filter((ack: { opIds: string[] }) => ack.opIds.length > 0)
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
+      })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], { added: ['3'], removed: [] }, 1),
+      )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fakeGraph
+      await nextTick()
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.retried(1),
+      )
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([])
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 12,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
       unmount()
     })
 
@@ -2980,6 +3742,31 @@ describe('useAgentCrdtFollower', () => {
       })
     })
 
+    it('keeps the projection while collected agent changes await the graph and the target goes unbound', async () => {
+      const { unmount, workflowId, isTargetActive } = mountFollower(
+        'wf-1',
+        true,
+        () => null,
+      )
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn',
+        opIds: ['op-a'],
+      })
+      projectionState.unbind.mockClear()
+
+      workflowId.value = null
+      isTargetActive.value = false
+      await nextTick()
+
+      expect(projectionState.unbind).not.toHaveBeenCalled()
+      unmount()
+    })
+
     it('terminates a pending frame as discarded before rebinding', async () => {
       const { unmount, workflowId } = mountFollower('wf-1')
       projectionState.applyFrame.mockReturnValueOnce(
@@ -3105,7 +3892,11 @@ describe('useAgentCrdtFollower', () => {
         actor: 'agent:turn',
         seq: 43,
       })
-      bridge().follower = { updatesApplied: 0, doc: replacementDoc }
+      bridge().follower = {
+        updatesApplied: 0,
+        claimLatestDeletions: vi.fn(),
+        doc: replacementDoc,
+      }
       dispatchFrame('follower_replaced', { workflowId: 'wf-1' })
 
       expect(
@@ -3341,6 +4132,44 @@ describe('useAgentCrdtFollower', () => {
       expect.any(String),
       [expect.objectContaining({ op: 'delete_node', node_id: '1' })],
     )
+    unmount()
+  })
+
+  it('protects an accepted disconnect while reverting a rejected replacement', async () => {
+    const graph = fromPartial<LGraph>({})
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)
+    bridge().isSubscribeBaselineIntegrated = true
+    enqueue([
+      { op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 },
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 3,
+        from_slot: 0,
+        to_node: 2,
+        to_slot: 0,
+        link_type: 'IMAGE',
+      },
+    ])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.calls[0]
+    const result: DocOpsResult = {
+      workflowId: 'wf-1',
+      ok: false,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+      failed: {
+        index: 1,
+        op_id: ops[1].op_id,
+        code: 'unknown_node',
+        message: 'Unknown node',
+      },
+    }
+    dispatchFrame('doc_ops_result', result)
+    const owns = projectionState.revertRejected.mock.lastCall?.[2]
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('2', 1)).toBe(false)
     unmount()
   })
 
@@ -3599,11 +4428,20 @@ describe('useAgentCrdtFollower', () => {
       expect(projectionState.discardPending).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
       )
+      expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       expect(status().outcomes).toMatchObject({
         received: 1,
         applied: 0,
         skipped: 1,
       })
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 43,
+        actor: 'human:someone-else:tab',
+        catchUp: false,
+      })
+      expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       unmount()
     })
 
@@ -4017,8 +4855,16 @@ describe('useAgentCrdtFollower', () => {
   it('sends eight same-tick human deletes as one doc_ops batch in node order', async () => {
     const { enqueue, unmount } = mountWithHumanOps()
 
-    for (let id = 1; id <= 8; id++)
-      enqueue([{ op: 'delete_node', node_id: String(id), removed_links: [] }])
+    const deleteNode = (id: string) =>
+      enqueue([{ op: 'delete_node', node_id: id, removed_links: [] }])
+    deleteNode('1')
+    deleteNode('2')
+    deleteNode('3')
+    deleteNode('4')
+    deleteNode('5')
+    deleteNode('6')
+    deleteNode('7')
+    deleteNode('8')
     await Promise.resolve()
 
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
@@ -4039,7 +4885,11 @@ describe('useAgentCrdtFollower', () => {
     await Promise.resolve()
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
 
-    dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 9, actor: 'agent:x' })
+    dispatchFrame('doc_reset', {
+      workflowId: 'wf-1',
+      seq: 9,
+      actor: 'agent:x',
+    })
 
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
     expect(await settledHumanOpStates()).toEqual([
@@ -4053,7 +4903,11 @@ describe('useAgentCrdtFollower', () => {
     const { enqueue, unmount } = mountWithHumanOps()
 
     enqueue([{ op: 'delete_node', node_id: '1', removed_links: [] }])
-    dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 9, actor: 'agent:x' })
+    dispatchFrame('doc_reset', {
+      workflowId: 'wf-1',
+      seq: 9,
+      actor: 'agent:x',
+    })
     await Promise.resolve()
 
     expect(clientState.sendOps).not.toHaveBeenCalled()
@@ -4094,32 +4948,44 @@ describe('useAgentCrdtFollower', () => {
     >['enqueueHumanOperations']
 
     function mountWriter(initial: string): {
+      user: Ref<string>
       unmount: () => void
       workflowId: Ref<string | null>
       isTargetActive: Ref<boolean>
       enqueue: Enqueue
       holdsWorkflow: (workflowId: string) => boolean
       canResumeHeldWorkflow: (workflowId: string) => boolean
-      noteUnboundLocalIntent: (target?: string) => void
+      noteUnboundLocalIntent: (
+        target?: string,
+        reason?: 'dropped' | 'held',
+      ) => void
+      noteDroppedEdits: (target: string, input: DeferredLinkInput) => void
       waitingEditWorkflowIds: Readonly<Ref<ReadonlySet<string>>>
     } {
+      const user = ref('first')
       const workflowId = ref<string | null>(initial)
       const isTargetActive = ref(true)
       let enqueue!: Enqueue
       let holdsWorkflow!: (workflowId: string) => boolean
       let canResumeHeldWorkflow!: (workflowId: string) => boolean
-      let noteUnboundLocalIntent!: (target?: string) => void
+      let noteUnboundLocalIntent!: (
+        target?: string,
+        reason?: 'dropped' | 'held',
+      ) => void
+      let noteDroppedEdits!: (target: string, input: DeferredLinkInput) => void
       let waitingEditWorkflowIds!: Readonly<Ref<ReadonlySet<string>>>
       const host = defineComponent({
         setup() {
           const follower = useAgentCrdtFollower(workflowId, {
             transport: agentSocket.transport,
             isTargetActive,
+            userId: () => user.value,
           })
           enqueue = follower.enqueueHumanOperations
           holdsWorkflow = follower.holdsWorkflow
           canResumeHeldWorkflow = follower.canResumeHeldWorkflow
           noteUnboundLocalIntent = follower.noteUnboundLocalIntent
+          noteDroppedEdits = follower.noteDroppedEdits
           waitingEditWorkflowIds = follower.waitingEditWorkflowIds
           return () => null
         },
@@ -4135,6 +5001,7 @@ describe('useAgentCrdtFollower', () => {
       })
       bridge().subscribedWorkflowId = initial
       return {
+        user,
         unmount,
         workflowId,
         isTargetActive,
@@ -4142,6 +5009,7 @@ describe('useAgentCrdtFollower', () => {
         holdsWorkflow,
         canResumeHeldWorkflow,
         noteUnboundLocalIntent,
+        noteDroppedEdits,
         get waitingEditWorkflowIds() {
           return waitingEditWorkflowIds
         },
@@ -4467,6 +5335,411 @@ describe('useAgentCrdtFollower', () => {
         }
       })
 
+      it('bounds grace for a first edit despite an unrelated subscribe answer', async () => {
+        const writer = mountWriter('previous')
+        await nextTick()
+        await followToBlankTab(writer)
+        await returnToTab(writer, 'current')
+        clientState.sendOps.mockReturnValue(false)
+        try {
+          writer.enqueue([deleteNode('1')])
+          await Promise.resolve()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'previous' })
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['current'])
+        } finally {
+          clientState.sendOps.mockReturnValue(true)
+          writer.unmount()
+        }
+      })
+
+      it('protects a canvas seed on reload without reporting a dropped edit', () => {
+        vi.useFakeTimers()
+        try {
+          const writer = mountWriter('seed')
+          writer.noteUnboundLocalIntent('seed')
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(hasUnsyncedHumanOps('seed')).toBe(true)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it.for([
+        {
+          state: 'unconfirmed',
+          settle: () => {
+            bridge().subscribedWorkflowId = null
+            dispatchFrame('doc_subscribed', {
+              ok: false,
+              workflowId: 'unconfirmed',
+            })
+          },
+        },
+        {
+          state: 'unacknowledged',
+          settle: () => vi.advanceTimersByTime(20000),
+        },
+      ])(
+        'keeps $state delivery visible and reload protected',
+        async ({ state, settle }) => {
+          vi.useFakeTimers()
+          try {
+            const writer = mountWriter(state)
+            writer.enqueue([deleteNode('1')])
+            await Promise.resolve()
+            settle()
+            expect(await settledStates()).toEqual([state])
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect(writer.waitingEditWorkflowIds.value.has(state)).toBe(true)
+            expect(hasUnsyncedHumanOps(state)).toBe(true)
+            writer.unmount()
+          } finally {
+            vi.useRealTimers()
+          }
+        },
+      )
+
+      it.for([
+        {
+          action: 'identity',
+          discard: (writer: ReturnType<typeof mountWriter>) => {
+            writer.user.value = 'second'
+          },
+        },
+        {
+          action: 'replacement',
+          discard: async (writer: ReturnType<typeof mountWriter>) => {
+            await returnToTab(writer, 'replacement')
+            dispatchFrame('doc_subscribed', {
+              ok: true,
+              workflowId: 'replacement',
+            })
+            expect(projectionState.replaceOnNextFrame).toHaveBeenCalledWith(
+              'replacement',
+            )
+          },
+        },
+      ])(
+        'does not report deliberate $action as delivery failure',
+        async ({ action, discard }) => {
+          vi.useFakeTimers()
+          try {
+            const writer = await startUnconfirmed(action)
+            bridge().currentLineageSeq = null
+            await followToBlankTab(writer)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect(writer.waitingEditWorkflowIds.value.has(action)).toBe(true)
+            await discard(writer)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            expect(hasUnsyncedHumanOps(action)).toBe(false)
+            writer.unmount()
+          } finally {
+            vi.useRealTimers()
+          }
+        },
+      )
+
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5046220298
+      it('keeps an edit that expired while held visible after a later successful edit', async () => {
+        vi.useFakeTimers()
+        try {
+          const writer = await startUnconfirmed('expiry')
+          bridge().currentLineageSeq = null
+          await followToBlankTab(writer)
+          await returnToTab(writer, 'other')
+          vi.advanceTimersByTime(300000)
+          expect(await settledStates()).toEqual([
+            'unconfirmed',
+            'undeliverable',
+          ])
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.has('expiry')).toBe(true)
+          expect(hasUnsyncedHumanOps('expiry')).toBe(true)
+
+          await returnToTab(writer, 'expiry')
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'expiry' })
+          const sent = clientState.sendOps.mock.calls.length
+          writer.enqueue([deleteNode('3')])
+          await Promise.resolve()
+          expect(clientState.sendOps).toHaveBeenCalledTimes(sent + 1)
+          ackSent(sent)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.has('expiry')).toBe(true)
+          expect(hasUnsyncedHumanOps('expiry')).toBe(true)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('shows an unminted dropped edit until document reset', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-unminted')
+          await nextTick()
+          dispatchFrame('doc_subscribed', {
+            ok: true,
+            workflowId: 'wf-unminted',
+          })
+          writer.noteUnboundLocalIntent('wf-unminted', 'dropped')
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-unminted',
+          ])
+          dispatchFrame('doc_reset', { workflowId: 'wf-unminted', seq: 2 })
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('HC-13: shows a dropped edit as waiting after the threshold until the document resets', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13')
+          await nextTick()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13' })
+          writer.noteDroppedEdits(
+            'wf-hc-13',
+            grownInput('wf-hc-13', 'images.image1'),
+          )
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-13'])
+
+          dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      function grownInput(
+        rootGraphId: string,
+        inputName: string,
+      ): DeferredLinkInput {
+        return { rootGraphId, nodeId: '5', inputName }
+      }
+
+      // The document holds node 5 with its grown inputs, as it does once the
+      // host has caught up with the grow.
+      function seedGrownInputs(...names: string[]): void {
+        const node = new Map([['inputs', names.map((name) => ({ name }))]])
+        bridge().follower.doc.getMap = () => ({
+          toJSON: () => ({}),
+          get: (id: string) => (id === '5' ? node : undefined),
+        })
+      }
+
+      function connectTo(slot: number, linkId = 70 + slot) {
+        return {
+          op: 'connect' as const,
+          link_id: linkId,
+          from_node: '1',
+          from_slot: 0,
+          to_node: '5',
+          to_slot: slot,
+          link_type: 'IMAGE',
+        }
+      }
+
+      function settleSent(index: number, ok: boolean): void {
+        const [workflowId, , ops] = clientState.sendOps.mock.calls[index]
+        dispatchFrame('doc_ops_result', {
+          workflowId,
+          ok,
+          applied: ok ? ops.map((op) => op.op_id) : [],
+          skipped: [],
+          ...(ok ? {} : { code: 'rejected' }),
+        })
+      }
+
+      it('HC-13d: keeps the dropped-edit mark through a failed redo and an unrelated ack, and clears it once the redo is acknowledged', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13d')
+          await nextTick()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13d' })
+          seedGrownInputs('images.image0', 'images.image1')
+          writer.noteDroppedEdits(
+            'wf-hc-13d',
+            grownInput('wf-hc-13d', 'images.image1'),
+          )
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13d',
+          ])
+
+          writer.enqueue([connectTo(1)])
+          await Promise.resolve()
+          settleSent(0, false)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13d',
+          ])
+
+          writer.enqueue([connectTo(0)])
+          await Promise.resolve()
+          settleSent(1, true)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13d',
+          ])
+
+          writer.enqueue([connectTo(1, 90)])
+          await Promise.resolve()
+          settleSent(2, true)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS * 6)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('HC-13e: redoing one dropped input leaves the workflow marked while another dropped input is still unsent', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13e')
+          await nextTick()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13e' })
+          seedGrownInputs('images.image0', 'images.image1', 'images.image2')
+          writer.noteDroppedEdits(
+            'wf-hc-13e',
+            grownInput('wf-hc-13e', 'images.image1'),
+          )
+          writer.noteDroppedEdits(
+            'wf-hc-13e',
+            grownInput('wf-hc-13e', 'images.image2'),
+          )
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+
+          writer.enqueue([connectTo(1)])
+          await Promise.resolve()
+          settleSent(0, true)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13e',
+          ])
+
+          writer.enqueue([connectTo(2)])
+          await Promise.resolve()
+          settleSent(1, true)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it.for([deleteNode('5'), { op: 'clear' as const, removed_nodes: [5] }])(
+        'HC-13f: applied $op resolves only the removed nodes’ dropped inputs',
+        async (operation) => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+          try {
+            const workflowId = 'wf-hc-13f'
+            const writer = mountWriter(workflowId)
+            await nextTick()
+            dispatchFrame('doc_subscribed', { ok: true, workflowId })
+            writer.noteDroppedEdits(
+              workflowId,
+              grownInput(workflowId, 'images.image1'),
+            )
+            writer.noteDroppedEdits(
+              workflowId,
+              grownInput(workflowId, 'images.image2'),
+            )
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS + 1)
+            expect(writer.waitingEditWorkflowIds.value.has(workflowId)).toBe(
+              true,
+            )
+
+            writer.enqueue([deleteNode('5')])
+            await Promise.resolve()
+            settleSent(0, false)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS + 1)
+            expect(writer.waitingEditWorkflowIds.value.has(workflowId)).toBe(
+              true,
+            )
+
+            writer.noteDroppedEdits(workflowId, {
+              ...grownInput(workflowId, 'images.image1'),
+              nodeId: '6',
+            })
+            writer.enqueue([operation])
+            await Promise.resolve()
+            settleSent(1, true)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS + 1)
+            expect(writer.waitingEditWorkflowIds.value.has(workflowId)).toBe(
+              true,
+            )
+
+            writer.enqueue([deleteNode('6')])
+            await Promise.resolve()
+            settleSent(2, true)
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            writer.unmount()
+          } finally {
+            vi.useRealTimers()
+          }
+        },
+      )
+
+      it('HC-13b: unbound local intent that is not a drop never shows the waiting mark', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13b')
+          await nextTick()
+          dispatchFrame('doc_subscribed', {
+            ok: true,
+            workflowId: 'wf-hc-13b',
+          })
+          writer.noteUnboundLocalIntent('wf-hc-13b')
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS * 2)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('HC-13c: a reset for a workflow this follower is not subscribed to clears its dropped-edit mark', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13c')
+          await nextTick()
+          dispatchFrame('doc_subscribed', {
+            ok: true,
+            workflowId: 'wf-hc-13c',
+          })
+          writer.noteDroppedEdits(
+            'wf-hc-13c-other',
+            grownInput('wf-hc-13c-other', 'images.image1'),
+          )
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13c-other',
+          ])
+          dispatchFrame('doc_reset', { workflowId: 'wf-hc-13c-other', seq: 2 })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
       it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {
         const writer = mountWriter('wf-hc-11')
         writer.enqueue([deleteNode('1')])
@@ -4742,17 +6015,28 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it.for([{ resetWhileInactive: false }, { resetWhileInactive: true }])(
-    'reports prior confirmation after reactivation only for the same lineage ($resetWhileInactive)',
-    async ({ resetWhileInactive }) => {
+  it.for([
+    {
+      lineage: 'unchanged',
+      whileInactive: () => {},
+      expectedDetails: { context: { since_confirm_s: expect.any(Number) } },
+    },
+    {
+      lineage: 'reset',
+      whileInactive: () =>
+        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 }),
+      expectedDetails: {},
+    },
+  ])(
+    'reports prior confirmation after reactivation only for the same lineage ($lineage)',
+    async ({ whileInactive, expectedDetails }) => {
       vi.useFakeTimers()
       const { unmount, status, isTargetActive } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true })
       vi.advanceTimersByTime(1000)
       isTargetActive.value = false
       await nextTick()
-      if (resetWhileInactive)
-        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 })
+      whileInactive()
       isTargetActive.value = true
       await nextTick()
       const spendSilentBudget = (): void => {
@@ -4787,9 +6071,7 @@ describe('useAgentCrdtFollower', () => {
             operation: 'sync',
             outcome: 'gave_up',
           },
-          ...(!resetWhileInactive && {
-            context: { since_confirm_s: expect.any(Number) },
-          }),
+          ...expectedDetails,
         },
       )
       bridge().reconcile.mockClear()

@@ -55,6 +55,11 @@ The headline shows the plan price before tax, including all seats. Only
 `/billing/preview-subscribe` receives the selected address. Editing hides
 the previous tax and total and disables Pay until the latest preview supplies
 `tax_cents`, a quote ID and a version. Zero tax is a completed result.
+
+For a new subscription with automatic tax, show the renewal date separately
+from today's charge. Treat `renewal_amount_cents` as an estimate because tax
+can change. If the estimate is missing, omit the price. The catalog rate
+does not establish the total due at renewal.
 Subscribe sends the accepted quote ID and version. If the price changes,
 the buyer must review the replacement before paying again. A replacement
 Stripe form must confirm the address again, even if the old form failed
@@ -70,6 +75,14 @@ Stripe displays the exact tax and final total before confirmation.
 An absent or false field keeps ordinary payment selection.
 If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
 continue to Stripe and waits for another click.
+
+If Cloud returns `TOPUP_TAX_CLASSIFICATION_REQUIRED` at quote or payment,
+direct the buyer to support. Keep Pay and retries closed. Cancel any
+unsent payment while eligibility, balance or authorization is loading.
+After submission, keep watching that payment through authentication and
+settlement. If a late refusal arrives while the purchase is open and
+workspace recovery returns no operation or an unrelated one, recheck the
+original purchase. A paid or processing purchase keeps its own outcome.
 
 For a fresh Cloud purchase, direct payment sends the purchase ID to
 `/api/billing/topup/interactive`. Tax-required hosted checkout sends that ID
@@ -226,6 +239,13 @@ stamps `billing_surface: 'billing_web'` and sends to both sinks.
 PostHog adds `$feature/<flag>` to an event only once this origin has loaded
 the flags, so billing events wait for that load, at most three seconds,
 before they reach PostHog. The rollout cohort tiles split on those flags.
+
+A billing handoff tab may be signed in as another account than the browser, and
+holds a scoped session. It runs no RUM, and its PostHog keeps identity in
+memory, loads no flags or surveys, reads no ad click ids and never resets. Each
+event carries `entry_path: '/handoff'` and the link's `utm_*` tags and
+`correlation_id`; nothing else of the link's query is kept. A used or expired
+link counts as an anonymous visit.
 
 ### Attempt and operation events
 

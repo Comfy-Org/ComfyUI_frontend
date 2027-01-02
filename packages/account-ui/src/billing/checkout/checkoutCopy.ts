@@ -57,6 +57,7 @@ export interface CheckoutCopy {
   readonly totalDueToday: string
   readonly renewsAt: (amount: string, date: string) => string
   readonly renewsAtAmount: (amount: string) => string
+  readonly renewalTaxTerms?: (date?: string) => string
   readonly discount: Readonly<Record<DiscountKind, string>>
   readonly promoCodePlaceholder: string
   readonly applyPromoCode: string

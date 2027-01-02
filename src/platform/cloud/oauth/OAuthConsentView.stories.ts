@@ -104,6 +104,18 @@ export const ComfyCli: Story = {
   },
 }
 
+export const ComfyRouterForMac: Story = {
+  args: {
+    initialChallenge: {
+      ...baseChallenge,
+      client_display_name: 'Comfy Router for Mac',
+      resource_display_name: 'Comfy Router',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+      scopes: ['comfy-router:models:read', 'comfy-router:models:invoke'],
+    },
+  },
+}
+
 export const RemoteWebClient: Story = {
   args: {
     initialChallenge: {
@@ -184,6 +196,25 @@ export const SessionAccount: Story = {
       ...baseChallenge,
       user_email: 'grace@example.com',
       user_display_name: 'Grace Hopper',
+    },
+  },
+}
+
+export const DesktopWorkspacePicker: Story = {
+  args: {
+    initialChallenge: {
+      ...baseChallenge,
+      scopes: [
+        'comfy-cloud:user:read',
+        'comfy-cloud:jobs:write',
+        'comfy-cloud:workspace-token:mint',
+        'comfy-cloud:billing:write',
+        'comfy-cloud:web-session:mint',
+      ],
+      workspaces: [
+        baseChallenge.workspaces[1],
+        { id: 'studio', name: 'Design Studio', type: 'team', role: 'owner' },
+      ],
     },
   },
 }

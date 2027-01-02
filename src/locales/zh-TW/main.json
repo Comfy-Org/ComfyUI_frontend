@@ -5388,7 +5388,6 @@
       "searchLabel": "搜尋工作區成員",
       "searchPlaceholder": "以電子郵件邀請"
     },
-    "newProject": "新增專案",
     "notFound": {
       "itemMessage": "此項目可能已被刪除，或您無權存取。",
       "itemTitle": "找不到項目"
@@ -7423,7 +7422,8 @@
           "title": "自動加值需要您的帳單地址"
         },
         "overLimit": {
-          "body": "此次加值含稅費用為 {attempted}，超過您每月上限中剩餘的 {remaining}。未向您收費。",
+          "body": "此次加值費用為 {attempted}，超過您每月上限中剩餘的 {remaining}。未向您收費。",
+          "bodyWithTax": "此次加值含稅費用為 {attempted}，超過您每月上限中剩餘的 {remaining}。未向您收費。",
           "title": "已略過自動加值"
         }
       },

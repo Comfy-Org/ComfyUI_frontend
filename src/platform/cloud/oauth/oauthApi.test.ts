@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
+  firstPartyClientIcon,
   redirectHost,
   submitOAuthConsentDecision,
   verifiedClient,
@@ -477,5 +478,47 @@ describe('verifiedClientIcon', () => {
     ['cursor', 'icon-[comfy--cursor]'],
   ] as const)('maps %s to %s', ([platform, icon]) => {
     expect(verifiedClientIcon(platform)).toBe(icon)
+  })
+})
+
+describe('firstPartyClientIcon', () => {
+  const routerMacRedirect = 'org.comfy.router.mac://oauth-callback'
+  const routerMacIcon = '/assets/images/comfy-router-mac-icon.png'
+
+  it('maps the first-party Comfy Router for Mac redirect to its icon', () => {
+    expect(
+      firstPartyClientIcon({
+        client_provenance: 'first_party',
+        redirect_uri: routerMacRedirect,
+      }),
+    ).toBe(routerMacIcon)
+  })
+
+  it.for([
+    [
+      'a first-party client with an unmapped redirect',
+      {
+        client_provenance: 'first_party',
+        redirect_uri: 'http://127.0.0.1:50632/cb',
+      },
+    ],
+    [
+      'a first-party client with no redirect_uri',
+      { client_provenance: 'first_party', redirect_uri: undefined },
+    ],
+    [
+      'a dynamic client that registers the Mac scheme',
+      { client_provenance: 'dynamic', redirect_uri: routerMacRedirect },
+    ],
+    [
+      'a client without provenance that registers the Mac scheme',
+      { client_provenance: undefined, redirect_uri: routerMacRedirect },
+    ],
+    [
+      'a first-party client with an unparseable redirect_uri',
+      { client_provenance: 'first_party', redirect_uri: 'not a url' },
+    ],
+  ] as const)('returns undefined for %s', ([, challenge]) => {
+    expect(firstPartyClientIcon(challenge)).toBeUndefined()
   })
 })

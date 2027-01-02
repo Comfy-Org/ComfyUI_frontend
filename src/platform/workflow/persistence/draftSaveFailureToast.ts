@@ -5,12 +5,12 @@ import { t } from '@/i18n'
 let memoryOnlyFailureShown = false
 
 /** Shows the failed-draft toast; only once per page while storage is memory-only. */
-export function showDraftSaveFailedToast(): void {
+export function showDraftSaveFailedToast(name?: string): void {
   if (!safeLocalStorage.isPersistent) {
     if (memoryOnlyFailureShown) return
     memoryOnlyFailureShown = true
   }
-  useToast().error(t('g.error'), {
+  useToast().error(name || t('g.error'), {
     description: t('toastMessages.failedToSaveDraft'),
   })
 }

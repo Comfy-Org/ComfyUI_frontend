@@ -48,19 +48,29 @@ export function setStorageApiKeySubject(subject: string | null): void {
   apiKeySubject.value = subject
 }
 
-/** The signed-in account Cloud storage is scoped to; null when signed out, undefined before auth reports. */
-export function getAccountStorageSubject(): string | null | undefined {
-  if (!isCloud) return undefined
+/** The signed-in or API-key account on every distribution; null when signed out, undefined before auth reports. */
+export function getStorageAccountIdentity(): string | null | undefined {
   const identity = accountSubject.value
   return identity === undefined ? undefined : (identity ?? apiKeySubject.value)
 }
 
-/** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
-export function getAccountStorageScope(): string {
-  const workspaceId = getWorkspaceId()
-  const subject = getAccountStorageSubject()
+/** The signed-in account Cloud storage is scoped to; null when signed out, undefined before auth reports. */
+export function getAccountStorageSubject(): string | null | undefined {
+  return isCloud ? getStorageAccountIdentity() : undefined
+}
+
+/** Joins an account subject and a workspace into a storage scope; the workspace alone before auth reports. */
+export function accountWorkspaceScope(
+  subject: string | null | undefined,
+  workspaceId: string,
+): string {
   if (subject === undefined) return workspaceId
   return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
+}
+
+/** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
+export function getAccountStorageScope(): string {
+  return accountWorkspaceScope(getAccountStorageSubject(), getWorkspaceId())
 }
 
 /** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */
@@ -139,6 +149,35 @@ export const StorageKeys = {
     return `Comfy.Agent.DeletedThreads:${workspaceId}`
   },
 
+  agentOnboarded(scope: string): string {
+    return `Comfy.AgentPanel.onboarded:${scope}`
+  },
+
+  agentRunModePreference(scope: string): string {
+    return `Comfy.Agent.RunModePreference:${scope}`
+  },
+
+  agentPanelDiscovered(scope: string): string {
+    return `Comfy.AgentPanel.discovered:${scope}`
+  },
+
+  agentRunNoticeDismissed(scope: string): string {
+    return `Comfy.AgentPanel.runNoticeDismissed:${scope}`
+  },
+
+  agentFreeUseNoticeDismissed(scope: string): string {
+    return `Comfy.AgentPanel.freeUseNoticeDismissed:${scope}`
+  },
+
+  agentCrdtNote(scope: string): string {
+    return `Comfy.Agent.CrdtDevPanel.note:${scope}`
+  },
+
+  agentPanelOpen: 'Comfy.AgentPanel.open',
+  agentCrdtPanelOpen: 'Comfy.Agent.CrdtDevPanel.open',
+  agentCrdtPanelHidden: 'Comfy.Agent.CrdtDevPanel.hidden',
+  agentCrdtDocId: 'Comfy.Agent.CrdtDocId',
+
   agentComposerDraft(workspaceId: string): string {
     return `Comfy.Agent.ComposerDraft:${workspaceId}`
   },
@@ -183,5 +222,11 @@ export const StorageKeys = {
     agentComposerDraft: 'Comfy.Agent.ComposerDraft:',
     agentPendingSendDraft: 'Comfy.Agent.PendingSendDraft:',
     agentSkillDrafts: 'Comfy.Agent.SkillDrafts:',
+    agentOnboarded: 'Comfy.AgentPanel.onboarded:',
+    agentRunModePreference: 'Comfy.Agent.RunModePreference:',
+    agentPanelDiscovered: 'Comfy.AgentPanel.discovered:',
+    agentRunNoticeDismissed: 'Comfy.AgentPanel.runNoticeDismissed:',
+    agentFreeUseNoticeDismissed: 'Comfy.AgentPanel.freeUseNoticeDismissed:',
+    agentCrdtNote: 'Comfy.Agent.CrdtDevPanel.note:',
   },
 } as const

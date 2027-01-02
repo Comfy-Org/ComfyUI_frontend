@@ -11,7 +11,8 @@ type QueueSendResult =
   | void
   | boolean
   | 'deferred'
-  | Promise<void | boolean | 'deferred'>
+  | 'withdrawn'
+  | Promise<void | boolean | 'deferred' | 'withdrawn'>
 
 export function useAgentPromptQueue(options: {
   isBusy: () => boolean
@@ -25,14 +26,17 @@ export function useAgentPromptQueue(options: {
 }) {
   const queue = useAgentPromptQueueStore()
   let pumping = false
-  let pumpingId: string | null = null
   let pumpRequested = false
+
+  type SettledSend =
+    | { kind: 'deferred'; id: string }
+    | { kind: 'withdrawn'; id: string }
 
   async function settleStartedSend(
     id: string,
     submitted: QueueSendResult,
-  ): Promise<string | null> {
-    let sent: void | boolean | 'deferred'
+  ): Promise<SettledSend | null> {
+    let sent: void | boolean | 'deferred' | 'withdrawn'
     try {
       sent = await submitted
     } catch (error) {
@@ -48,7 +52,11 @@ export function useAgentPromptQueue(options: {
     }
     if (sent === 'deferred') {
       queue.release(id)
-      return id
+      return { kind: 'deferred', id }
+    }
+    if (sent === 'withdrawn') {
+      queue.withdraw(id)
+      return { kind: 'withdrawn', id }
     }
     if (sent === false) {
       const wasActive = queue.runningId === id
@@ -71,28 +79,38 @@ export function useAgentPromptQueue(options: {
     const next = currentNextItem()
     if (!next) return
     pumping = true
-    pumpingId = next.id
     queue.begin(next.id)
-    let deferredId: string | null = null
+    queue.markDispatching(next.id, true)
+    let settled: SettledSend | null = null
     try {
-      deferredId = await settleStartedSend(next.id, options.sendItem(next))
+      settled = await settleStartedSend(next.id, options.sendItem(next))
     } finally {
-      pumpingId = null
+      queue.markDispatching(next.id, false)
       pumping = false
     }
     if (pumpRequested) {
       pumpRequested = false
-      if (deferredId === null) await settleActiveAndPump()
-      else if (currentNextItem()?.id !== deferredId) await pump()
+      const declinedInThisChat =
+        settled?.kind === 'withdrawn' && queue.hasItem(settled.id)
+      if (declinedInThisChat) return
+      if (settled === null) await settleActiveAndPump()
+      else if (
+        settled.kind === 'deferred' &&
+        currentNextItem()?.id !== settled.id
+      )
+        await pump()
+      else if (settled.kind === 'withdrawn') await pump()
     }
   }
 
   async function settleActiveAndPump(): Promise<void> {
     if (options.isBusy()) return
-    if (queue.runningId && queue.runningId !== pumpingId)
+    if (queue.runningId && !queue.isDispatching(queue.runningId))
       queue.finish(queue.runningId)
     await pump()
   }
+
+  queue.onDispatchFailed(() => void pump())
 
   watch(
     () => queue.editingId,

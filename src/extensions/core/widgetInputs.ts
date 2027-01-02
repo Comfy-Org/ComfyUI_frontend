@@ -138,9 +138,12 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
-  override configure(serializedNode: ISerialisedNode) {
+  override configure(
+    serializedNode: ISerialisedNode,
+    options?: Parameters<LGraphNode['configure']>[1],
+  ) {
     const type = serializedNode.outputs?.[0]?.type
-    super.configure(serializedNode)
+    super.configure(serializedNode, options)
     if (
       !this.graph ||
       this.widgets?.length ||
@@ -152,7 +155,7 @@ export class PrimitiveNode extends LGraphNode {
     useWidgetValueStore().setNodeWidgetRestoration(
       this.graph.rootGraph.id,
       this.id,
-      createWidgetRestorationState(serializedNode),
+      createWidgetRestorationState(serializedNode, undefined, options),
     )
   }
 
@@ -637,7 +640,18 @@ export const widgetInputsExtension: ComfyExtension = {
 
             const w = this.widgets.find((w) => w.name === name)
             if (!w) {
-              this.removeInput(this.inputs.findIndex((i) => i === input))
+              // A connected unnamed dynamic socket can carry an empty widget
+              // marker without a widget. Keep its cable as an ordinary input.
+              const slot = this.inputs.indexOf(input)
+              if (
+                name === '' &&
+                input.name === '' &&
+                this.isInputConnected(slot)
+              ) {
+                input.widget = undefined
+                continue
+              }
+              this.removeInput(slot)
             }
           }
         }

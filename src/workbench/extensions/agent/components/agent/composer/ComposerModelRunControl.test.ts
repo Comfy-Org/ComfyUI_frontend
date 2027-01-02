@@ -25,7 +25,7 @@ import RunModePopover from './RunModePopover.vue'
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 const fetchApi = vi.mocked(api.fetchApi)
 const telemetryProvider = useTelemetry()
@@ -201,7 +201,7 @@ describe('ComposerModelRunControl', () => {
 
       await user.click(trigger)
       const menu = await screen.findByRole('menu')
-      expect(menu).toHaveClass('bg-secondary', 'w-80')
+      expect(menu).toHaveClass('bg-background', 'w-80')
       expect(menu).toHaveAccessibleDescription(
         'Choose when the agent needs your consent',
       )

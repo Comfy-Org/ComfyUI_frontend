@@ -1,4 +1,5 @@
 import {
+  SCHEMA_VERSION,
   applyOps,
   linksMap,
   mint,
@@ -40,6 +41,24 @@ class TestSource extends LGraphNode {
   }
 }
 
+/** Another class with TestNote's input: a reused id must not take its link. */
+class TestReader extends LGraphNode {
+  static override title = 'Test Reader'
+  constructor() {
+    super('Test Reader')
+    this.addInput('image', 'IMAGE')
+  }
+}
+
+/** Another class with TestSource's output: a reused id must not feed its link. */
+class TestEmitter extends LGraphNode {
+  static override title = 'Test Emitter'
+  constructor() {
+    super('Test Emitter')
+    this.addOutput('image', 'IMAGE')
+  }
+}
+
 class TestNote extends LGraphNode {
   static override title = 'Note'
   constructor() {
@@ -73,7 +92,7 @@ function applyHostOp(host: Y.Doc, op: Op) {
 }
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
-  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
+  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck' | 'opIds'>>
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -163,10 +182,11 @@ function bindAndCatchUp(
   graph: LGraph,
   saved: ISerialisedGraph,
   deps: ConstructorParameters<typeof AgentCrdtProjection>[1] = {},
+  getGraph: () => LGraph = () => graph,
 ) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
-  const projection = new AgentCrdtProjection(() => graph, deps)
+  const projection = new AgentCrdtProjection(getGraph, deps)
   projection.bind(WORKFLOW_ID, follower)
   let seq = 0
   const deliver = (update: Uint8Array, classification: FrameClassification) => {
@@ -204,9 +224,495 @@ function bindAndCatchUp(
   return { host, hostEdit, projection, destroy }
 }
 
+describe('AgentCrdtProjection graph reconfiguration', () => {
+  it('reapplies a retained document link after the live graph drops it', () => {
+    const { graph, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)?.id
+
+    note.disconnectInput(0)
+    expect(note.getInputLink(0)).toBeNull()
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)?.id).toBe(linkId)
+  })
+
+  it('does not replay a retained link into an input owned by a pending local edit', () => {
+    const { graph, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    expect(note.getInputLink(0)).toBeNull()
+
+    projection.reconcileLinks(WORKFLOW_ID, (_nodeId, slot) => slot === 0)
+
+    expect(note.getInputLink(0)).toBeNull()
+  })
+
+  it('leaves a live-only workflow link alone during retained-link repair', () => {
+    const { graph, note } = buildLiveGraph()
+    const saved = structuredClone(graph.serialize())
+    saved.links = []
+    const { projection, destroy } = bindAndCatchUp(graph, saved)
+    onTestFinished(destroy)
+
+    expect(note.getInputLink(0)).not.toBeNull()
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    expect(note.getInputLink(0)).not.toBeNull()
+  })
+
+  it('does not retain a failed configure repair for a later graph', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+      throw new Error('configure repair failed')
+    })
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: true,
+      failureCount: 1,
+    })
+    expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
+  })
+
+  it('keeps a failed configure repair as evidence until a later repair reconnects the link', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)?.id
+
+    note.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+      throw new Error('configure repair failed')
+    })
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    graph.remove(source)
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    graph.add(source)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: true,
+      failureCount: 0,
+    })
+    expect(note.getInputLink(0)?.id).toBe(linkId)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
+  it('ends failed configure repair evidence once the document drops the link or the graph is replaced', () => {
+    const { graph, source, note } = buildLiveGraph()
+    let liveGraph: LGraph = graph
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+      {},
+      () => liveGraph,
+    )
+    onTestFinished(destroy)
+    const failRepair = () => {
+      note.disconnectInput(0)
+      vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+        throw new Error('configure repair failed')
+      })
+      projection.reconcileLinks(WORKFLOW_ID)
+    }
+
+    failRepair()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    liveGraph = buildLiveGraph().graph
+    expect(projection.hasRecordedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+
+    liveGraph = graph
+    failRepair()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    hostEdit(() => linksMap(host).clear())
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734920
+  it('keeps a live-only connection that occupies a retained link input', () => {
+    const { graph, note } = buildLiveGraph()
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    const liveOnly = other.connect(0, note, 0)
+    expect(note.getInputLink(0)?.id).toBe(liveOnly?.id)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+    expect(note.getInputLink(0)?.origin_id).toBe(other.id)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
+  // Guard from the deleted-link inverse on #25935: an occupant the document
+  // already deleted predates the document and must not survive repair.
+  it('replaces an occupant the document deleted with the retained link', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    const stale = note.getInputLink(0)!
+    const saved = structuredClone(graph.serialize())
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(saved),
+    )
+    onTestFinished(destroy)
+    const replacementId = 900
+    hostEdit(() => {
+      applyHostOp(host, {
+        ...HOST_OP,
+        op_id: 'd15c'.padEnd(32, '0'),
+        stamp: [2, HOST_OP.actor],
+        op: 'disconnect',
+        link_id: stale.id,
+        to_node: note.id,
+        to_slot: 0,
+      })
+      applyHostOp(host, {
+        ...HOST_OP,
+        op_id: 'c0nn'.padEnd(32, '0'),
+        stamp: [3, HOST_OP.actor],
+        op: 'connect',
+        link_id: replacementId,
+        from_node: other.id,
+        from_slot: 0,
+        to_node: note.id,
+        to_slot: 0,
+        link_type: 'IMAGE',
+      })
+    })
+    expect(note.getInputLink(0)?.origin_id).toBe(other.id)
+
+    graph.configure(saved)
+    const reopened = graph.getNodeById(note.id)!
+    expect(reopened.getInputLink(0)?.origin_id).toBe(source.id)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(reopened.getInputLink(0)?.origin_id).toBe(other.id)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734926
+  it('keeps failed repair evidence for a link a later repair skips as locally owned', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+      throw new Error('configure repair failed')
+    })
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+
+    projection.reconcileLinks(WORKFLOW_ID, (_nodeId, slot) => slot === 0)
+
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('keeps failed repair evidence for a skipped link while another link repairs', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const second = createRegisteredNode('TestNote', TestNote)
+    graph.add(second)
+    source.connect(0, second, 0)
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    second.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementation(() => {
+      throw new Error('configure repair failed')
+    })
+    projection.reconcileLinks(WORKFLOW_ID)
+    vi.mocked(source.connect).mockRestore()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+
+    projection.reconcileLinks(
+      WORKFLOW_ID,
+      (nodeId) => nodeId === String(note.id),
+    )
+
+    expect(second.getInputLink(0)?.origin_id).toBe(source.id)
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  // A document link names nodes by id and type. When the live id is reused by
+  // another class, the live node is not the one the link names, in either
+  // direction: the repair must not wire it, and the canvas stays out of sync.
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931
+  function reuseId<T extends LGraphNode>(
+    graph: LGraph,
+    replaced: LGraphNode,
+    type: string,
+    NodeClass: new () => T,
+  ): T {
+    const reused = createRegisteredNode(type, NodeClass)
+    graph.remove(replaced)
+    reused.id = replaced.id
+    graph.add(reused)
+    expect(graph.getNodeById(replaced.id)).toBe(reused)
+    return reused
+  }
+
+  it('does not replay a retained link into a reused target id of another type', () => {
+    const { graph, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const reader = reuseId(graph, note, 'TestReader', TestReader)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    expect(graph.links.size).toBe(0)
+    expect(reader.getInputLink(0)).toBeNull()
+    expect(projection.hasRecordedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('does not replay a retained link from a reused origin id of another type', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const emitter = reuseId(graph, source, 'TestEmitter', TestEmitter)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    expect(graph.links.size).toBe(0)
+    expect(note.getInputLink(0)).toBeNull()
+    expect(emitter.outputs[0].links ?? []).toEqual([])
+    expect(projection.hasRecordedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('still replays a retained link into a same-type node that reuses the id', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)?.id
+    const reopened = reuseId(graph, note, 'TestNote', TestNote)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: true,
+      failureCount: 0,
+    })
+    expect(reopened.getInputLink(0)).toMatchObject({
+      id: linkId,
+      origin_id: source.id,
+    })
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
+  function graphWithReusedLinkId(previouslyConnected: boolean) {
+    const { graph, source, note } = buildLiveGraph()
+    const other = createRegisteredNode('TestNote', TestNote)
+    graph.add(other)
+    if (previouslyConnected) source.connect(0, other, 0)
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const id = note.getInputLink(0)!.id
+    note.disconnectInput(0)
+    if (previouslyConnected) other.disconnectInput(0)
+    expect(
+      source.connect(0, other, 0, undefined, { requestedId: id })?.id,
+    ).toBe(id)
+
+    return { projection, other, note, id }
+  }
+
+  it.for([false, true])(
+    'preserves a reused link id on another input (previously connected: %s)',
+    (previouslyConnected) => {
+      const { projection, other, note, id } =
+        graphWithReusedLinkId(previouslyConnected)
+      projection.reconcileLinks(WORKFLOW_ID)
+
+      expect(other.getInputLink(0)?.id).toBe(id)
+      expect(note.getInputLink(0)).toBeNull()
+    },
+  )
+
+  it('records a type mismatch on a prewired replacement with a renamed input', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const id = note.getInputLink(0)!.id
+    const reader = reuseId(graph, note, 'TestReader', TestReader)
+    reader.inputs[0].name = 'renamed'
+    expect(
+      source.connect(0, reader, 0, undefined, { requestedId: id })?.id,
+    ).toBe(id)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(reader.getInputLink(0)?.id).toBe(id)
+  })
+
+  it('keeps a failed repair when a wired replacement has a different type', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const id = note.getInputLink(0)!.id
+    const reader = reuseId(graph, note, 'TestReader', TestReader)
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(
+      source.connect(0, reader, 0, undefined, { requestedId: id })?.id,
+    ).toBe(id)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(reader.getInputLink(0)?.id).toBe(id)
+  })
+
+  // Same class, same input, but the live input holds a different connection
+  // under the document link's id. That connection is live-only: the repair
+  // must not replace it with the document's link.
+  it('does not replay a retained link over a live link that reuses its id from another origin', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)!.id
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    graph.removeLink(linkId)
+    expect(
+      other.connect(0, note, 0, undefined, { requestedId: linkId })?.id,
+    ).toBe(linkId)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toMatchObject({
+      id: linkId,
+      origin_id: other.id,
+    })
+    expect(source.outputs[0].links ?? []).toEqual([])
+    expect(graph.links.size).toBe(1)
+  })
+
+  // Same origin node, but another output feeds the input under the document
+  // link's id: still a different connection, so the repair keeps it too.
+  it('does not replay a retained link over a live link that reuses its id from another output', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)!.id
+    source.addOutput('preview', 'IMAGE')
+    graph.removeLink(linkId)
+    expect(
+      source.connect(1, note, 0, undefined, { requestedId: linkId })?.id,
+    ).toBe(linkId)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toMatchObject({
+      id: linkId,
+      origin_id: source.id,
+      origin_slot: 1,
+    })
+    expect(source.outputs[0].links ?? []).toEqual([])
+    expect(graph.links.size).toBe(1)
+  })
+
+  it('does not reapply matching links or an unreadable document', () => {
+    const { graph, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    hostEdit(() =>
+      host.getMap('meta').set('schema_version', SCHEMA_VERSION + 1),
+    )
+    note.disconnectInput(0)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+    expect(note.getInputLink(0)).toBeNull()
+  })
+})
+
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestNote', TestNote)
+  LiteGraph.registerNodeType('TestReader', TestReader)
+  LiteGraph.registerNodeType('TestEmitter', TestEmitter)
 })
 
 describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
@@ -618,6 +1124,46 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
   })
 
+  it('reports which queued frames a retry recovered, once each', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const remove = graph.remove.bind(graph)
+    let sourceFailures = 2
+    vi.spyOn(graph, 'remove').mockImplementation((item) => {
+      if (item === source && sourceFailures-- > 0) throw new Error('refused')
+      if (item === note) throw new Error('stuck remove')
+      remove(item)
+    })
+    const live = { actor: 'agent:comfy:host', catchUp: false }
+
+    hostEdit(() => nodesMap(host).delete(String(source.id)), {
+      ...live,
+      opIds: ['op-delete-source'],
+    })
+    hostEdit(() => nodesMap(host).delete(String(note.id)), {
+      ...live,
+      opIds: ['op-delete-note'],
+    })
+
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 2,
+      recovered: [],
+    })
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      recovered: [{ opIds: ['op-delete-source'], catchUp: false }],
+    })
+    expect(graph._nodes).toEqual([note])
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      recovered: [],
+    })
+  })
+
   it.for([1, 2])(
     'keeps failed frames queued when retry %i throws',
     (throwAt) => {
@@ -699,6 +1245,38 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       failureCount: 0,
     })
     expect(graph.getNodeById(later.id)).toBeFalsy()
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
+  })
+
+  it('reports a frame recovered before a later retry in the pass throws', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    vi.spyOn(graph, 'remove').mockImplementation(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+    vi.mocked(graph.remove).mockRestore()
+
+    const apply = LiveGraphApplier.prototype.applyChanges
+    let attempt = 0
+    vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+      function (this: LiveGraphApplier, ...args) {
+        if (++attempt === 2) throw new Error('retry threw')
+        return apply.apply(this, args)
+      },
+    )
+    expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
+    expect(graph.getNodeById(source.id)).toBeFalsy()
+
+    const outcome = projection.retryFailed(WORKFLOW_ID)
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(outcome?.recovered).toHaveLength(2)
+    expect(graph._nodes).toEqual([])
     expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
   })
 

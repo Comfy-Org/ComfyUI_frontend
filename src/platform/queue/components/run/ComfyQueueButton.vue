@@ -1,5 +1,7 @@
 <template>
-  <ButtonGroup class="queue-button-group h-8 rounded-lg bg-secondary">
+  <ButtonGroup
+    class="queue-button-group h-8 rounded-lg bg-secondary group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0"
+  >
     <BatchCountEdit />
     <Button
       :tooltip="queueButtonTooltip"
@@ -8,9 +10,9 @@
       size="unset"
       :class="
         cn(
-          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
+          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2',
           !paymentRecoveryLock && 'font-light',
-          blockedBy && 'opacity-50',
+          (blockedBy || isDefaultRunRestricted) && 'opacity-50',
         )
       "
       data-testid="queue-button"
@@ -30,7 +32,8 @@
             cn(
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
-              blockedBy && 'opacity-50',
+              (blockedBy || isDefaultRunRestricted) && 'opacity-50',
+              'group-data-narrow/docked-actionbar:shrink-0',
             )
           "
           :aria-label="t('menu.runOptions')"
@@ -70,6 +73,7 @@ import {
 } from '@/platform/queue/stores/queueSettingsStore'
 import type { UnreadyDeploymentReason } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 
@@ -89,6 +93,7 @@ const UNREADY_TOOLTIP_KEYS: Record<UnreadyDeploymentReason, string> = {
   notReady: 'deploymentSwitcher.runBlocked.notReady',
   noPick: 'deploymentSwitcher.runBlocked.noPick',
   noTargets: 'deploymentSwitcher.runBlocked.noTargets',
+  noTargetsCanAdd: 'deploymentSwitcher.runBlocked.noTargetsCanAdd',
 }
 type QueueModeMenuKey = 'disabled' | 'change' | 'instant-idle'
 type PaymentRecoveryLock = 'owner' | 'member'
@@ -181,6 +186,14 @@ const blockedBy = computed(() =>
   paymentRecoveryLock || isStopInstantAction.value ? null : unreadyReason.value,
 )
 
+const projectsStore = useProjectsStore()
+const isDefaultRunRestricted = computed(
+  () =>
+    !paymentRecoveryLock &&
+    !isStopInstantAction.value &&
+    projectsStore.isDefaultProjectRunRestricted,
+)
+
 const queueButtonLabel = computed(() =>
   paymentRecoveryLock === 'owner'
     ? t('subscription.paymentRecovery.ownerRunLabel')
@@ -252,6 +265,13 @@ const queueButtonTooltip = computed(() => {
   }
   if (blockedBy.value) {
     return t(UNREADY_TOOLTIP_KEYS[blockedBy.value])
+  }
+  if (isDefaultRunRestricted.value) {
+    return t(
+      projectsStore.runnableNamedProject
+        ? 'projects.defaultRunRestricted.message'
+        : 'projects.defaultRunRestricted.noProjectMessage',
+    )
   }
   if (hasMissingError.value) {
     return t('menu.runWorkflowMissingResources')

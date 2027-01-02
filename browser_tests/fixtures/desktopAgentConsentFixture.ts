@@ -1,18 +1,25 @@
 import type { ComfyDesktop2AuthState } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
 import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { mergeTests } from '@playwright/test'
 
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 declare global {
   interface Window {
     __desktopConsentSignIn: () => Promise<ComfyDesktop2AuthState>
     __desktopConsentAuthState: () => Promise<ComfyDesktop2AuthState>
+    __desktopAutoOpenAgentAsks: number
   }
 }
+
+/** Desktop agent storage is scoped to the signed-in account and the workspace. */
+export const DESKTOP_AGENT_COACH_SEEN_KEY =
+  StorageKeys.agentOnboarded(agentStorageScope())
 
 const SIGNED_IN: ComfyDesktop2AuthState = {
   status: 'signed_in',
@@ -56,6 +63,7 @@ export const desktopAgentConsentTest = mergeTests(
   desktopSignedIn: boolean
   desktopWorkspaceToken: string | null
   desktopPartnerNodeToken: string | null | undefined
+  desktopAutoOpenAgent: boolean | null
 }>({
   desktopSignedIn: [false, { option: true }],
   desktopConsentSignIn: async ({ desktopSignedIn }, use) => {
@@ -63,12 +71,14 @@ export const desktopAgentConsentTest = mergeTests(
   },
   desktopWorkspaceToken: ['mock-workspace-token', { option: true }],
   desktopPartnerNodeToken: [undefined, { option: true }],
+  desktopAutoOpenAgent: [true, { option: true }],
   page: async (
     {
       page,
       desktopConsentSignIn,
       desktopWorkspaceToken,
       desktopPartnerNodeToken,
+      desktopAutoOpenAgent,
     },
     use,
   ) => {
@@ -81,7 +91,7 @@ export const desktopAgentConsentTest = mergeTests(
       () => desktopConsentSignIn.state,
     )
     await page.addInitScript(
-      ({ workspaceToken, partnerNodeToken }) => {
+      ({ workspaceToken, partnerNodeToken, autoOpenAgent }) => {
         let state: ComfyDesktop2AuthState | undefined
         const listeners = new Set<(next: ComfyDesktop2AuthState) => void>()
         const push = (next: ComfyDesktop2AuthState) => {
@@ -98,9 +108,15 @@ export const desktopAgentConsentTest = mergeTests(
         const auth = {
           getState: async () =>
             (state ??= await window.__desktopConsentAuthState()),
-          getWorkspaceToken: async (workspaceId: string) =>
+          getWorkspaceToken: async (
+            workspaceId: string,
+            options?: { rejectedToken?: string },
+          ) =>
             state?.status === 'signed_in' && state.workspaceId === workspaceId
-              ? workspaceToken
+              ? workspaceToken !== null &&
+                options?.rejectedToken === workspaceToken
+                ? `${workspaceToken}-renewed`
+                : workspaceToken
               : null,
           requestSignIn: async () =>
             push(await window.__desktopConsentSignIn()),
@@ -119,10 +135,17 @@ export const desktopAgentConsentTest = mergeTests(
                     : null,
               }),
         } satisfies DesktopHostAuthBridge
+        const shouldAutoOpenAgent =
+          autoOpenAgent === null ? undefined : () => autoOpenAgent
         Object.assign(window, {
           electronAPI,
+          __desktopAutoOpenAgentAsks: 0,
           __comfyDesktop2: {
             isRemote: () => false,
+            get shouldAutoOpenAgent() {
+              window.__desktopAutoOpenAgentAsks++
+              return shouldAutoOpenAgent
+            },
             Auth: auth,
           },
         })
@@ -130,6 +153,7 @@ export const desktopAgentConsentTest = mergeTests(
       {
         workspaceToken: desktopWorkspaceToken,
         partnerNodeToken: desktopPartnerNodeToken,
+        autoOpenAgent: desktopAutoOpenAgent,
       },
     )
     page.on('request', (request) => {

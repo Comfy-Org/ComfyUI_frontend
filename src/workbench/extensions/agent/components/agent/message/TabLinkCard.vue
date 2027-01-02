@@ -8,7 +8,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useAgentTargetNavigation } from '@/workbench/extensions/agent/composables/agent/useAgentTargetNavigation'
@@ -84,16 +84,16 @@ async function open(): Promise<void> {
     v-if="agentEnabled && tab"
     type="button"
     variant="outline"
-    size="unset"
+    size="lg"
     :aria-label="t('agent.openWorkflowTab', { name: label })"
     :aria-describedby="nodeCount === undefined ? undefined : nodeCountId"
-    class="h-[53px] w-full justify-start gap-2.5 px-3 py-2.5 text-left whitespace-normal"
+    class="h-auto w-full justify-start text-left whitespace-normal"
     @click="open"
   >
     <span
       aria-hidden="true"
       data-testid="workflow-link-media"
-      class="flex size-8 shrink-0 items-center justify-center rounded-md border bg-secondary text-muted-foreground"
+      class="flex shrink-0 items-center justify-center text-muted-foreground"
     >
       <i aria-hidden="true" class="icon-[comfy--workflow]" />
     </span>

@@ -56,6 +56,7 @@ interface SyftDataClient {
   q?: unknown[][]
   fi?: SyftDataPendingFetch[]
   fetchID?: (...args: unknown[]) => Promise<unknown>
+  options?: { autoTrackEnabled?: boolean; trackOutboundLinks?: boolean }
 }
 
 /** Installed by the Syft UMD instead of SyftDataClient when telemetry is opted out */
@@ -111,7 +112,11 @@ interface Window {
   dataLayer?: Array<Record<string, unknown>>
   gtag?: GtagFunction
   syft?: SyftDataClient | SyftDisabledClient
-  syftc?: { sourceId?: string; enabled?: boolean }
+  syftc?: {
+    sourceId?: string
+    enabled?: boolean
+    trackOutboundLinks?: boolean
+  }
   ire_o?: string
   ire?: ImpactQueueFunction
   rewardful?: RewardfulQueueFunction

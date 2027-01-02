@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -174,6 +174,45 @@ describe('OAuthConsentView', () => {
     expect(screen.getByTestId('client-icon')).toHaveClass(
       'icon-[lucide--app-window]',
     )
+  })
+
+  it('shows the Comfy Router for Mac app icon for its first-party redirect', () => {
+    renderConsent({
+      client_display_name: 'Comfy Router for Mac',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+    })
+
+    const icon = screen.getByTestId('client-icon')
+    expect(icon.tagName).toBe('IMG')
+    expect(icon).toHaveAttribute(
+      'src',
+      '/assets/images/comfy-router-mac-icon.png',
+    )
+  })
+
+  it('falls back to the generic icon when the app icon fails to load', async () => {
+    renderConsent({
+      client_display_name: 'Comfy Router for Mac',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+    })
+
+    await fireEvent.error(screen.getByTestId('client-icon'))
+
+    expect(screen.getByTestId('client-icon')).toHaveClass(
+      'icon-[lucide--app-window]',
+    )
+  })
+
+  it('does not show the Router icon for a dynamic client that registers the same redirect scheme', () => {
+    renderConsent({
+      client_display_name: 'Not Actually Router',
+      client_provenance: 'dynamic',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+    })
+
+    const icon = screen.getByTestId('client-icon')
+    expect(icon.tagName).toBe('I')
+    expect(icon).toHaveClass('icon-[lucide--app-window]')
   })
 
   it('does not mark a first-party client as unverified', () => {
@@ -407,6 +446,26 @@ describe('OAuthConsentView', () => {
       scope: 'comfy-router:models:unknown',
       label: 'comfy-router:models:unknown',
     },
+    {
+      scope: 'comfy-cloud:user:read',
+      label: 'View your account details',
+    },
+    {
+      scope: 'comfy-cloud:jobs:write',
+      label: 'Manage jobs and run partner models using your credits',
+    },
+    {
+      scope: 'comfy-cloud:workspace-token:mint',
+      label: 'Access the selected workspace and others when allowed',
+    },
+    {
+      scope: 'comfy-cloud:billing:write',
+      label: 'Manage billing, change subscriptions and buy credits',
+    },
+    {
+      scope: 'comfy-cloud:web-session:mint',
+      label: 'Sign you in to Comfy Cloud inside Desktop',
+    },
   ])(
     'renders $scope as "$label" from the English catalog',
     ({ scope, label }) => {
@@ -492,6 +551,25 @@ describe('OAuthConsentView', () => {
     renderConsent()
     const allow = screen.getByRole('button', { name: 'Continue' })
     expect(allow).toBeDisabled()
+  })
+
+  it('starts with no workspace selected when there are several, until one is picked', async () => {
+    const user = userEvent.setup()
+    renderConsent()
+
+    const radios = screen.getAllByRole('radio')
+    expect(radios).toHaveLength(2)
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+    ])
+
+    await user.click(screen.getByRole('radio', { name: /Personal/ }))
+
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+    ])
   })
 
   it('submits deny when the user cancels', async () => {

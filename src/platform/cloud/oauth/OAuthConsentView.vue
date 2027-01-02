@@ -1,8 +1,11 @@
 <template>
-  <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6">
+  <main
+    class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6 max-sm:pt-16"
+  >
     <OAuthConsentAccountSignIn
       v-if="challenge?.account_sign_in"
       :client-name="challenge.client_display_name"
+      :client-icon-src="clientIconSrc"
       :account="signedInAccount"
       :can-switch="canSwitchAccount"
       :submitting="submitting === 'allow'"
@@ -13,7 +16,7 @@
     />
     <section v-else-if="challenge" class="flex flex-col gap-8">
       <header class="flex flex-col items-center gap-4 text-center">
-        <OAuthConsentAppIcons />
+        <OAuthConsentAppIcons :client-icon-src="clientIconSrc" />
         <div class="flex flex-col items-center gap-2">
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
@@ -115,11 +118,15 @@
                 {{ workspaceSecondaryLabel(workspace) }}
               </span>
             </div>
-            <i
-              v-if="selectedWorkspaceId === workspace.id"
-              class="icon-[lucide--check] text-foreground"
+            <span
+              class="flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground"
               aria-hidden="true"
-            />
+            >
+              <span
+                class="size-2 rounded-full bg-foreground"
+                :class="{ invisible: selectedWorkspaceId !== workspace.id }"
+              />
+            </span>
           </RadioGroupItem>
         </RadioGroupRoot>
       </section>
@@ -238,6 +245,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
+  firstPartyClientIcon,
   isFirstPartyClient,
   redirectHost,
   submitOAuthConsentDecision,
@@ -303,6 +311,10 @@ const signedInAccount = computed(() => {
         : null,
   }
 })
+
+const clientIconSrc = computed(() =>
+  challenge.value ? firstPartyClientIcon(challenge.value) : undefined,
+)
 
 const resourceName = computed(
   () =>

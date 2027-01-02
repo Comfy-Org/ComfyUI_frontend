@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { DraftPayloadStorage } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   clearMirroredPayloads,
@@ -1148,6 +1149,229 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
       '{"revision":2}',
     )
+  })
+
+  it('warns once per failed draft until a durable write recovers it', async () => {
+    const { backend, failNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const toast = useToast()
+    const save = async (revision: number) => {
+      store.saveDraft('workflows/example.json', JSON.stringify({ revision }), {
+        name: 'Example',
+        isTemporary: true,
+      })
+      await flushPromises()
+    }
+    failNextWrite()
+    await save(1)
+    expect(toast.toasts).toHaveLength(0)
+
+    const setItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+        throw new DOMException('Full', 'QuotaExceededError')
+      setItem(key, value)
+    })
+    failNextWrite()
+    await save(2)
+    expect(toast.toasts.map((item) => item.title)).toEqual(['Example'])
+    expect(secureUnconfirmedPayloads()).toBe(false)
+    failNextWrite()
+    await save(3)
+    expect(toast.toasts).toHaveLength(1)
+    await save(4)
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    failNextWrite()
+    await save(5)
+    expect(toast.toasts).toHaveLength(2)
+  })
+
+  describe('draft save warning', () => {
+    const blockRescue = () => {
+      const setItem = localStorage.setItem.bind(localStorage)
+      return vi
+        .spyOn(localStorage, 'setItem')
+        .mockImplementation((key, value) => {
+          if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+            throw new DOMException('Full', 'QuotaExceededError')
+          setItem(key, value)
+        })
+    }
+
+    it('keeps the warning when lineage replaces the pending payload', async () => {
+      const { backend, failNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      const path = 'workflows/lineage.json'
+      store.saveDraft(path, '{"a":1}', { name: 'Lineage', isTemporary: true })
+      await flushPromises()
+      blockRescue()
+      failNextWrite()
+      store.saveDraft(path, '{"a":2}', { name: 'Lineage', isTemporary: true })
+      store.setLineage(path, { workflowId: 'w1', lineageSeq: 1 })
+      await flushPromises()
+
+      expect(toast.toasts.map((item) => item.title)).toEqual(['Lineage'])
+    })
+
+    it('names the draft by its current name when the failure settles', async () => {
+      const { backend, failNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      store.saveDraft('workflows/old.json', '{"a":1}', {
+        name: 'Old',
+        isTemporary: true,
+      })
+      await flushPromises()
+      blockRescue()
+      failNextWrite()
+      store.saveDraft('workflows/old.json', '{"a":2}', {
+        name: 'Old',
+        isTemporary: true,
+      })
+      store.moveDraft('workflows/old.json', 'workflows/new.json', 'New')
+      await flushPromises()
+
+      expect(toast.toasts.map((item) => item.title)).toEqual(['New'])
+    })
+
+    it.for(['delete', 'overwrite'] as const)(
+      'does not confirm a stale checkpoint after peer %s',
+      async (action) => {
+        using clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+        const path = 'workflows/stale.json'
+        const id = payloadId(path)
+        const { backend, failNextWrite } = createMemoryBackend()
+        await hydrateWith(backend)
+        const store = useWorkflowDraftStoreV2()
+        const toast = useToast()
+        const peer = openOtherTab()
+        const fail = async () => {
+          const refusal = blockRescue()
+          failNextWrite()
+          store.saveDraft(path, '{"a":1}', { name: 'Stale', isTemporary: true })
+          await flushPromises()
+          refusal.mockRestore()
+        }
+        await fail()
+        expect(toast.toasts).toHaveLength(1)
+        const updatedAt = Date.now() + 1000
+        const received = nextBroadcast()
+        peer.postMessage(
+          {
+            delete: { type: 'delete', id, updatedAt },
+            overwrite: {
+              type: 'put',
+              id,
+              payload: { data: '{"b":1}', updatedAt },
+              durable: true,
+              writer: 'peer',
+            },
+          }[action],
+        )
+        await received
+        expect(secureUnconfirmedPayloads()).toBe(true)
+        clock.mockReturnValue(updatedAt + 1000)
+        await fail()
+        expect(toast.toasts).toHaveLength(2)
+      },
+    )
+
+    const modes = [
+      'durable',
+      'settled',
+      'pending',
+      'stale',
+      'hydrated',
+      'retained',
+      'checkpoint',
+    ] as const
+    async function prepareFailure(mode: (typeof modes)[number]) {
+      const path = 'workflows/peer.json'
+      const id = payloadId(path)
+      const meta = { name: 'Peer', isTemporary: true }
+      const a = '{"a":1}'
+      const b = '{"b":1}'
+      const { backend, data, failNextWrite } = createMemoryBackend()
+      writeV3Index({ [hashPath(path)]: path })
+      const payload = { data: b, updatedAt: Date.now() + 1000 }
+      if (mode === 'hydrated') data.set(id, payload)
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      if (mode !== 'hydrated') {
+        if (mode === 'retained') data.set(id, payload)
+        store.saveDraft(path, a, meta)
+        await flushPromises()
+        if (mode !== 'retained') {
+          const peer = openOtherTab()
+          const settle = mode === 'settled' || mode === 'stale'
+          const received = nextBroadcast(settle ? 2 : 1)
+          if (mode === 'settled' || mode === 'durable') data.set(id, payload)
+          peer.postMessage({
+            type: 'put',
+            id,
+            payload,
+            writer: 'peer',
+            durable: mode === 'durable',
+          })
+          if (settle)
+            peer.postMessage({
+              type: 'settled',
+              id,
+              writer: 'peer',
+              updatedAt: payload.updatedAt - Number(mode === 'stale'),
+            })
+          await received
+        }
+      }
+      const secured =
+        mode === 'checkpoint' ? secureUnconfirmedPayloads() : undefined
+      expect(secured).not.toBe(false)
+      blockRescue()
+      const persisted =
+        mode === 'pending' || mode === 'stale' || mode === 'checkpoint' ? a : b
+      expect(data.get(id)?.data).toBe(persisted)
+      const saved = mode === 'checkpoint' ? b : persisted
+      async function fail(value: string) {
+        failNextWrite()
+        store.saveDraft(path, value, meta)
+        await flushPromises()
+      }
+      return { toast, saved, other: saved === a ? b : a, fail }
+    }
+
+    it.for(modes)(
+      'compares failures with the durable version after %s',
+      async (mode) => {
+        using clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+        const { toast, saved, other, fail } = await prepareFailure(mode)
+        clock.mockReturnValue(Date.now() + 2000)
+        await fail(saved)
+        expect(toast.toasts).toHaveLength(0)
+        await fail(other)
+        expect(toast.toasts).toHaveLength(1)
+      },
+    )
+
+    it('does not warn when a failed re-save carries already-saved data', async () => {
+      const { backend, failNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      const meta = { name: 'Same', isTemporary: true }
+      store.saveDraft('workflows/same.json', '{"a":1}', meta)
+      await flushPromises()
+      blockRescue()
+      failNextWrite()
+      store.saveDraft('workflows/same.json', '{"a":1}', meta)
+      await flushPromises()
+
+      expect(toast.toasts).toHaveLength(0)
+    })
   })
 
   it.for(['sessionStorage', 'memory'] satisfies (
