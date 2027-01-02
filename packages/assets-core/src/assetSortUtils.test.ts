@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
 import type { SortableItem } from './filtering'
 import { sortAssets } from './filtering'
 function createItem(
@@ -83,6 +84,15 @@ describe('sortAssets', () => {
     })
   })
   describe('recent sort', () => {
+    it('reads timestamps without a time zone as UTC', () => {
+      vi.stubEnv('TZ', 'America/New_York')
+      const items = [
+        createItem('earlier', { created_at: '2026-01-01T00:30:00' }),
+        createItem('later', { created_at: '2026-01-01T02:00:00Z' }),
+      ]
+      const result = sortAssets(items, 'recent')
+      expect(result.map((i) => i.name)).toEqual(['later', 'earlier'])
+    })
     it('sorts by created_at descending (newest first)', () => {
       const items = [
         createItem('old', { created_at: '2024-01-01T00:00:00Z' }),

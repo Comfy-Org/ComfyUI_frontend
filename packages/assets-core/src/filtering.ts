@@ -15,8 +15,9 @@ export interface AssetFilterState {
   ownership: OwnershipOption
 }
 
-import type { AssetItem } from './schema'
 import { getAssetBaseModels, getAssetCategories } from './metadata'
+import type { AssetItem } from './schema'
+import { parseAssetTimestamp } from './timestamp'
 export function filterByCategory(category: string, modelTypeMode: boolean) {
   return (asset: AssetItem) => {
     if (category === 'all') return true
@@ -76,6 +77,9 @@ export interface SortableItem {
 function getDisplayName(item: SortableItem): string {
   return item.label ?? item.name
 }
+function getCreatedTime(item: SortableItem): number {
+  return item.created_at == null ? 0 : parseAssetTimestamp(item.created_at)
+}
 export function sortAssets<T extends SortableItem>(
   items: readonly T[],
   sortBy: AssetSortOption,
@@ -93,11 +97,7 @@ export function sortAssets<T extends SortableItem>(
         }),
       )
     case 'recent':
-      return sorted.sort(
-        (a, b) =>
-          new Date(b.created_at ?? 0).getTime() -
-          new Date(a.created_at ?? 0).getTime(),
-      )
+      return sorted.sort((a, b) => getCreatedTime(b) - getCreatedTime(a))
     case 'name-asc':
     default:
       return sorted.sort((a, b) =>

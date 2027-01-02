@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { getAssetDisplayName } from './metadata'
 import type { AssetItem } from './schema'
 import { assetItemSchema } from './schema'
+import { parseAssetTimestamp } from './timestamp'
 
 export const zMediaKindSchema = z.enum(MEDIA_TYPES)
 export type MediaKind = MediaType
@@ -47,7 +48,7 @@ export function getAssetTime(asset: AssetItem): number {
   return typeof createTime === 'number'
     ? createTime
     : asset.created_at
-      ? new Date(asset.created_at).getTime()
+      ? parseAssetTimestamp(asset.created_at)
       : 0
 }
 

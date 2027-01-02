@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import { getAssetCardTitle } from '@comfyorg/assets-core/metadata'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
 import Button from '@comfyorg/design-system/button/Button'
@@ -209,7 +210,7 @@ const displayName = computed(() => getAssetCardTitle(asset))
 // formatted string to whichever locale was active when first transformed.
 const formattedDate = computed(() =>
   asset.created_at
-    ? d(new Date(asset.created_at), { dateStyle: 'short' })
+    ? d(parseAssetTimestamp(asset.created_at), { dateStyle: 'short' })
     : undefined,
 )
 

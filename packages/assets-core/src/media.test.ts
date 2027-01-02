@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { MediaAssetDateFilter, MediaAssetSortOption } from './media'
 import {
@@ -65,6 +65,16 @@ describe('media filtering and sorting', () => {
   it('uses created_at when imported assets have no create_time', () => {
     const asset = fromPartial<AssetItem>({
       created_at: '2026-07-27T12:00:00Z',
+      user_metadata: {},
+    })
+
+    expect(getAssetTime(asset)).toBe(Date.UTC(2026, 6, 27, 12))
+  })
+
+  it('reads created_at without a time zone as UTC', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    const asset = fromPartial<AssetItem>({
+      created_at: '2026-07-27T12:00:00',
       user_metadata: {},
     })
 
