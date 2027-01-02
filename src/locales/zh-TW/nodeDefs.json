@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可產生最長 30 秒的 720p 至 4k 影片；Seedance 2.5：可產生最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft：可快速預覽 480p，其 draft_task_id 可在 Seedance 2.5 Draft 轉最終影片節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash：可產生最長 30 秒的 480p 與 720p 影片；Seedance 2.0：提供最高品質與 4k；Fast：針對速度最佳化；Mini：產生速度最快且成本最低。"
+        "tooltip": "Seedance 2.6 適用於最新模型，支援最長 30 秒的 720p 至 4k 影片；Seedance 2.6 Flash 適用於成本較低、最長 30 秒的 480p 至 1080p 影片；Seedance 2.5 適用於最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft 可快速產生 480p 預覽，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash 適用於最長 30 秒的 480p 與 720p 影片；Seedance 2.0 適用於最高品質與 4k；Fast 針對速度最佳化；Mini 可提供最快速、成本最低的生成。"
       },
       "model_duration": {
         "name": "時長"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可產生最長 30 秒的 720p 至 4k 影片；Seedance 2.5：可產生最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft：可快速預覽 480p，其 draft_task_id 可在 Seedance 2.5 Draft 轉最終影片節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash：可產生最長 30 秒的 480p 與 720p 影片；Seedance 2.0：提供最高品質與 4k；Fast：針對速度最佳化；Mini：產生速度最快且成本最低。"
+        "tooltip": "Seedance 2.6 適用於最新模型，支援最長 30 秒的 720p 至 4k 影片；Seedance 2.6 Flash 適用於成本較低、最長 30 秒的 480p 至 1080p 影片；Seedance 2.5 適用於最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft 可快速產生 480p 預覽，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash 適用於最長 30 秒的 480p 與 720p 影片；Seedance 2.0 適用於最高品質與 4k；Fast 針對速度最佳化；Mini 可提供最快速、成本最低的生成。"
       },
       "model_auto_downscale": {
         "name": "自動縮小"
@@ -2158,7 +2158,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可產生最長 30 秒的 720p 至 4k 影片；Seedance 2.5：可產生最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft：可快速預覽 480p，其 draft_task_id 可在 Seedance 2.5 Draft 轉最終影片節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash：可產生最長 30 秒的 480p 與 720p 影片；Seedance 2.0：提供最高品質與 4k；Fast：針對速度最佳化；Mini：產生速度最快且成本最低。"
+        "tooltip": "Seedance 2.6 適用於最新模型，支援最長 30 秒的 720p 至 4k 影片；Seedance 2.6 Flash 適用於成本較低、最長 30 秒的 480p 至 1080p 影片；Seedance 2.5 適用於最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft 可快速產生 480p 預覽，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash 適用於最長 30 秒的 480p 與 720p 影片；Seedance 2.0 適用於最高品質與 4k；Fast 針對速度最佳化；Mini 可提供最快速、成本最低的生成。"
       },
       "model_auto_downscale": {
         "name": "自動縮小"
@@ -2215,7 +2215,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可產生最長 30 秒的 720p 至 4k 影片；Seedance 2.5：可產生最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft：可快速預覽 480p，其 draft_task_id 可在 Seedance 2.5 Draft 轉最終影片節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash：可產生最長 30 秒的 480p 與 720p 影片；Seedance 2.0：提供最高品質與 4k；Fast：針對速度最佳化；Mini：產生速度最快且成本最低。"
+        "tooltip": "Seedance 2.6 適用於最新模型，支援最長 30 秒的 720p 至 4k 影片；Seedance 2.6 Flash 適用於成本較低、最長 30 秒的 480p 至 1080p 影片；Seedance 2.5 適用於最長 30 秒的 480p 至 4k 影片；Seedance 2.5 Draft 可快速產生 480p 預覽，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 節點中算繪為 1080p 或 4k 最終影片；Seedance 2.5 Flash 適用於最長 30 秒的 480p 與 720p 影片；Seedance 2.0 適用於最高品質與 4k；Fast 針對速度最佳化；Mini 可提供最快速、成本最低的生成。"
       },
       "model_duration": {
         "name": "時長"
@@ -8022,7 +8022,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "用於引導強化細節的片段選用描述。留空即可進行中性放大。"
+        "tooltip": "可選填以完整句子描述影片，以引導細節增強；創意模式會忽略三個單字或更少的片語。留空即可進行中性的放大。"
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8038,7 +8038,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "長度 1 至 20 秒、長寬比介於 1:4 至 4:1 的來源片段。輸出會以 24 fps 算繪，每幀上限約為 1,440 萬像素。"
+        "tooltip": "來源影片最長可為 60 秒，長寬比須介於 1:4 與 4:1；長達 61 秒的影片會裁切為 60 秒。輸出會保留來源影格率，最高為 30 fps（60 fps 會變為 30 fps），且每個影格上限約為 1,440 萬像素。"
       }
     },
     "outputs": {
@@ -8048,12 +8048,12 @@
     }
   },
   "FluxVideoUpscaleNodeV2": {
-    "description": "使用 FLUX 超解析度將影片放大至 1080p、2K 或 4K，或放大 1.5 至 3 倍；可精確保留來源，或創意強化其細節。",
-    "display_name": "Flux 影片升頻",
+    "description": "使用 FLUX Video Upscaler V2 將影片放大至 1080p、2K、4K 或 1 至 5 倍，可精確保留來源，或以創意方式增強其細節。",
+    "display_name": "Flux 影片放大 V2",
     "inputs": {
       "auto_downscale": {
         "name": "自動縮小",
-        "tooltip": "縮小過大的來源，而非拒絕處理：像素總數超過 2560x1440，或超過目標解析度的三分之二（最小倍率為 1.5 倍）時。會保留長寬比。"
+        "tooltip": "將過大的來源縮小，而非拒絕處理：面積超過 2560x1440 像素，或超過目標解析度時。會保留長寬比。"
       },
       "control_after_generate": {
         "name": "生成後控制"
@@ -8064,7 +8064,7 @@
       },
       "prompt": {
         "name": "提示詞",
-        "tooltip": "可選填的片段描述，可引導強化後的細節。留空即可進行中性的放大。"
+        "tooltip": "可選填以完整句子描述影片，以引導細節增強；創意模式會忽略三個單字或更少的片語。留空即可進行中性的放大。"
       },
       "safety_tolerance": {
         "name": "安全容許度",
@@ -8076,16 +8076,47 @@
       },
       "target_resolution": {
         "name": "目標解析度",
-        "tooltip": "2K、4K 與 1080p 會將輸出容納於 2560x1440、3840x2160 或 1920x1080 內（直式片段會對調寬高）。若來源在最大 3 倍放大時仍太小而無法填滿，則會以 3 倍放大，輸出尺寸會較小。"
+        "tooltip": "2K、4K 與 1080p 會讓輸出尺寸符合 2560x1440、3840x2160 或 1920x1080 的範圍內（直式影片會旋轉）。若來源即使以最大倍率填滿仍過小（創意模式為 5x，精確模式為 3x），輸出尺寸會較小。"
       },
       "video": {
         "name": "影片",
-        "tooltip": "來源片段長度須為 1 至 20 秒，長寬比須介於 1:4 與 4:1 之間。輸出會以 24 fps 算繪，且每幀上限約為 1,440 萬像素。"
+        "tooltip": "來源影片最長可為 60 秒，長寬比須介於 1:4 與 4:1；長達 61 秒的影片會裁切為 60 秒。輸出會保留來源影格率，最高為 30 fps（60 fps 會變為 30 fps），且每個影格上限約為 1,440 萬像素。"
       }
     },
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ForecastCache": {
+    "description": "只要自上次計算步驟以來的預測變化低於閾值，就略過模型呼叫，並根據最後幾次已計算的呼叫來預測這些步驟。",
+    "display_name": "預測快取",
+    "inputs": {
+      "end_percent": {
+        "name": "end_percent",
+        "tooltip": "從此步驟起一律會計算；預測最後幾個步驟會犧牲精細細節。"
+      },
+      "max_skip": {
+        "name": "max_skip",
+        "tooltip": "可連續預測的最大步數。外推超過兩個步驟會使影片中的移動部分變模糊；靜態影像可容許更多步數。"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "要套用預測快取的模型。"
+      },
+      "reuse_threshold": {
+        "name": "reuse_threshold",
+        "tooltip": "重新計算步驟前可累積的預測變化量；數值越高速度越快，但保真度越低。"
+      },
+      "start_percent": {
+        "name": "start_percent",
+        "tooltip": "此之前的步驟一律會計算。預測也需要三個已計算步驟作為基礎。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "已套用預測快取的模型。"
       }
     }
   },
@@ -9233,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "傳回圖片的寬度、高度與批次大小。",
-    "display_name": "取得圖片尺寸",
+    "description": "傳回影像或遮罩的寬度、高度與批次大小。",
+    "display_name": "取得影像／遮罩尺寸",
     "inputs": {
       "image": {
         "name": "圖片"
@@ -11469,6 +11500,42 @@
       }
     }
   },
+  "IdeogramLayerizeApi": {
+    "description": "使用 Ideogram Layerize 將平面影像拆分為背景與各個獨立的透明圖層。",
+    "display_name": "Ideogram 圖層分離",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "要使用的模型。"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "背景",
+        "tooltip": "已移除所有分離物件的影像。"
+      },
+      "1": {
+        "name": "圖層",
+        "tooltip": "由下至上的透明圖層，各自裁切為自身大小。"
+      },
+      "2": {
+        "name": "layer_stack",
+        "tooltip": "背景與所有圖層皆位於原始位置，供「建立分層影像」使用。"
+      }
+    }
+  },
   "IdeogramPImage": {
     "description": "使用 P-Image（Ideogram 的快速文字轉圖像模型）生成圖像。具備強大的字體排版與寫實效果；支援 Ideogram 4.0 結構化 JSON 標註，可精確控制文字、顏色與版面配置。",
     "display_name": "Ideogram & Pruna P-Image",
@@ -11956,6 +12023,10 @@
       "0": {
         "name": "images",
         "tooltip": null
+      },
+      "1": {
+        "name": "遮罩",
+        "tooltip": null
       }
     }
   },
@@ -12001,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "影像翻轉",
+    "display_name": "翻轉影像／遮罩",
     "inputs": {
       "flip_method": {
         "name": "翻轉方式"
@@ -12012,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已翻轉",
         "tooltip": null
       }
     }
@@ -12098,10 +12170,16 @@
     }
   },
   "ImageInvert": {
-    "display_name": "反轉影像",
+    "display_name": "反相影像／遮罩",
     "inputs": {
       "image": {
         "name": "影像"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "已反相",
+        "tooltip": null
       }
     }
   },
@@ -12425,6 +12503,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageUpscaleRAVU": {
+    "description": "使用 RAVU 將影像或遮罩尺寸放大為兩倍。遮罩與 Alpha 色版會獨立於 RGB 使用亮度濾鏡。",
+    "display_name": "放大影像／遮罩（RAVU 2 倍）",
+    "inputs": {
+      "image": {
+        "name": "影像"
+      },
+      "radius": {
+        "name": "半徑",
+        "tooltip": "半徑越大，取樣的鄰近像素越多，所需時間也越長。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "已放大",
         "tooltip": null
       }
     }
@@ -16575,6 +16672,111 @@
       }
     }
   },
+  "Magi25ImageToVideoApi": {
+    "description": "將首幀製作成動畫，或從首幀過渡至末幀，產生長度為 4 至 30 秒且含原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2.5 影像轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_generate_audio": {
+        "name": "生成音訊"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi25ReferenceToVideoApi": {
+    "description": "根據參考影像、影片與音訊引導，產生長度為 4 至 30 秒且含原生音訊的 1080p 影片，以維持角色、地點、攝影機運鏡或聲音的一致性。",
+    "display_name": "MAGI-2.5 參考資料轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_generate_audio": {
+        "name": "生成音訊"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi25TextToVideoApi": {
+    "description": "根據文字提示詞產生長度為 4 至 30 秒且含原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2.5 文字轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_generate_audio": {
+        "name": "生成音訊"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "隨機種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Magi2ImageToVideoApi": {
     "description": "將首幀製作成動畫，或從首幀轉場至尾幀，生成長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
     "display_name": "MAGI-2 圖像轉影片",
@@ -16606,7 +16808,7 @@
       },
       "seed": {
         "name": "種子",
-        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+        "tooltip": "變更隨機種子會重新執行節點；即使使用相同的隨機種子，結果也會不同。"
       }
     },
     "outputs": {
@@ -16652,7 +16854,7 @@
       },
       "seed": {
         "name": "種子",
-        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+        "tooltip": "變更隨機種子會重新執行節點；即使使用相同的隨機種子，結果也會不同。"
       }
     },
     "outputs": {
@@ -16685,7 +16887,7 @@
       },
       "seed": {
         "name": "種子",
-        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+        "tooltip": "變更隨機種子會重新執行節點；即使使用相同的隨機種子，結果也會不同。"
       }
     },
     "outputs": {
@@ -21971,7 +22173,7 @@
     }
   },
   "Morphology": {
-    "display_name": "ImageMorphology",
+    "display_name": "對影像／遮罩套用形態學處理",
     "inputs": {
       "image": {
         "name": "影像"
@@ -21985,6 +22187,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已篩選",
         "tooltip": null
       }
     }
@@ -24455,6 +24658,32 @@
       }
     }
   },
+  "PrunaLipsyncNode": {
+    "description": "使用 Pruna P-Video-2 Pro 口型同步，將影片中人物的口型同步至新的語音。該語音會成為音軌。輸出為 24 fps。",
+    "display_name": "Pruna P-Video-2 Pro 口型同步",
+    "inputs": {
+      "audio": {
+        "name": "音訊",
+        "tooltip": "新的語音，長度至少 1 秒。輸出長度會與影片和音訊中較短者相同；其中至少一者必須為 60 秒或更短。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "seed": {
+        "name": "隨機種子",
+        "tooltip": "用於生成的隨機種子。相同的隨機種子會重複產生相同結果。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "包含清晰可見臉部的影片，長度至少 1 秒，最大為 200 MB，格式為 H.264 MP4。若有多張臉，僅會同步其中一張。輸出最高為 1080p。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PrunaPVideoUpscaleNode": {
     "description": "使用 Pruna P-Video Upscale 將影片升頻至 720p、1080p、2K 或 4K，並保留其長寬比與音訊。",
     "display_name": "Pruna P-Video 升頻",
@@ -24516,6 +24745,39 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReplaceNode": {
+    "description": "使用 Pruna P-Video-2 Pro 替換，將影片中的一或兩人替換為您照片中的人物，同時保留影片的動作、鏡頭與聲音。輸出為 24 fps。",
+    "display_name": "Pruna P-Video-2 Pro 替換",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "images": {
+        "name": "影像",
+        "tooltip": "每位新人物各需一張照片。兩張照片對應兩位人物：未提供提示詞時，會由左至右替換人物；若影片中只有一人，則會加入第二人。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "選填：指定誰替換成誰。若影片中有多個人物或鏡頭切換，請說明每個鏡頭中要替換誰，例如「在每個鏡頭中，僅將年輕女性替換為影像 1 中的女性。保留年長男性不變。」最多 5000 個字元。"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "隨機種子",
+        "tooltip": "隨機種子可控制是否重新執行節點；無論使用何種隨機種子，結果皆為非確定性。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "來源影片，長度為 1 至 120 秒，長寬比介於 1:4 至 4:1。"
       }
     },
     "outputs": {
@@ -24710,7 +24972,7 @@
   },
   "QuiverImageToSVGNodeV2": {
     "description": "使用 Quiver AI 將點陣影像向量化為 SVG。",
-    "display_name": "Quiver 影像轉 SVG",
+    "display_name": "Quiver 影像轉 SVG（舊版）",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -24736,6 +24998,51 @@
       },
       "model_target_size": {
         "name": "目標尺寸"
+      },
+      "model_temperature": {
+        "name": "溫度"
+      },
+      "model_top_p": {
+        "name": "top_p"
+      },
+      "model_width": {
+        "name": "寬度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverImageToSVGNodeV3": {
+    "description": "使用 Quiver AI 將點陣影像向量化為 SVG。",
+    "display_name": "Quiver 影像轉 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "用於 SVG 向量化的模型。"
+      },
+      "model_auto_crop": {
+        "name": "auto_crop"
+      },
+      "model_height": {
+        "name": "高度"
+      },
+      "model_presence_penalty": {
+        "name": "presence_penalty"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "隨機種子"
+      },
+      "model_target_size": {
+        "name": "target_size"
       },
       "model_temperature": {
         "name": "溫度"
@@ -24802,7 +25109,7 @@
   },
   "QuiverTextToSVGNodeV2": {
     "description": "使用 Quiver AI 根據文字提示生成 SVG。",
-    "display_name": "Quiver 文字轉 SVG",
+    "display_name": "Quiver 文字轉 SVG（舊版）",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -24825,6 +25132,51 @@
       },
       "model_reasoning_effort": {
         "name": "推理強度"
+      },
+      "model_seed": {
+        "name": "種子"
+      },
+      "model_temperature": {
+        "name": "溫度"
+      },
+      "model_top_p": {
+        "name": "top_p"
+      },
+      "model_width": {
+        "name": "寬度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverTextToSVGNodeV3": {
+    "description": "使用 Quiver AI 根據文字提示生成 SVG。",
+    "display_name": "Quiver 文字轉 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "用於生成 SVG 的模型。"
+      },
+      "model_height": {
+        "name": "高度"
+      },
+      "model_instructions": {
+        "name": "指示"
+      },
+      "model_presence_penalty": {
+        "name": "presence_penalty"
+      },
+      "model_prompt": {
+        "name": "提示"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
       },
       "model_seed": {
         "name": "種子"
@@ -24897,7 +25249,7 @@
     }
   },
   "QwenImageEditApi": {
-    "description": "使用 Qwen-Image 3.0 模型，根據文字提示編輯或合成最多 3 張參考圖像。",
+    "description": "使用 Qwen-Image 3.5 與 3.0 模型，依據文字提示編輯或合併參考圖片。",
     "display_name": "Qwen Image 3 編輯",
     "inputs": {
       "control_after_generate": {
@@ -24907,8 +25259,8 @@
         "name": "model",
         "tooltip": "使用的模型。"
       },
-      "model_negative_prompt": {
-        "name": "negative_prompt"
+      "model_mode": {
+        "name": "模式"
       },
       "model_prompt": {
         "name": "prompt"
@@ -24941,7 +25293,7 @@
     }
   },
   "QwenImageTextToImageApi": {
-    "description": "使用 Qwen-Image 3.0 模型，根據文字提示生成圖像。",
+    "description": "使用 Qwen-Image 3.5 與 3.0 模型，根據文字提示生成圖片。",
     "display_name": "Qwen Image 3 文生圖",
     "inputs": {
       "control_after_generate": {
@@ -24951,11 +25303,11 @@
         "name": "model",
         "tooltip": "使用的模型。"
       },
+      "model_background": {
+        "name": "背景"
+      },
       "model_height": {
         "name": "height"
-      },
-      "model_negative_prompt": {
-        "name": "negative_prompt"
       },
       "model_prompt": {
         "name": "prompt"
@@ -26210,7 +26562,7 @@
       },
       "scale_method": {
         "name": "scale_method",
-        "tooltip": "插值演算法。'area' 適合縮小，'lanczos' 適合放大，'nearest-exact' 適合像素藝術。"
+        "tooltip": "縮小時使用 'area'，放大時使用 'lanczos'，像素藝術使用 'nearest-exact'。'ravu' 會使用邊緣自適應的 2x 處理，並將遮罩與 Alpha 視為獨立的亮度通道。"
       }
     },
     "outputs": {
@@ -30002,6 +30354,33 @@
       }
     }
   },
+  "SupraTexMaterialDecode": {
+    "description": "將 SUPRA-Tex 材質 latent 解碼為反照率、金屬度與粗糙度貼圖。使用 Qwen-Image-2.1 與 SUPRA-Tex 材質 LoRA（1 個步驟，cfg 1）進行取樣，並以目標為 2 的 RGBA 物件圖片及材質提示，透過 Text Encode Qwen Image 2.1 進行條件設定。",
+    "display_name": "SUPRA-Tex 材質解碼",
+    "inputs": {
+      "samples": {
+        "name": "樣本"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "Qwen-Image-2.1 VAE。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "反照率",
+        "tooltip": null
+      },
+      "1": {
+        "name": "金屬度",
+        "tooltip": null
+      },
+      "2": {
+        "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
   "SyncLipSyncNode": {
     "description": "使用 sync.so 重新同步影片中說話者的嘴型與新的語音音訊。可自動處理特寫、側臉及遮擋，同時保留說話者的表情。費用依輸出時長計算。",
     "display_name": "sync.so 口型同步",
@@ -30151,7 +30530,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "根據模型結構自動進行元件識別與生成。",
+    "description": "偵測 3D 模型的零件，並將其分割為獨立物件。GLB 中每個零件各有一個物件，且各自使用不同顏色。不會保留原始貼圖與骨架綁定。",
     "display_name": "Hy3D：3D 零件",
     "inputs": {
       "control_after_generate": {
@@ -30159,7 +30538,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "FBX 格式的 3D 模型。模型面數應少於 30000。"
+        "tooltip": "GLB 或 FBX 格式的 3D 模型。模型應少於 30000 個面。"
       },
       "seed": {
         "name": "seed",
@@ -30168,7 +30547,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30335,6 +30714,84 @@
       },
       "5": {
         "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "以乾淨的拓撲與選定的多邊形數量重建 3D 模型。不會保留貼圖、UV 與骨架綁定。輸入最多可包含 2,000,000 個面及 150 MB。",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "約略目標值，以三角形計算。一個四邊形算作兩個三角形。數值過低會捨棄複雜模型的小型部件。"
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "保留輸入模型的大小與位置。關閉時會將其縮放為約 1 個單位，並放置於地面上。開啟時會忽略 FBX 檔案的單位：以公分為單位的模型會變為 100 倍大。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB、OBJ 或 FBX 格式的 3D 模型。"
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "只有 OBJ 與 FBX 輸出包含四邊形，其間夾雜一些三角形。GLB 輸出一律為三角形。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果都不具確定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DUV40Node": {
+    "description": "將 3D 模型展開為新的 UV 版面配置。不保留紋理、材質、頂點色彩與骨架綁定。輸入上限為 30,000 個三角形、少於 100 個獨立部件，且為 60 MB。",
+    "display_name": "Hy3D UV 4.0",
+    "inputs": {
+      "auto_smoothing": {
+        "name": "auto_smoothing",
+        "tooltip": "開啟：夾角超過 30 度的邊緣會使用硬陰影。關閉：整個模型會使用平滑陰影。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB、OBJ 或 FBX 格式的 3D 模型。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果都不具確定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "1": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "2": {
+        "name": "uv_image",
         "tooltip": null
       }
     }
@@ -30974,6 +31431,10 @@
         "name": "resolution",
         "tooltip": "參考影像會在保留長寬比的情況下，調整為約 resolution x resolution 像素，且尺寸為 32 的倍數。0 會保留每張參考影像的原始尺寸，並將其調整為 32 的倍數。"
       },
+      "targets": {
+        "name": "目標數量",
+        "tooltip": "在一個潛在空間中同時生成的目標影像數量，適用於訓練成可聯合預測多張對齊影像的模型。"
+      },
       "vae": {
         "name": "vae"
       }
@@ -31098,7 +31559,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "推測式解碼。可用時，auto 會使用自適應原生 MTP。dflash8 和 dflash16 會固定內建 DFlash 驗證寬度；dflash 會在兩者之間自動調整。off 使用一般生成。相同種子下，採樣輸出與一般生成不同。"
+        "tooltip": "推測式解碼。auto 優先使用自適應原生 MTP，否則會在可用時使用自適應內建 DFlash。dflash8 和 dflash16 會固定內建 DFlash 的驗證寬度；dflash 會在兩者之間自適應調整。off 使用一般生成。在相同種子下，採樣輸出會與一般生成不同。"
       },
       "prompt": {
         "name": "提示詞"
@@ -31176,7 +31637,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "推測式解碼。可用時，auto 會使用自適應原生 MTP。dflash8 和 dflash16 會固定內建 DFlash 驗證寬度；dflash 會在兩者之間自動調整。off 使用一般生成。相同種子下，採樣輸出與一般生成不同。"
+        "tooltip": "推測式解碼。auto 優先使用自適應原生 MTP，否則會在可用時使用自適應內建 DFlash。dflash8 和 dflash16 會固定內建 DFlash 的驗證寬度；dflash 會在兩者之間自適應調整。off 使用一般生成。在相同種子下，採樣輸出會與一般生成不同。"
       },
       "prompt": {
         "name": "提示詞"
@@ -31254,7 +31715,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "推測式解碼。可用時，auto 會使用自適應原生 MTP。dflash8 和 dflash16 會固定內建 DFlash 驗證寬度；dflash 會在兩者之間自動調整。off 使用一般生成。相同種子下，採樣輸出與一般生成不同。"
+        "tooltip": "推測式解碼。auto 優先使用自適應原生 MTP，否則會在可用時使用自適應內建 DFlash。dflash8 和 dflash16 會固定內建 DFlash 的驗證寬度；dflash 會在兩者之間自適應調整。off 使用一般生成。在相同種子下，採樣輸出會與一般生成不同。"
       },
       "prompt": {
         "name": "提示詞"
@@ -31580,7 +32041,7 @@
   },
   "TopazVideoEnhanceV2": {
     "description": "以強大的升頻與修復技術為影片注入新生命。",
-    "display_name": "Topaz 影片增強",
+    "display_name": "Topaz Video Enhance（舊版）",
     "inputs": {
       "dynamic_compression_level": {
         "name": "動態壓縮等級",
@@ -31609,6 +32070,51 @@
       },
       "video": {
         "name": "影片"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoEnhanceV3": {
+    "description": "將影片放大至 FullHD 或 4K，並透過影格插補使動作更流暢。",
+    "display_name": "Topaz Video Enhance",
+    "inputs": {
+      "interpolation_model": {
+        "name": "interpolation_model"
+      },
+      "upscaler_model": {
+        "name": "upscaler_model"
+      },
+      "upscaler_model_sharpness": {
+        "name": "銳利度"
+      },
+      "upscaler_model_upscaler_resolution": {
+        "name": "upscaler_resolution"
+      },
+      "video": {
+        "name": "影片"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoHyperion": {
+    "description": "使用 Topaz Hyperion 將 SDR 影片轉換為 HDR，或將 8 位元影片轉換為 10 位元。解析度與影格率維持不變。",
+    "display_name": "Topaz Hyperion 影片 HDR 與位元深度",
+    "inputs": {
+      "model": {
+        "name": "模型",
+        "tooltip": "HDR：將 SDR 影片轉換為 10 位元 HDR（PQ、BT.2020）。位元深度：將 8 位元影片轉換為 10 位元，並維持為 SDR。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "最多 9000 個影格。"
       }
     },
     "outputs": {
@@ -31827,6 +32333,95 @@
         "tooltip": null
       },
       "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuide": {
+    "description": "以 Pixal3D 條件影像的材質來引導 SDForcer 紋理模型：影像所呈現的網格側面會盡量保持接近這些材質，其餘部分則會生成。對輸出潛空間取樣也會將該側拉向影像；請改為對 Trellis2 紋理階段潛空間取樣以略過此行為。",
+    "display_name": "Trellis2 紋理引導",
+    "inputs": {
+      "albedo": {
+        "name": "反照率",
+        "tooltip": "條件影像的基礎色彩。"
+      },
+      "latent": {
+        "name": "潛空間",
+        "tooltip": "紋理階段潛空間。"
+      },
+      "mask": {
+        "name": "遮罩",
+        "tooltip": "條件影像的前景，會如同影像般裁切；僅完全不透明的像素會受到信任。"
+      },
+      "mesh": {
+        "name": "網格",
+        "tooltip": "從紋理階段的形狀潛空間解碼出的網格。"
+      },
+      "metallic": {
+        "name": "金屬度"
+      },
+      "negative": {
+        "name": "負向"
+      },
+      "positive": {
+        "name": "正向"
+      },
+      "rays_per_pixel": {
+        "name": "rays_per_pixel",
+        "tooltip": "沿各軸為每個影像像素追蹤的光線數（2 = 2x2），以找出影像呈現的表面。比像素更精細的表面體素（1536）會有一部分被每像素一條光線漏掉，因而在紋理中留下細微的格狀圖案；2 幾乎能看見全部。"
+      },
+      "roughness": {
+        "name": "粗糙度"
+      },
+      "shell_voxels": {
+        "name": "shell_voxels",
+        "tooltip": "也引導影像呈現表面後方、最多這麼多體素的表面體素，也就是網格讀取其色彩的整個表面層（0 = 僅光線最先進入的體素）。"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "包含編碼器的 Trellis2 紋理 vae。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "正向",
+        "tooltip": null
+      },
+      "1": {
+        "name": "負向",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuideReencode": {
+    "description": "將條件影像的材質寫入已取樣紋理中紋理引導所引導的體素，並再次編碼整個表面，使引導側會與其周圍的其餘表面一同編碼。",
+    "display_name": "Trellis2 紋理引導重新編碼",
+    "inputs": {
+      "positive": {
+        "name": "正向",
+        "tooltip": "來自 Trellis2 紋理引導的正向條件（其引導的體素）。"
+      },
+      "reencode_rounds": {
+        "name": "reencode_rounds",
+        "tooltip": "編碼這麼多次：每增加一輪，都會解碼潛空間，並依目標與該解碼結果編碼之間的差異移動引導側的潛空間，藉此恢復單次編碼損失的部分細節（眼睛）。在 1536 時，每增加一輪約需 1 秒；3 輪可取得大部分效果。"
+      },
+      "samples": {
+        "name": "樣本",
+        "tooltip": "已取樣的紋理潛空間。"
+      },
+      "shape_subdivides": {
+        "name": "shape_subdivides"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "包含編碼器的 Trellis2 紋理 vae。"
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }
