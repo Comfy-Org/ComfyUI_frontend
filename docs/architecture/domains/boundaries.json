@@ -1014,6 +1014,7 @@
           "src/scripts/app.construction.test.ts",
           "src/scripts/app.getNodeDefs.test.ts",
           "src/scripts/app.graphReadiness.test.ts",
+          "src/scripts/app.missingNodeType.test.ts",
           "src/scripts/app.test.ts",
           "src/scripts/appInstance.ts",
           "src/scripts/appRegistry.ts",

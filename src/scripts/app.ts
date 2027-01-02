@@ -59,13 +59,15 @@ import {
   inputAsSerializable,
   LGraph,
   LGraphCanvas,
+  LGraphNode,
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type {
+  GraphAddOptions,
+  LGraphGroup,
   ISerialisedGraph,
   Vector2,
-  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
@@ -360,6 +362,123 @@ function forwardActivationOptions(options?: GraphActivationOptions) {
 
 export function sanitizeNodeName(string: string) {
   return stripUnsafeNodeNameCharacters(string)
+}
+
+function sanitizeMissingPlaceholder(live: LGraphNode, original: string): void {
+  const serial = live.last_serialization
+  if (!serial || live.constructor !== LGraphNode) return
+  const sanitized = sanitizeNodeName(original)
+  if (live.type !== sanitized) live.type = sanitized
+  if (
+    !serial.title &&
+    (live.title === '' || live.title === live.constructor.title)
+  )
+    live.title = original
+}
+
+function sanitizeMissingPlaceholders(
+  graph: LGraph,
+  missingOriginals?: ReadonlySet<string>,
+): void {
+  for (const owner of [graph, ...graph.subgraphs.values()]) {
+    for (const live of owner.nodes) {
+      const serial = live.last_serialization
+      if (!serial || live.constructor !== LGraphNode) continue
+      if (typeof serial.type !== 'string') continue
+      if (missingOriginals && !missingOriginals.has(serial.type)) continue
+      sanitizeMissingPlaceholder(live, serial.type)
+    }
+  }
+}
+
+function configureWithSanitizedMissingPlaceholders(
+  missingOriginals: ReadonlySet<string> | undefined,
+  configure: () => void,
+): void {
+  if (missingOriginals?.size === 0) {
+    configure()
+    return
+  }
+  function isMissingPlaceholder(
+    node: unknown,
+  ): node is LGraphNode & { last_serialization: { type: string } } {
+    if (!(node instanceof LGraphNode) || node.constructor !== LGraphNode)
+      return false
+    const serial = node.last_serialization
+    return (
+      !!serial &&
+      typeof serial.type === 'string' &&
+      (!missingOriginals || missingOriginals.has(serial.type))
+    )
+  }
+  const originalAdd = LGraph.prototype.add
+  function wrappedAdd(
+    this: LGraph,
+    node: LGraphNode | LGraphGroup | null,
+    skipComputeOrderOrOptions?: boolean | GraphAddOptions,
+  ): LGraphNode | null | undefined {
+    if (isMissingPlaceholder(node))
+      sanitizeMissingPlaceholder(node, node.last_serialization.type)
+    return Reflect.apply(originalAdd, this, [node, skipComputeOrderOrOptions])
+  }
+  const originalConfigure = LGraphNode.prototype.configure
+  function wrappedConfigure(
+    this: LGraphNode,
+    info: Parameters<LGraphNode['configure']>[0],
+  ): ReturnType<LGraphNode['configure']> {
+    const missing = isMissingPlaceholder(this)
+    if (missing) sanitizeMissingPlaceholder(this, this.last_serialization.type)
+    try {
+      return originalConfigure.call(this, info)
+    } finally {
+      if (missing && isMissingPlaceholder(this))
+        sanitizeMissingPlaceholder(this, this.last_serialization.type)
+    }
+  }
+  LGraph.prototype.add = wrappedAdd
+  LGraphNode.prototype.configure = wrappedConfigure
+  try {
+    configure()
+  } finally {
+    if (LGraph.prototype.add === wrappedAdd) LGraph.prototype.add = originalAdd
+    if (LGraphNode.prototype.configure === wrappedConfigure)
+      LGraphNode.prototype.configure = originalConfigure
+  }
+}
+
+function configureGraphBeforeCallbacks(
+  graph: LGraph,
+  configure: () => void,
+  beforeCallbacks: () => void,
+): void {
+  const hasOwnOnConfigure = Object.hasOwn(graph, 'onConfigure')
+  const originalOnConfigure = graph.onConfigure
+  let ranBeforeCallbacks = false
+  function restoreOnConfigure(): void {
+    if (graph.onConfigure !== wrappedOnConfigure) return
+    if (hasOwnOnConfigure) graph.onConfigure = originalOnConfigure
+    else delete graph.onConfigure
+  }
+  function runBeforeCallbacks(): void {
+    if (ranBeforeCallbacks) return
+    ranBeforeCallbacks = true
+    beforeCallbacks()
+  }
+  function wrappedOnConfigure(
+    this: LGraph,
+    ...args: Parameters<NonNullable<LGraph['onConfigure']>>
+  ): ReturnType<NonNullable<LGraph['onConfigure']>> {
+    restoreOnConfigure()
+    runBeforeCallbacks()
+    return originalOnConfigure?.apply(this, args)
+  }
+  graph.onConfigure = wrappedOnConfigure
+  try {
+    configure()
+  } finally {
+    restoreOnConfigure()
+    runBeforeCallbacks()
+  }
 }
 
 function isOwnedByWorkflow(graph: LGraph): boolean {
@@ -1609,7 +1728,13 @@ export class ComfyApp implements IComfyApp {
       if (!contentsBeforeReload) return
       try {
         withGraphIntentSource('load', () =>
-          graph.configure(contentsBeforeReload),
+          configureWithSanitizedMissingPlaceholders(undefined, () =>
+            configureGraphBeforeCallbacks(
+              graph,
+              () => graph.configure(contentsBeforeReload),
+              () => sanitizeMissingPlaceholders(graph),
+            ),
+          ),
         )
       } catch (error) {
         reportError(error, {
@@ -1618,6 +1743,7 @@ export class ComfyApp implements IComfyApp {
         })
       }
     }
+    const missingOriginals = new Set<string>()
     try {
       beginGraphLoad(graph)
       let reset_invalid_values = false
@@ -1696,7 +1822,10 @@ export class ComfyApp implements IComfyApp {
           )
         }
 
-        useSubgraphService().loadSubgraphs(graphData, graph)
+        const subgraphLoadData = graphData
+        configureWithSanitizedMissingPlaceholders(undefined, () =>
+          useSubgraphService().loadSubgraphs(subgraphLoadData, graph),
+        )
 
         await useExtensionService().invokeExtensionsAsync(
           'beforeConfigureGraph',
@@ -1735,7 +1864,8 @@ export class ComfyApp implements IComfyApp {
             return
           }
           for (const n of nodes) {
-            if (isMissingType(n.type)) {
+            const originalType = n.type
+            if (isMissingType(originalType)) {
               const isMuted =
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
@@ -1746,17 +1876,17 @@ export class ComfyApp implements IComfyApp {
                   : String(n.id)
 
                 missingNodeTypes.push({
-                  type: n.type,
+                  type: originalType,
                   nodeId: executionId,
                   cnrId,
                   ...(displayName && {
                     hint: t('g.inSubgraph', { name: displayName }),
                   }),
-                  ...missingNodeReplacementFields(n.type, n),
+                  ...missingNodeReplacementFields(originalType, n),
                 })
               }
 
-              n.type = sanitizeNodeName(n.type)
+              missingOriginals.add(originalType)
             }
           }
         }
@@ -1847,13 +1977,20 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          graph.configure(
-            (contentsBeforeReload &&
-            isHeldByAnotherLiveRoot(graphData.id, graph)
+          const graphToConfigure = (
+            contentsBeforeReload && isHeldByAnotherLiveRoot(graphData.id, graph)
               ? { ...graphData, id: contentsBeforeReload.id }
-              : graphData) as ISerialisedGraph,
-            undefined,
-            { preserveMountedNodeSizes: options.restoreHistory },
+              : graphData
+          ) as ISerialisedGraph
+          configureWithSanitizedMissingPlaceholders(missingOriginals, () =>
+            configureGraphBeforeCallbacks(
+              graph,
+              () =>
+                graph.configure(graphToConfigure, undefined, {
+                  preserveMountedNodeSizes: options.restoreHistory,
+                }),
+              () => sanitizeMissingPlaceholders(graph, missingOriginals),
+            ),
           )
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
@@ -2071,6 +2208,7 @@ export class ComfyApp implements IComfyApp {
         )
       }
     } finally {
+      sanitizeMissingPlaceholders(graph, missingOriginals)
       if (graph !== this.rootGraph) {
         for (const subgraph of this.rootGraph.subgraphs.values()) {
           useSubgraphService().registerNewSubgraph(
