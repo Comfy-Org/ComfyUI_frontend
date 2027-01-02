@@ -9,6 +9,7 @@ import type { Locator, Page } from '@playwright/test'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 
 const GRAPH_SIZE_GROWTH: [number, number] = [90, 100]
+const DBLCLICK_DELAY_REDUCING_SAME_FRAME_DOWNS_MS = 5
 
 export class VueNodeHelpers {
   public readonly nodes: Locator
@@ -169,7 +170,9 @@ export class VueNodeHelpers {
 
   async renameNode(nodeId: string, newTitle: string): Promise<void> {
     const title = this.getNodeLocator(nodeId).getByTestId('node-title')
-    await title.dblclick({ delay: 5 })
+    await title.dblclick({
+      delay: DBLCLICK_DELAY_REDUCING_SAME_FRAME_DOWNS_MS,
+    })
     const input = title.getByTestId('node-title-input')
     await input.fill(newTitle)
     await input.press('Enter')

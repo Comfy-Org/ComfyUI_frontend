@@ -28,6 +28,10 @@ const PAYMENT_REQUIRED = {
 
 const PERSONAL = workspace('personal', 'owner')
 
+const SUPPRESS_NEW_USER_TEMPLATE_BROWSER_OVERLAY = {
+  'Comfy.TutorialCompleted': true,
+}
+
 const ACTIVE_PRO_STATUS: BillingStatusResponse = {
   is_active: true,
   has_funds: true,
@@ -57,9 +61,10 @@ async function recordPortalOpens(page: Page) {
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.defineProperty(window, '__portalOpens', { get: () => opened })
+    const truthyHandleSoTheOpenDoesNotReadAsPopupBlocked = window
     window.open = (url?: string | URL) => {
       if (url) opened.push(String(url))
-      return window
+      return truthyHandleSoTheOpenDoesNotReadAsPopupBlocked
     }
   })
   return () =>
@@ -72,7 +77,7 @@ async function setupRefusedPlanChange(page: Page, portalUrl: string) {
   const portalOpens = await recordPortalOpens(page)
   await mockCloudBoot(page, {
     features: { billing_control_enabled: true } satisfies RemoteConfig,
-    settings: { 'Comfy.TutorialCompleted': true },
+    settings: SUPPRESS_NEW_USER_TEMPLATE_BROWSER_OVERLAY,
   })
   await page.route('**/api/billing/status', (r) =>
     r.fulfill(jsonRoute(ACTIVE_PRO_STATUS)),
@@ -135,7 +140,13 @@ test.describe('Billing portal origin (#19892)', { tag: '@cloud' }, () => {
 
     await changeToStandardYearly(page)
 
-    await expect(toast.withText(PAYMENT_REQUIRED.message)).toBeVisible()
-    expect(await portalOpens()).toEqual([])
+    await expect(
+      toast.withText(PAYMENT_REQUIRED.message),
+      "the customer still gets the server's own guidance",
+    ).toBeVisible()
+    expect(
+      await portalOpens(),
+      'the look-alike host never reaches a tab',
+    ).toEqual([])
   })
 })

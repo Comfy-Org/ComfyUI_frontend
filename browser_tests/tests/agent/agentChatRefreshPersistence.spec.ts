@@ -40,12 +40,15 @@ test(
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
       firstMessage,
     ])
-    await panel
-      .getByRole('button', { name: enMessages.agent.stop, exact: true })
-      .click()
-    await expect(
-      panel.getByRole('button', { name: enMessages.agent.send, exact: true }),
-    ).toBeVisible()
+
+    await test.step("stop the first turn, which streams until Stop triggers the fixture's completion frame, so Send returns", async () => {
+      await panel
+        .getByRole('button', { name: enMessages.agent.stop, exact: true })
+        .click()
+      await expect(
+        panel.getByRole('button', { name: enMessages.agent.send, exact: true }),
+      ).toBeVisible()
+    })
 
     const secondMessage = 'Now add a KSampler node.'
     await editor.fill(secondMessage)
@@ -85,10 +88,10 @@ test(
       }),
     ).toHaveAttribute('aria-pressed', 'true')
 
-    await expect(reopenedPanel.getByTestId('user-message-bubble')).toHaveText(
-      beforeReload,
-      { timeout: 30_000 },
-    )
+    await expect(
+      reopenedPanel.getByTestId('user-message-bubble'),
+      'same rows in the same order, not merely the same count',
+    ).toHaveText(beforeReload, { timeout: 30_000 })
     await expect(
       reopenedPanel.getByTestId('user-message-bubble').nth(0),
     ).toHaveText(firstMessage)

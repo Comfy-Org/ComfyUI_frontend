@@ -10,13 +10,13 @@ type SharedWorkflowResponse = z.input<typeof zSharedWorkflowResponse>
 
 const shareId = 'fe828-long-name'
 
-const longWorkflowName =
+const spaceFreeContentHashWorkflowName =
   'c23df0133afe9cf61a9c0e3b1f5d8a7e6429bd14f0a3c8e2d9b7165430fedcba99887766554433221100ffeeddccbbaa'
 
 const longNameWorkflowResponse: SharedWorkflowResponse = {
   share_id: shareId,
   workflow_id: 'fe828-long-name-workflow',
-  name: longWorkflowName,
+  name: spaceFreeContentHashWorkflowName,
   listed: true,
   publish_time: '2026-05-01T00:00:00Z',
   workflow_json: {
@@ -59,7 +59,7 @@ test.describe('Open shared workflow dialog', { tag: '@ui' }, () => {
     ).toBeVisible()
 
     const heading = dialog.locator('main h2')
-    await expect(heading).toHaveText(longWorkflowName)
+    await expect(heading).toHaveText(spaceFreeContentHashWorkflowName)
 
     const { scrollWidth, clientWidth } = await dialog.evaluate((el) => ({
       scrollWidth: el.scrollWidth,

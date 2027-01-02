@@ -58,7 +58,11 @@ test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
           (await readPersistedDraftPayloads(comfyPage.page)).some(
             ({ payload }) => JSON.stringify(payload).includes(uploaded.name),
           ),
-        { timeout: 10_000 },
+        {
+          timeout: 10_000,
+          message:
+            'the uploaded filename reaches the persisted draft before the reload; waiting on it also covers the 512ms persist debounce',
+        },
       )
       .toBe(true)
 

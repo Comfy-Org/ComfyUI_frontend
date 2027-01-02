@@ -161,9 +161,11 @@ for (const scenario of [
       await expectAssets(panel, scenario.assets)
       await panel.screenshot({ path: testInfo.outputPath('before-reload.png') })
 
-      await panel
-        .getByRole('button', { name: enMessages.agent.stop, exact: true })
-        .click()
+      await test.step('stop the turn the fixture does not finish on its own, so the reload does not race a reply that streams forever', async () => {
+        await panel
+          .getByRole('button', { name: enMessages.agent.stop, exact: true })
+          .click()
+      })
 
       await page.reload()
       await expect(

@@ -318,8 +318,10 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     await comfyPage.page.mouse.move(-1, -1)
 
     await expect
-      .poll(() =>
-        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
+      .poll(
+        () =>
+          handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
+        { message: 'leaving the viewport must not reset the slider to 50%' },
       )
       .toBeCloseTo(positionWhileInside, 0)
   })
@@ -415,6 +417,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       ).toHaveText('1 / 3')
       await expect(
         node.getByTestId(TestIds.imageCompare.afterBatch),
+        'after-batch renders only when the after side has more than one image',
       ).toBeHidden()
       await expect(
         beforeBatch.getByTestId(TestIds.imageCompare.batchPrev),

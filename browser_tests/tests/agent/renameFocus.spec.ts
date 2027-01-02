@@ -59,7 +59,10 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
 
-    await expect(page.getByTestId('docked-agent-panel')).toBeVisible()
+    await expect(
+      page.getByTestId('docked-agent-panel'),
+      'the agent panel opens in its docked shell',
+    ).toBeVisible()
     await expect(page.locator('#agent-panel-root')).toBeVisible({
       timeout: PANEL_MOUNT_TIMEOUT,
     })
@@ -67,7 +70,10 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     await page.getByRole('button', { name: SHOW_HISTORY_LABEL }).click()
 
     const row = agentPanel.historyRecentRegion.getByText(SEEDED_TITLE)
-    await expect(row).toBeVisible()
+    await expect(
+      row,
+      'positive anchor: if this fails the threads mock is wrong, and the run says nothing about the focus race',
+    ).toBeVisible()
 
     await agentPanel.historyRecentRegion
       .getByRole('button', { name: CHAT_OPTIONS_LABEL })
@@ -79,14 +85,24 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     await expect(renameItem).toHaveCount(0)
 
     const editor = page.getByRole('textbox', { name: RENAME_LABEL })
-    await expect(editor).toBeVisible()
-    await expect(editor).toBeFocused()
 
-    await editor.fill('Renamed by fence')
-    await editor.press('Enter')
     await expect(
-      agentPanel.historyRecentRegion.getByText('Renamed by fence'),
+      editor,
+      'still mounted: blur commits the rename and unmounts the editor, so stolen focus shows here first',
     ).toBeVisible()
-    await expect(editor).toHaveCount(0)
+
+    await expect(
+      editor,
+      'the editor keeps focus when the menu closes',
+    ).toBeFocused()
+
+    await test.step('the editor is usable, not merely present: typing lands and Enter commits', async () => {
+      await editor.fill('Renamed by fence')
+      await editor.press('Enter')
+      await expect(
+        agentPanel.historyRecentRegion.getByText('Renamed by fence'),
+      ).toBeVisible()
+      await expect(editor).toHaveCount(0)
+    })
   })
 })

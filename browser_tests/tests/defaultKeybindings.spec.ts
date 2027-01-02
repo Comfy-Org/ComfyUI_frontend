@@ -1,3 +1,4 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { SidebarTab } from '@e2e/fixtures/components/SidebarTab'
@@ -73,8 +74,10 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
         .poll(() => comfyPage.canvasOps.getScale())
         .toBeCloseTo(0.1, 1)
 
-      await comfyPage.canvas.click({ position: { x: 400, y: 400 } })
-      await comfyPage.nextFrame()
+      await test.step('focus the graph canvas container so the key reaches it', async () => {
+        await comfyPage.canvas.click({ position: { x: 400, y: 400 } })
+        await comfyPage.nextFrame()
+      })
 
       await comfyPage.keyboard.press('Period')
 
@@ -132,13 +135,13 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
           return window.app!.canvas.graph!.getNodeById(nodeId)!.mode
         }, node.id)
 
-      await expect.poll(() => getMode()).toBe(0)
+      await expect.poll(() => getMode()).toBe(LGraphEventMode.ALWAYS)
 
       await comfyPage.keyboard.press('Control+KeyM')
-      await expect.poll(() => getMode()).toBe(2)
+      await expect.poll(() => getMode()).toBe(LGraphEventMode.NEVER)
 
       await comfyPage.keyboard.press('Control+KeyM')
-      await expect.poll(() => getMode()).toBe(0)
+      await expect.poll(() => getMode()).toBe(LGraphEventMode.ALWAYS)
     })
   })
 
@@ -218,7 +221,10 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
       await comfyPage.keyboard.press('Control+s')
 
       const saveDialog = comfyPage.page.getByRole('dialog')
-      await expect(saveDialog).toBeVisible()
+      await expect(
+        saveDialog,
+        'an unsaved workflow opens Save As, proving the app intercepted the key',
+      ).toBeVisible()
 
       await comfyPage.keyboard.press('Escape')
     })
@@ -270,7 +276,9 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
       await comfyPage.keyboard.press('Control+o')
 
       await expect
-        .poll(() => comfyPage.page.evaluate(() => window.TestCommand))
+        .poll(() => comfyPage.page.evaluate(() => window.TestCommand), {
+          message: 'app.ui.loadFile() clicks a hidden file input',
+        })
         .toBe(true)
     })
   })

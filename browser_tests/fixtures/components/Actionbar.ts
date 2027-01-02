@@ -5,7 +5,7 @@ import { errors, expect } from '@playwright/test'
 
 import type { AutoQueueMode } from '@/platform/queue/stores/queueSettingsStore'
 
-const FLUSH_TOLERANCE_PX = 2
+const MAX_GAP_BELOW_PROGRESS_BAR_FOR_CARD_BORDER_PX = 2
 
 async function boundingBox(locator: Locator) {
   const box = await locator.boundingBox()
@@ -60,14 +60,20 @@ export class ComfyActionbar {
 
   async expectInlineProgressFlushWithCardBottom() {
     await expect
-      .poll(async () => {
-        const [card, fill] = await Promise.all([
-          boundingBox(this.card),
-          boundingBox(this.inlineProgressNodeFill),
-        ])
-        return Math.abs(card.y + card.height - (fill.y + fill.height))
-      })
-      .toBeLessThanOrEqual(FLUSH_TOLERANCE_PX)
+      .poll(
+        async () => {
+          const [card, fill] = await Promise.all([
+            boundingBox(this.card),
+            boundingBox(this.inlineProgressNodeFill),
+          ])
+          return Math.abs(card.y + card.height - (fill.y + fill.height))
+        },
+        {
+          message:
+            'the progress bar must hug the card bottom; any higher overlaps the Run/Cancel row and is painted over (FE-1504)',
+        },
+      )
+      .toBeLessThanOrEqual(MAX_GAP_BELOW_PROGRESS_BAR_FOR_CARD_BORDER_PX)
   }
 
   async expectInlineProgressClearOfControls() {

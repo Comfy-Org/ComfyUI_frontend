@@ -28,7 +28,8 @@ export class CloudAuthHelper {
   }
 
   private async seedFirebaseIndexedDB(): Promise<void> {
-    await this.page.goto(`${this.appUrl}/api/users`)
+    const lightweightSameOriginPage = `${this.appUrl}/api/users`
+    await this.page.goto(lightweightSameOriginPage)
 
     await this.page.evaluate((selfEmail) => {
       const MOCK_USER_DATA = {

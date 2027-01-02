@@ -61,7 +61,7 @@ test.describe(
         await page.keyboard.press('Escape')
       })
 
-      await test.step('the turn is cancelled', async () => {
+      await test.step('the turn is cancelled, judged by the cancel request since Stop stays until the server confirms', async () => {
         await expect
           .poll(() => canceled.length, {
             message:

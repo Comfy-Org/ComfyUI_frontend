@@ -116,6 +116,7 @@ test.describe(
         expect(linkIds(seeded)).toEqual(SEEDED_LINK_IDS)
         expect(
           inputLinkAt(seeded, SEVERED_TARGET.node, SEVERED_TARGET.input),
+          'positive control: the agent is first handed the connection, so its later absence is a change',
         ).toBe(SEVERED_LINK_ID)
         expect(hostLinkIds(agentConversation)).toEqual(SEEDED_LINK_IDS)
         expect(await canvasLinkIds(page)).toEqual(SEEDED_LINK_IDS)
@@ -155,10 +156,20 @@ test.describe(
           emptyCanvasPosition,
         )
         await targetInput.expectLinkCount(0)
-        await expect.poll(() => canvasLinkIds(page)).toEqual(SURVIVING_LINK_IDS)
         await expect
-          .poll(() =>
-            agentConversation.humanOpFrames().flatMap((frame) => frame.ops),
+          .poll(() => canvasLinkIds(page), {
+            message:
+              'exactly the surviving set; the same edge re-created under a fresh id would pass an id-absence check',
+          })
+          .toEqual(SURVIVING_LINK_IDS)
+        await expect
+          .poll(
+            () =>
+              agentConversation.humanOpFrames().flatMap((frame) => frame.ops),
+            {
+              message:
+                'a disconnect op was minted at the command site; op labels carry no link id, so the document checks prove which link went',
+            },
           )
           .toEqual(
             expect.arrayContaining([expect.stringMatching(/^disconnect/)]),
@@ -172,7 +183,10 @@ test.describe(
         const severedNode = agentConversation.hostNode(
           String(SEVERED_TARGET.node),
         )
-        expect(severedNode).toBeDefined()
+        expect(
+          severedNode,
+          'node 6 is still in the document; hostLinkIds reads node inputs, so a dropped node would look like a clean severance',
+        ).toBeDefined()
         expect(inputLinkIds(severedNode)).toEqual([])
       })
 

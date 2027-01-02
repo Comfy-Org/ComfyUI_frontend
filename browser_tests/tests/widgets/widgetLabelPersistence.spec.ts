@@ -39,9 +39,11 @@ test.describe('Widget label persistence (regression #13861)', () => {
   test('renamed widget label survives delete + undo', async ({ comfyPage }) => {
     const nodeId = await renameFirstTextWidget(comfyPage)
 
-    await comfyPage.page.evaluate(() => {
-      const store = window.app!.extensionManager as WorkspaceStore
-      store.workflow.activeWorkflow?.changeTracker.captureCanvasState()
+    await test.step('snapshot the rename into the change tracker so undo restores a state that includes it', async () => {
+      await comfyPage.page.evaluate(() => {
+        const store = window.app!.extensionManager as WorkspaceStore
+        store.workflow.activeWorkflow?.changeTracker.captureCanvasState()
+      })
     })
 
     const node = (

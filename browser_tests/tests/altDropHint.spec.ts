@@ -29,6 +29,10 @@ test.describe('Alt-drop hint', { tag: '@workflow' }, () => {
       .poll(
         async () =>
           (await comfyPage.nodeOps.getNodeRefsByType('LoadImage')).length,
+        {
+          message:
+            'the drop step that would show the hint has finished: its Load node exists',
+        },
       )
       .toBeGreaterThan(0)
     await expect(comfyPage.toast.withText(HINT)).toHaveCount(0)

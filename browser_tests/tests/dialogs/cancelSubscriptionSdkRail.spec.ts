@@ -124,7 +124,7 @@ async function bootApp(page: Page) {
   })
 }
 
-function idempotencyKey(request: Request): string | undefined {
+function sdkOnlyIdempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
@@ -142,9 +142,9 @@ test.describe('Cancel subscription rail (FE-2216)', { tag: '@cloud' }, () => {
     expect(cancelRoute.requests).toHaveLength(1)
     const [issued] = cancelRoute.requests
     expect(issued.method()).toBe('POST')
-    expect(idempotencyKey(issued)).toBeTruthy()
+    expect(sdkOnlyIdempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
-      idempotency_key: idempotencyKey(issued),
+      idempotency_key: sdkOnlyIdempotencyKey(issued),
     })
   })
 
@@ -161,7 +161,7 @@ test.describe('Cancel subscription rail (FE-2216)', { tag: '@cloud' }, () => {
     await dialog.confirmCancel()
     await expect.poll(() => cancelRoute.requests.length).toBe(2)
     const [sdkAttempt, legacyAttempt] = cancelRoute.requests
-    expect(idempotencyKey(sdkAttempt)).toBeTruthy()
-    expect(idempotencyKey(legacyAttempt)).toBeUndefined()
+    expect(sdkOnlyIdempotencyKey(sdkAttempt)).toBeTruthy()
+    expect(sdkOnlyIdempotencyKey(legacyAttempt)).toBeUndefined()
   })
 })

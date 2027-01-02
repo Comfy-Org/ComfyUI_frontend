@@ -259,7 +259,10 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
       y: window.app!.canvas.ds.offset[1],
     }))
 
-    const TOLERANCE = 50
+    const overlayErrorPx = 3
+    const canvasPerMinimapScale = 15
+    const TOLERANCE =
+      Math.ceil((overlayErrorPx * canvasPerMinimapScale) / 10) * 10
     expect(
       Math.abs(after.x - before.x),
       `offset.x changed by more than ${TOLERANCE} after clicking minimap center post-FitView`,
@@ -482,12 +485,16 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
       const subgraphNodeId = await comfyPage.subgraph.findSubgraphNodeId()
 
-      await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
-      await comfyPage.subgraph.exitViaBreadcrumb()
+      await test.step('enter and exit the subgraph so Vue renders the unpacked nodes again', async () => {
+        await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
+        await comfyPage.subgraph.exitViaBreadcrumb()
+      })
 
-      await comfyPage.page
-        .getByTestId(TestIds.canvas.closeMinimapButton)
-        .click()
+      await test.step('close the minimap; the Vue-rendered nodes must stay in sync with the graph', async () => {
+        await comfyPage.page
+          .getByTestId(TestIds.canvas.closeMinimapButton)
+          .click()
+      })
 
       const subgraphFixture =
         await comfyPage.vueNodes.getFixtureByTitle('New Subgraph')
