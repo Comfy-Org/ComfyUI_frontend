@@ -2108,11 +2108,6 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/LGraphNode.titleButtons.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 12
-    }
-  },
   "src/lib/litegraph/src/LGraphNode.ts": {
     "comfy/no-new-error-throw": {
       "count": 18

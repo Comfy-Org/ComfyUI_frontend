@@ -12,8 +12,10 @@ import type {
 import { findLastIndex } from '@/utils/arrayUtil'
 import type { UUID } from '@/utils/uuid'
 
+const UNDO_LEGACY_TENFOLD_STEP = 0.1
+
 export function getWidgetStep(options: IWidgetOptions): number {
-  return options.step2 || (options.step || 10) * 0.1
+  return options.step2 || (options.step || 10) * UNDO_LEGACY_TENFOLD_STEP
 }
 
 function localeNumberSymbols(locale: string) {

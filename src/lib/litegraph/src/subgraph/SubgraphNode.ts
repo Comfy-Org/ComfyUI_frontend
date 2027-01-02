@@ -122,7 +122,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   declare widgets: IBaseWidget[]
 
-  private readonly _extraWidgets: IBaseWidget[] = []
+  private readonly _widgetsAddedOutsidePromotion: IBaseWidget[] = []
 
   private readonly _promotedWidgets = new WeakMap<INodeInputSlot, IBaseWidget>()
 
@@ -156,12 +156,16 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         const widgets = this.inputs.flatMap((input) => {
           const widget =
             this._projectPromotedWidget(input) ??
-            this._extraWidgets.find((w) => w.name === input.widget?.name)
+            this._widgetsAddedOutsidePromotion.find(
+              (w) => w.name === input.widget?.name,
+            )
           return widget ? [widget] : []
         })
         return [
           ...widgets,
-          ...this._extraWidgets.filter((widget) => !widgets.includes(widget)),
+          ...this._widgetsAddedOutsidePromotion.filter(
+            (widget) => !widgets.includes(widget),
+          ),
         ]
       },
       set: () => {
@@ -506,7 +510,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   override configure(info: ExportedSubgraphInstance): void {
     for (const input of this.inputs) {
-      this._clearPromotedWidget(input)
+      this._clearPromotedWidgetWithoutDemotion(input)
       if (
         input._listenerController &&
         typeof input._listenerController.abort === 'function'
@@ -591,7 +595,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
             value: useWidgetValueStore().getWidget(input.widgetId)?.value,
           },
         ]
-      const owned = this._extraWidgets.find(
+      const owned = this._widgetsAddedOutsidePromotion.find(
         (widget) => widget.name === input.widget?.name,
       )
       return owned && owned.serialize !== false
@@ -785,7 +789,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   ) {
     this.invalidatePromotedViews()
 
-    this._clearPromotedWidget(input)
+    this._clearPromotedWidgetWithoutDemotion(input)
 
     input.widget ??= { name: subgraphInput.name }
     input.widget.name = subgraphInput.name
@@ -881,7 +885,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return false
   }
 
-  private _clearPromotedWidget(input: INodeInputSlot): void {
+  private _clearPromotedWidgetWithoutDemotion(input: INodeInputSlot): void {
     input._widget?.onRemove?.()
     this._bindPromotedWidget(input, undefined)
   }
@@ -915,7 +919,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       store.setValue(nextId, state.value)
       store.deleteWidget(previousId)
       input.widgetId = nextId
-      this._clearPromotedWidget(input)
+      this._clearPromotedWidgetWithoutDemotion(input)
       if (input._subgraphSlot) {
         this._resolveInputWidget(input._subgraphSlot, input)
       }
@@ -1054,7 +1058,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     customWidget: TPlainWidget,
   ): TPlainWidget | WidgetTypeMap[TPlainWidget['type']] {
     const widget = toConcreteWidget(customWidget, this, false) ?? customWidget
-    this._extraWidgets.push(widget)
+    this._widgetsAddedOutsidePromotion.push(widget)
     this._widgetSlotsDirty = true
 
     if (this.id !== UNASSIGNED_NODE_ID && isNodeBindable(widget)) {
@@ -1071,9 +1075,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   override ensureWidgetRemoved(widget: IBaseWidget): void {
     widget.onRemove?.()
 
-    const index = this._extraWidgets.indexOf(widget)
+    const index = this._widgetsAddedOutsidePromotion.indexOf(widget)
     if (index !== -1) {
-      this._extraWidgets.splice(index, 1)
+      this._widgetsAddedOutsidePromotion.splice(index, 1)
       this._widgetSlotsDirty = true
       if (widget.widgetId) useWidgetValueStore().deleteWidget(widget.widgetId)
       return
@@ -1095,9 +1099,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       ) {
         input._listenerController.abort()
       }
-      this._clearPromotedWidget(input)
+      this._clearPromotedWidgetWithoutDemotion(input)
     }
-    for (const widget of this._extraWidgets) widget.onRemove?.()
+    for (const widget of this._widgetsAddedOutsidePromotion) widget.onRemove?.()
   }
   override drawTitleBox(
     ctx: CanvasRenderingContext2D,

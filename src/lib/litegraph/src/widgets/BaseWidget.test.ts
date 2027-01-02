@@ -678,7 +678,7 @@ describe('BaseWidget store integration', () => {
   })
 
   describe('DOM widget value registration', () => {
-    it('registers value from getter when value property is overridden', () => {
+    it('registers value from getter when value property is overridden the way addDOMWidget does', () => {
       const defaultValue = 'You are an expert image-generation engine.'
       const widget = createTestWidget(node, {
         name: 'system_prompt',

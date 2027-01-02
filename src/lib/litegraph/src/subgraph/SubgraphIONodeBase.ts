@@ -302,7 +302,7 @@ export abstract class SubgraphIONodeBase<
     })
   }
 
-  /** @internal */
+  /** @internal Leaves {@link ctx} dirty. */
   protected abstract drawProtected(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,
@@ -314,7 +314,7 @@ export abstract class SubgraphIONodeBase<
     editorAlpha?: number,
   ): void
 
-  /** @internal */
+  /** @internal Leaves {@link ctx} dirty. */
   protected drawSlots(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,

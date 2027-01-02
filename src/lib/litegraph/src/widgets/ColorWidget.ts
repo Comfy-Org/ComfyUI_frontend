@@ -19,6 +19,12 @@ function getColorInput(): HTMLInputElement {
   return colorInput
 }
 
+function clickOnNextFrameSoChromeOpensPickerAtPointer(
+  input: HTMLInputElement,
+): void {
+  requestAnimationFrame(() => input.click())
+}
+
 export class ColorWidget
   extends BaseWidget<IColorWidget>
   implements IColorWidget
@@ -79,6 +85,6 @@ export class ColorWidget
       { once: true },
     )
 
-    requestAnimationFrame(() => input.click())
+    clickOnNextFrameSoChromeOpensPickerAtPointer(input)
   }
 }

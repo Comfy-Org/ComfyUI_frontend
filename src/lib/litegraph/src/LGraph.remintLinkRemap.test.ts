@@ -78,7 +78,7 @@ function legacyGraph(
   }
 }
 
-function mergePayload(): SerialisableGraph {
+function mergePayloadCollidingOnNode1(): SerialisableGraph {
   return baseGraph({
     state: { lastNodeId: 3, lastLinkId: 201, lastGroupId: 0, lastRerouteId: 0 },
     nodes: [
@@ -134,10 +134,13 @@ describe('LGraph.configure remint link remap', () => {
   it('remaps payload link endpoints to follow a reminted node', () => {
     const graph = graphWithRegisteredNode(1)
 
-    graph.configure(mergePayload(), true)
+    graph.configure(mergePayloadCollidingOnNode1(), true)
 
     const newcomer = getNodeByTitle(graph, 'newcomer')
-    expect(newcomer.id).not.toBe(toNodeId(1))
+    expect(
+      newcomer.id,
+      'the payload node 1 collides with the existing node 1 and is reminted',
+    ).not.toBe(toNodeId(1))
 
     const origin = graph.links.get(toLinkId(200))
     expect(origin?.origin_id).toBe(newcomer.id)
@@ -228,7 +231,7 @@ describe('LGraph.configure remint link remap', () => {
       'failed to register incumbent subgraph node 1',
     )
     const payload = createTestSubgraphData({
-      ...mergePayload(),
+      ...mergePayloadCollidingOnNode1(),
       id: subgraph.id,
       state: {
         lastNodeId: 3,
@@ -374,7 +377,10 @@ describe('LGraph.configure remint link remap', () => {
     expect(second.id).not.toBe(toNodeId(5))
 
     const link = graph.links.get(toLinkId(300))
-    expect(link?.origin_id).toBe(toNodeId(5))
+    expect(
+      link?.origin_id,
+      'an ambiguous claim leaves the link on the first claimant instead of guessing the remint',
+    ).toBe(toNodeId(5))
     expect(link?.target_id).toBe(toNodeId(6))
   })
 })

@@ -333,7 +333,7 @@ describe('LGraphCanvas group selection', () => {
     })
   })
 
-  describe('deleteSelected with groupSelectChildren enabled', () => {
+  describe('deleteSelected with groupSelectChildren enabled on a canvas mounted for checkPanels', () => {
     beforeEach(() => {
       canvas.groupSelectChildren = true
       document.body.appendChild(canvas.canvas)

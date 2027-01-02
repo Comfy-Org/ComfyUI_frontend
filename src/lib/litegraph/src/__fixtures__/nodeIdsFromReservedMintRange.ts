@@ -5,12 +5,16 @@ import {
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 
+const OBSERVED_HIGH_RANGE_LAST_NODE_ID = 4_462_758_126_524_329
+const MINT_SUCCESSOR_RESERVED_TO_FORCE_COLLISION =
+  OBSERVED_HIGH_RANGE_LAST_NODE_ID + 1
+
 export const nodeIdsFromReservedMintRange = {
   id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
   version: 1,
   revision: 0,
   state: {
-    lastNodeId: 4_462_758_126_524_329,
+    lastNodeId: OBSERVED_HIGH_RANGE_LAST_NODE_ID,
     lastLinkId: 0,
     lastGroupId: 0,
     lastRerouteId: 0,
@@ -37,7 +41,7 @@ export const nodeIdsFromReservedMintRange = {
       properties: { proxyWidgets: [['8', 'prompt']] },
     },
     {
-      id: 4_462_758_126_524_329,
+      id: OBSERVED_HIGH_RANGE_LAST_NODE_ID,
       type: 'dummy',
       pos: [600, 0],
       size: [100, 50],
@@ -46,7 +50,7 @@ export const nodeIdsFromReservedMintRange = {
       mode: 0,
     },
     {
-      id: 4_462_758_126_524_330,
+      id: MINT_SUCCESSOR_RESERVED_TO_FORCE_COLLISION,
       type: 'dummy',
       pos: [900, 0],
       size: [100, 50],

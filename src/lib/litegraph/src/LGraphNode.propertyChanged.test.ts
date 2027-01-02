@@ -92,7 +92,7 @@ describe('LGraphNode shell-state change events', () => {
     expect(detached.title).toBe('Renamed')
   })
 
-  it('does not announce flag changes, including collapse', () => {
+  it('does not announce flag changes, including collapse (deliberate ECS divergence)', () => {
     const { graph, node } = attachedNode()
     const changes = observe(graph)
 
@@ -121,7 +121,7 @@ describe('LGraphNode flag serialization', () => {
     expect(Object.keys(node.serialize().flags)).toEqual([])
   })
 
-  it('keeps a cleared flag as an enumerable own key on the live node', () => {
+  it('keeps a cleared flag as an enumerable own key on the live node (deliberate ECS divergence)', () => {
     const { node } = attachedNode()
 
     node.flags.collapsed = true

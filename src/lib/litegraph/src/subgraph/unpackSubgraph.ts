@@ -191,7 +191,7 @@ export function findUnavailableSubgraphNodeType(
   }
 }
 
-function stripSerializedLinks(nodeInfo: ISerialisedNode) {
+function stripLinkIdsThatWouldResolveInParentGraph(nodeInfo: ISerialisedNode) {
   for (const input of nodeInfo.inputs ?? []) input.link = null
   for (const output of nodeInfo.outputs ?? []) output.links = []
 }
@@ -362,7 +362,7 @@ export function materializeSubgraphNodes({
     const node = createNodeForUnpack(nodeInfo, graph)
     const oldNodeId = toNodeId(nodeInfo.id)
 
-    stripSerializedLinks(nodeInfo)
+    stripLinkIdsThatWouldResolveInParentGraph(nodeInfo)
 
     graph.add(node, true)
     const newNodeId = node.id
