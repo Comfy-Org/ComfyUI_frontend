@@ -8,6 +8,7 @@ import {
   pasteFromCanvasClipboard,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { dropLegacyClipboardNulls } from '@/core/graph/clipboard/legacyClipboardNulls'
 import { t } from '@/i18n'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
@@ -63,7 +64,9 @@ function pasteClipboardItems(data: DataTransfer): boolean {
     return true
   }
 
-  const clipboardItems = zClipboardItems.safeParse(parsed.payload)
+  const clipboardItems = zClipboardItems.safeParse(
+    dropLegacyClipboardNulls(parsed.payload),
+  )
   if (!clipboardItems.success) {
     useErrorHandling().toastErrorHandler(clipboardItems.error)
     return true

@@ -89,7 +89,9 @@ test.describe(
           })
 
           await test.step('the frame goes away when the inner node runs again', async () => {
+            await expect(comfyPage.actionbar.cancelButton).toBeEnabled()
             execution.executionSuccess(firstRun)
+            await expect(comfyPage.actionbar.cancelButton).toBeDisabled()
             await expect(liveFrame).toBeVisible()
             execution.nodeRunning(await execution.run(), INTERIOR_SAMPLER, 0, 1)
             await expect(liveFrame).toBeHidden()
@@ -130,22 +132,24 @@ test.describe(
         const firstRun = await execution.run()
 
         await test.step('a frame arrives from inside', async () => {
-          execution.latentPreview(firstRun, INTERIOR_SAMPLER)
           execution.nodeRunning(firstRun, INTERIOR_SAMPLER, 1, 10)
+          execution.latentPreview(firstRun, INTERIOR_SAMPLER)
           await expect.poll(() => liveFramesDrawnOnCanvas(comfyPage)).toBe(1)
           expect(await hostLayoutSize(comfyPage)).toEqual(layoutBefore)
         })
 
-        await test.step('the frame goes away when the inner node runs again', async () => {
+        await test.step('the frame remains after the run finishes', async () => {
+          await expect(comfyPage.actionbar.cancelButton).toBeEnabled()
           execution.executionSuccess(firstRun)
+          await expect(comfyPage.actionbar.cancelButton).toBeDisabled()
+          await comfyPage.nextFrame()
+          await expect.poll(() => liveFramesDrawnOnCanvas(comfyPage)).toBe(1)
+        })
+
+        await test.step('the frame goes away when the inner node runs again', async () => {
           const secondRun = await execution.run()
           execution.nodeRunning(secondRun, INTERIOR_SAMPLER, 0, 2)
-          await expect
-            .poll(() => {
-              execution.progress(secondRun, INTERIOR_SAMPLER, 1, 2)
-              return liveFramesDrawnOnCanvas(comfyPage)
-            })
-            .toBe(0)
+          await expect.poll(() => liveFramesDrawnOnCanvas(comfyPage)).toBe(0)
           expect(await hostLayoutSize(comfyPage)).toEqual(layoutBefore)
         })
       })

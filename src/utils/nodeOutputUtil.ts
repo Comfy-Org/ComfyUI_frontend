@@ -11,6 +11,7 @@ type InputPreviewOutput = Pick<NodeExecutionOutput, 'images'> & {
 export interface NodeOutputLayers<T = NodeExecutionOutput> {
   shared: Partial<Record<string, T>>
   instances: Partial<Record<string, Partial<Record<string, T>>>>
+  inputPreviews?: Partial<Record<string, T>>
 }
 
 export function isInputPreviewOutput(

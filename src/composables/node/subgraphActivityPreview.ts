@@ -98,7 +98,7 @@ function drawEmptyZone(
 
 /** Grows a canvas node so the space below its widgets fits an empty preview zone. */
 export function fitCanvasPreviewZone(node: LGraphNode): void {
-  useNodeCanvasImagePreview().reserveCanvasImagePreview(node)
+  useNodeCanvasImagePreview().applyPreviewDisplay(node)
   const height = node.isSubgraphNode()
     ? contentBottom(node) + FRAME_INSET * 2 + PREVIEW_ZONE_DEFAULT_HEIGHT
     : node.computeSize()[1]

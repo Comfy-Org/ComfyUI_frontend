@@ -67,7 +67,7 @@ export function useNodeCanvasImagePreview() {
       removeCanvasMediaPreviews(node)
       return false
     }
-    if (display === 'shown' && !node.animatedImages)
+    if (display === 'shown' && !node.animatedImages && !node.videoContainer)
       reserveCanvasImagePreview(node)
     else if (!node.imgs?.length) removeCanvasImagePreview(node)
     return true

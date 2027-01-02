@@ -1,6 +1,7 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { outputPreview } from '@/core/graph/preview/outputPreview'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
@@ -13,9 +14,12 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+
+vi.mock(import('@/scripts/app'))
 
 function addImageSource(graph: LGraph, type = 'LoadImage') {
   const source = new LGraphNode(type)
@@ -501,6 +505,48 @@ describe('outputPreview', () => {
 
     expect(urlsThrough(first)).toEqual(['/view?filename=first.png'])
     expect(urlsThrough(second)).toEqual(['/view?filename=second.png'])
+  })
+
+  it('keeps named-slot live frames separate for a colon-bearing host and its sibling', () => {
+    const rootGraph = createTestRootGraph()
+    const subgraph = createTestSubgraph({ rootGraph })
+    const source = addImageSource(subgraph)
+    const consumer = addImageConsumer(subgraph)
+    source.connect(0, consumer, 0)
+    const first = createTestSubgraphNode(subgraph, {
+      id: 'insert:op:root:node:11',
+    })
+    const second = createTestSubgraphNode(subgraph, { id: 12 })
+    rootGraph.add(first)
+    rootGraph.add(second)
+    Object.assign(app, { rootGraph })
+    const firstExecution = tryNormalizeNodeExecutionId(
+      `${first.id}:${source.id}`,
+    )
+    const secondExecution = tryNormalizeNodeExecutionId(
+      `${second.id}:${source.id}`,
+    )
+    assert.exists(firstExecution)
+    assert.exists(secondExecution)
+    const outputs = useNodeOutputStore()
+    outputs.setNodePreviewsByExecutionId(firstExecution, [
+      'blob:first-1',
+      'blob:first-2',
+    ])
+    outputs.setNodePreviewsByExecutionId(secondExecution, ['blob:second'])
+
+    const firstSource = sourceOf(imageInput(consumer, [first]))
+    const secondSource = sourceOf(imageInput(consumer, [second]))
+    assert.exists(firstSource)
+    assert.exists(secondSource)
+    expect(outputPreview(firstSource)).toEqual({
+      kind: 'image',
+      urls: ['blob:first-1', 'blob:first-2'],
+    })
+    expect(outputPreview(secondSource)).toEqual({
+      kind: 'image',
+      urls: ['blob:second'],
+    })
   })
 
   it('keeps deriving a crop after it has run, so region edits still show', () => {

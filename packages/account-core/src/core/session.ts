@@ -264,6 +264,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
   function mint(
     user: AccountUser,
     options: SessionRequestOptions,
+    isStillWanted: () => boolean,
   ): Promise<SessionResult> {
     const workspaceId = options.workspaceId ?? clientOptions.workspaceId
     if (workspaceId === '') {
@@ -280,6 +281,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
       timeoutMs:
         options.timeoutMs ?? clientOptions.timeoutMs ?? DEFAULT_MINT_TIMEOUT_MS,
       now: () => options.now?.() ?? clientOptions.now?.() ?? Date.now(),
+      isStillWanted,
     })
   }
 
@@ -327,8 +329,22 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
   ): MintDispatch {
     const target = options.workspaceId ?? clientOptions.workspaceId
     return mints.dispatch(user.uid, target, forced, () => {
-      const { mintSequence } = commit({ type: 'mint-started' }).state
-      return { mintId: mintSequence, response: mint(user, options) }
+      const started = commit({ type: 'mint-started' }).state
+      const isStillWanted = () =>
+        arbitrateMint(state, {
+          mintId: started.mintSequence,
+          joined: false,
+          explicitUser: true,
+          userUid: user.uid,
+          requestedTarget: target,
+          startEpoch: started.identityEpoch,
+          startInvalidation: started.invalidationEpoch,
+          startedSignedOut: started.user === null,
+        }).verdict === 'commit'
+      return {
+        mintId: started.mintSequence,
+        response: mint(user, options, isStillWanted),
+      }
     })
   }
 

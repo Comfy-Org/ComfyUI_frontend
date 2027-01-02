@@ -2,6 +2,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
+  tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, vi } from 'vitest'
 
@@ -148,8 +149,42 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [{ kind: 'media', type: 'image', items }],
+      },
+    ])
+  })
+
+  it('reads the instance preview of an inserted interior node with a colon-bearing ID', () => {
+    const rootGraph = createTestRootGraph()
+    const subgraph = createTestSubgraph({ rootGraph })
+    const host = createTestSubgraphNode(subgraph, { id: 11 })
+    rootGraph.add(host)
+    const interior = new LGraphNode('test')
+    interior.id = toNodeId('insert:op:root:node:10')
+    subgraph.add(interior)
+    exposePreview({ subgraph, subgraphNode: host }, interior.id)
+    Object.assign(app, { rootGraph })
+    const executionId = tryNormalizeNodeExecutionId('11:insert:op:root:node:10')
+    assert.exists(executionId)
+    useNodeOutputStore().setNodePreviewsByExecutionId(executionId, [
+      'blob:inserted',
+    ])
+
+    expect(usePromotedPreviews(() => host).promotedPreviews.value).toEqual([
+      {
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
+        sourceNodeId: 'insert:op:root:node:10',
+        sourceExecutionId: '11:insert:op:root:node:10',
+        sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
+        parts: [
+          {
+            kind: 'live',
+            source: '11:insert:op:root:node:10',
+            url: 'blob:inserted',
+          },
+        ],
       },
     ])
   })
@@ -259,6 +294,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [{ kind: 'live', source: expect.any(String), url: blobUrl }],
       },
@@ -297,6 +333,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [{ kind: 'live', source: expect.any(String), url: blobUrl }],
       },
@@ -357,6 +394,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:20:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [
           { kind: 'media', type: 'image', items: outputItems('leaf.png') },
@@ -432,6 +470,7 @@ describe(usePromotedPreviews, () => {
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
           sourceNodeId: '10',
+          sourceExecutionId: '11:20:10',
           sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
           parts: [
             { kind: 'live', source: expect.any(String), url: 'blob:first' },
@@ -444,6 +483,7 @@ describe(usePromotedPreviews, () => {
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
           sourceNodeId: '10',
+          sourceExecutionId: '12:20:10',
           sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
           parts: [
             { kind: 'live', source: expect.any(String), url: 'blob:second' },

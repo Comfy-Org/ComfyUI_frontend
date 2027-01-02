@@ -22,9 +22,9 @@ import {
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore,
@@ -36,6 +36,7 @@ import {
 import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
+  allowNextSignOutDraftCleanup,
   clearAllWorkspaceStorage,
   clearUnscopedAgentStorage,
   clearUnscopedDraftStorage,
@@ -311,6 +312,7 @@ export function useWorkflowPersistenceV2() {
   })
   onUserResolved((user) => {
     if (!isCloud) return
+    allowNextSignOutDraftCleanup()
     void clearAfterNewUserCheck(clearUnscopedDraftStorage)
     clearUnscopedAgentStorage()
     stopPendingWorkspaceReadinessWatcher()

@@ -13,7 +13,10 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
-import { drawSubgraphActivityPreview } from './subgraphActivityPreview'
+import {
+  drawSubgraphActivityPreview,
+  fitCanvasPreviewZone,
+} from './subgraphActivityPreview'
 
 vi.mock(import('@/scripts/app'))
 
@@ -85,5 +88,26 @@ describe(drawSubgraphActivityPreview, () => {
     expect(vi.mocked(ctx.drawImage).mock.calls.map(([frame]) => frame)).toEqual(
       [first, second],
     )
+  })
+})
+
+describe(fitCanvasPreviewZone, () => {
+  it('keeps the height of a node that already shows a video', () => {
+    const rootGraph = createTestRootGraph()
+    const node = new LGraphNode('LoadVideo')
+    rootGraph.add(node)
+    Object.assign(app, { rootGraph })
+    node.videoContainer = document.createElement('div')
+    node.addWidget('text', 'video-preview', '', () => undefined, {})
+    node.setSize(node.computeSize())
+    const height = node.size[1]
+    setPreviewDisplay(node, 'shown')
+
+    fitCanvasPreviewZone(node)
+
+    expect({
+      height: node.size[1],
+      widgets: node.widgets?.map(({ name }) => name),
+    }).toEqual({ height, widgets: ['video-preview'] })
   })
 })

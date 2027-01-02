@@ -24,7 +24,11 @@ import {
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { setSelectedIn } from '@/core/selection/selectionStore'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphNode as GraphNode,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode,
@@ -43,6 +47,7 @@ import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/inter
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -234,9 +239,9 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
             '<div data-testid="node-widgets">{{ processedWidgetModel.processedWidgets.map((widget) => widget.widgetId).join(",") }}</div>',
         },
         NodeContent: {
-          props: ['media'],
+          props: ['media', 'sourceExecutionId'],
           template:
-            '<div data-testid="node-content">{{ media?.items?.map((item) => item.filename).join(",") }}</div>',
+            '<div data-testid="node-content" :data-source-execution-id="sourceExecutionId">{{ media?.items?.map((item) => item.filename).join(",") }}</div>',
         },
         SlotConnectionDot: true,
       },
@@ -641,6 +646,64 @@ describe('LGraphNode', () => {
     ).toEqual(['output.png', 'output.webm'])
   })
 
+  it.for([
+    { bucket: 'video', filename: 'output.webm' },
+    { bucket: 'audio', filename: 'output.flac' },
+    { bucket: 'gifs', filename: 'output.gif' },
+  ])(
+    'shows $bucket outputs without an images bucket',
+    ({ bucket, filename }) => {
+      const outputs = seedNodeOutputs([])
+      outputs.setOutputsByLocatorId(
+        createNodeLocatorId(null, 'test-node-123'),
+        {
+          [bucket]: [{ filename, type: 'output' }],
+        },
+      )
+
+      renderLGraphNode({ nodeData: mockNodeData })
+
+      expect(screen.getByTestId('node-content')).toHaveTextContent(filename)
+    },
+  )
+
+  it('leaves audio output to the audio player widget on PreviewAudio', () => {
+    const rootGraph: Record<string, unknown> = {
+      id: 'graph-test',
+      getNodeById: () => mockData.mockLgraphNode,
+      subgraphs: new Map(),
+    }
+    rootGraph.rootGraph = rootGraph
+    useCanvasStore().currentGraph = fromAny(rootGraph)
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      graph: rootGraph,
+      constructor: {
+        comfyClass: 'PreviewAudio',
+        nodeData: { isCoreNode: true },
+      },
+    }
+    useWidgetValueStore().registerWidget(
+      widgetId('graph-test', mockNodeData.id, 'audioUI'),
+      { type: 'audioUI', value: '', options: {} },
+    )
+    const outputs = seedNodeOutputs([])
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
+      audio: [{ filename: 'preview.flac', type: 'temp' }],
+    })
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        graphId: 'graph-test',
+        type: 'PreviewAudio',
+      },
+    })
+
+    expect(screen.getByTestId('node-widgets')).toHaveTextContent('audioUI')
+    expect(screen.queryByTestId('node-content')).not.toBeInTheDocument()
+  })
+
   it('resolves a replacement graph node when node state is rebuilt with the same id', async () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
@@ -738,6 +801,7 @@ describe('LGraphNode', () => {
     const exposure = {
       name: '$$canvas-image-preview',
       sourceNodeId: toNodeId(10),
+      sourceExecutionId: createNodeExecutionId([5, 10]),
       sourceWidgetName: '$$canvas-image-preview',
     }
     const exposedImage: NodePreviewPart = {
@@ -757,16 +821,38 @@ describe('LGraphNode', () => {
       shows: string
       promotedPreviews: PromotedPreviews
       urls: string[]
+      exposedOutputRegions: number
     }>([
       {
         shows: 'one live preview per interior source running in parallel',
         promotedPreviews: [],
         urls: ['blob:ten', 'blob:eleven'],
+        exposedOutputRegions: 0,
       },
       {
         shows: 'the live previews inside below an exposed final output',
-        promotedPreviews: [{ ...exposure, parts: [exposedImage] }],
+        promotedPreviews: [
+          {
+            ...exposure,
+            sourceNodeId: toNodeId(12),
+            parts: [
+              {
+                kind: 'media',
+                type: 'image',
+                items: [
+                  {
+                    filename: 'exposed.png',
+                    mediaType: 'images',
+                    nodeId: '12',
+                    subfolder: '',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
         urls: ['blob:ten', 'blob:eleven'],
+        exposedOutputRegions: 1,
       },
       {
         shows: 'an exposed source once, in its exposure',
@@ -777,8 +863,9 @@ describe('LGraphNode', () => {
           },
         ],
         urls: ['blob:ten', 'blob:eleven'],
+        exposedOutputRegions: 0,
       },
-    ])('shows $shows', ({ promotedPreviews, urls }) => {
+    ])('shows $shows', ({ promotedPreviews, urls, exposedOutputRegions }) => {
       const rootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => undefined,
@@ -798,11 +885,30 @@ describe('LGraphNode', () => {
 
       renderLGraphNode({ nodeData: mockNodeData })
 
-      expect(
-        screen
+      expect({
+        urls: screen
           .getAllByRole('img', { name: 'g.liveSamplingPreview' })
           .map((img) => img.getAttribute('src')),
-      ).toEqual(urls)
+        exposedOutputRegions: screen
+          .queryAllByTestId('node-preview-region')
+          .filter((region) => within(region).queryByText(/exposed\.png/))
+          .length,
+      }).toEqual({ urls, exposedOutputRegions })
+    })
+
+    it('tells an exposed output which interior execution supplied it', () => {
+      mockData.mockLgraphNode = {
+        ...baseLgraphNodeMock,
+        id: toNodeId(5),
+        isSubgraphNode: () => true,
+      }
+      mockData.promotedPreviews = [{ ...exposure, parts: [exposedImage] }]
+
+      renderLGraphNode({ nodeData: mockNodeData })
+
+      expect(screen.getByTestId('node-content').dataset.sourceExecutionId).toBe(
+        '5:10',
+      )
     })
 
     it('keeps exposed previews first when the preview zone is shown', () => {
@@ -1464,5 +1570,35 @@ describe('LGraphNode', () => {
       expect(parentListener).toHaveBeenCalled()
       expect(app.dragOverNode).toBe(mockData.mockLgraphNode)
     })
+  })
+})
+
+describe('LGraphNode after a node is attached under its id', () => {
+  it('reads the node attached under its id', async () => {
+    LiteGraph.registerNodeType('OutputNode', class extends GraphNode {})
+    const graph = new LGraph()
+    const node = LiteGraph.createNode('OutputNode')
+    assert.exists(node)
+    node.hideOutputImages = true
+    graph.add(node)
+    vi.mocked(getNodeByLocatorId).mockImplementation((_root, locatorId) =>
+      graph.getNodeById(toNodeId(locatorId)),
+    )
+    useCanvasStore().currentGraph = graph
+    const nodeData = useNodeDataStore().getNode(graph.id, node.id)
+    assert.exists(nodeData)
+    seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
+    renderLGraphNode({ nodeData })
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(0)
+
+    graph.remove(node)
+    const replacement = LiteGraph.createNode('OutputNode')
+    assert.exists(replacement)
+    replacement.id = node.id
+    replacement.hideOutputImages = false
+    graph.add(replacement)
+    await nextTick()
+
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(1)
   })
 })

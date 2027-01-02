@@ -1,10 +1,12 @@
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { shownOutputAssetId } from '@/platform/assets/integration/shownNodeOutput'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+
+vi.mock(import('@/scripts/app'))
 
 const saved = (name: string, id?: string): ResultItem => ({
   filename: `${name}.png`,

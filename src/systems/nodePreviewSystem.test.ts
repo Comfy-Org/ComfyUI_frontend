@@ -60,6 +60,18 @@ const media = (type: string, items: AugmentedResultItem[]) => ({
 })
 
 describe(computeNodePreview, () => {
+  it.for(['input_images', 'background_images', 'a_images', 'b_images'])(
+    'does not show saved input copies from %s alongside generated media',
+    (bucket) => {
+      expect(
+        computeNodePreview({
+          ...unhinted,
+          items: [png, item(bucket, 'input.png'), item(bucket, 'input.mp4')],
+        }),
+      ).toEqual([media('image', [png])])
+    },
+  )
+
   it.for<{ when: string; sources: Partial<Sources>; parts: unknown[] }>([
     {
       when: 'one run saves images and a video',

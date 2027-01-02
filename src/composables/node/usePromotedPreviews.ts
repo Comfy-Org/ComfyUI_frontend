@@ -1,8 +1,8 @@
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
-  appendNodeExecutionId,
   createNodeLocatorId,
+  tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { MaybeRefOrGetter } from 'vue'
@@ -25,6 +25,7 @@ import type { UUID } from '@/utils/uuid'
 type PromotedPreview = {
   name: string
   sourceNodeId: NodeId
+  sourceExecutionId: NodeExecutionId
   sourceWidgetName: string
   parts: NodePreviewPart[]
 }
@@ -121,9 +122,8 @@ export function usePromotedPreviews(
       const interiorNode = leafHost.subgraph.getNodeById(leaf.sourceNodeId)
       if (!interiorNode) return []
 
-      const leafExecutionId = appendNodeExecutionId(
-        leafHostExecutionId,
-        leaf.sourceNodeId,
+      const leafExecutionId = tryNormalizeNodeExecutionId(
+        `${leafHostExecutionId}:${leaf.sourceNodeId}`,
       )
       if (!leafExecutionId) return []
 
@@ -139,6 +139,7 @@ export function usePromotedPreviews(
         {
           name: exposure.name,
           sourceNodeId: leaf.sourceNodeId,
+          sourceExecutionId: leafExecutionId,
           sourceWidgetName: leaf.sourcePreviewName,
           parts,
         },

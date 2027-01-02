@@ -17,3 +17,18 @@ export async function requireBoundingBox(locator: Locator) {
   if (!box) throw new Error('Expected the locator to have a bounding box')
   return box
 }
+
+/** Whether both locators are rendered and their boxes intersect. */
+export async function locatorsOverlap(
+  first: Locator,
+  second: Locator,
+): Promise<boolean> {
+  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
+  if (!a || !b) return false
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  )
+}

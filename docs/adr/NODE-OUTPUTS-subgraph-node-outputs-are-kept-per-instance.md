@@ -52,9 +52,9 @@ still sit at the root.
   load, change-tracker restore): write the locator entry as before, and for
   nodes inside subgraphs also the instance entry. `merge` and input-preview
   preservation apply to that instance's previous value. When the write
-  replaces the locator entry's uploaded input preview, every instance of the
-  definition without an entry of its own gets that preview as its entry, so a
-  copy that has not run keeps showing the upload.
+  replaces the locator entry's uploaded input preview, the store retains that
+  upload separately from execution results. Copies that have not run keep
+  showing the upload, including copies created after the execution.
 - **An `executed` message without output** writes nothing, except that it
   clears the text preview of `PreviewAny` and `SaveText`. The store and the
   change tracker's `executed` listener share this rule (`executedWrite`) and
@@ -75,8 +75,8 @@ Reading by execution ID:
 - a root ID reads the locator entry;
 - an interior ID reads the locator entry while the locator has no instance
   group, and its own instance entry once the group exists. An instance with no
-  entry in an existing group shows the locator entry's uploaded input preview
-  if it has one, since that belongs to the definition, and otherwise nothing;
+  entry in an existing group shows the retained uploaded input preview
+  if one exists, since that belongs to the definition, and otherwise nothing;
   it never shows a sibling's result.
 
 The group's lifetime carries the rule. A write from execution creates the
@@ -106,8 +106,9 @@ own execution path.
   and its stashed instance frames are released. A restore then prunes
   instances that no longer resolve, as a removal does.
 - `snapshotOutputs` returns the two layers as separate fields, `shared` and
-  `instances`. The change tracker's `executed` listener writes later runs into
-  both with the same rule as the store, so `restoreOutputs` copies the fields
+  `instances`, plus retained uploads in `inputPreviews` when present. The change
+  tracker's `executed` listener writes later runs with the same rule as the
+  store, so `restoreOutputs` copies the fields
   back without resolving keys or depending on their order. A locator and an
   execution ID can be the same string when a root node's ID equals a
   definition UUID, so the two never share a map.

@@ -133,9 +133,11 @@
 </template>
 
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, onScopeDispose, ref, watch } from 'vue'
@@ -151,10 +153,10 @@ import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagn
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 interface VideoPreviewProps {
-  /** Array of video URLs to display */
-  readonly imageUrls: readonly string[] // Named imageUrls for consistency with parent components
-  /** Optional node ID for context-aware actions */
+  readonly imageUrls: readonly string[]
+  readonly outputItems?: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
+  readonly sourceExecutionId?: NodeExecutionId
   readonly fitsContainer?: boolean
 }
 
@@ -301,8 +303,12 @@ const handleDownload = () => {
 }
 
 const handleRemove = () => {
-  if (!props.nodeId) return
-  nodeOutputStore.removeNodeOutputs(props.nodeId)
+  const { sourceExecutionId, outputItems, nodeId } = props
+  if (sourceExecutionId && outputItems)
+    nodeOutputStore.removeExecutionOutputItems(sourceExecutionId, outputItems)
+  else if (nodeId && outputItems)
+    nodeOutputStore.removeNodeOutputItems(nodeId, outputItems)
+  else if (nodeId) nodeOutputStore.removeNodeOutputs(nodeId)
 }
 
 const setCurrentIndex = (index: number) => {

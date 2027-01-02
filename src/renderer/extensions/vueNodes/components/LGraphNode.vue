@@ -239,6 +239,7 @@
                   <NodePreviewParts
                     :parts="region.parts"
                     :node-id
+                    :source-execution-id="region.sourceExecutionId"
                     :full-resolution="nodeData.flags.fullResolutionPreview"
                     :sole-image="hasSoleImage"
                     :fits-container="
@@ -344,6 +345,7 @@ import { useI18n } from 'vue-i18n'
 import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import {
   CANVAS_IMAGE_PREVIEW_WIDGET,
   ownPreviewName,
@@ -484,7 +486,7 @@ const errorSeverity = computed(() =>
   getNodeErrorSeverity(
     nodeData,
     executionErrorStore.viewedDiagnostics,
-    lgraphNode.value,
+    lgraphNode.value ?? null,
   ),
 )
 
@@ -792,6 +794,7 @@ const mediaRegions = computed(() => [
   ...promotedPreviews.value.map((preview) => ({
     name: preview.name,
     parts: preview.parts,
+    sourceExecutionId: preview.sourceExecutionId,
     height: growable.heightOf(preview.name),
     fills: true,
     growsIntoLeftover: false,
@@ -802,6 +805,7 @@ const mediaRegions = computed(() => [
         {
           name: ownRegionName.value,
           parts: ownPreviewParts.value,
+          sourceExecutionId: undefined,
           height: previewZoneShown.value
             ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
             : mediaUserHeight.value,
@@ -963,7 +967,7 @@ function resolveLGraphNode() {
   return getNodeByLocatorId(rootGraph, locatorId)
 }
 
-const lgraphNode = computed(() => resolveLGraphNode())
+const lgraphNode = useLiveGraphNode(resolveLGraphNode)
 const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)
 
 const titleButtons = computed(
@@ -1140,12 +1144,21 @@ const showAdvancedInputsButton = computed(() => {
   return hasAdvancedWidgets && !alwaysShowAdvanced
 })
 
-const VIDEO_PREVIEW_WIDGET_TYPES = new Set(['videoedit', 'videoconcat'])
+const MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE = new Map<string, NodeMediaPart['type']>([
+  ['videoedit', 'video'],
+  ['videoconcat', 'video'],
+  ['audioUI', 'audio'],
+])
 
-const hasVideoPreviewWidget = computed(() =>
-  widgetIds.value.some((id) =>
-    VIDEO_PREVIEW_WIDGET_TYPES.has(widgetValueStore.getWidget(id)?.type ?? ''),
-  ),
+const mediaTypesShownByWidgets = computed(
+  () =>
+    new Set(
+      renderedWidgetIds.value.map((id) =>
+        MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE.get(
+          widgetValueStore.getWidget(id)?.type ?? '',
+        ),
+      ),
+    ),
 )
 
 const nodeMediaParts = computed((): NodeMediaPart[] => {
@@ -1160,14 +1173,11 @@ const nodeMediaParts = computed((): NodeMediaPart[] => {
   if (node instanceof SubgraphNode) return []
 
   const outputs = nodeOutputs.getNodeOutputs(node)
-  if (!outputs?.images?.length) return []
-
   if (shouldHideLinkedCoreMediaInputPreview(node, outputs)) return []
 
   return nodePreview(node).filter(
     (part): part is NodeMediaPart =>
-      part.kind === 'media' &&
-      !(part.type === 'video' && hasVideoPreviewWidget.value),
+      part.kind === 'media' && !mediaTypesShownByWidgets.value.has(part.type),
   )
 })
 

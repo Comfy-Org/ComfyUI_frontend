@@ -11,6 +11,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
 import {
+  CENTER_PANEL_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH,
 } from '@/constants/splitterConstants'
@@ -41,6 +42,10 @@ const FUNDS_RECHECK_TIMEOUT_MS = 10_000
 const ACCEPTANCE_BILLING_REFRESH_WINDOW_MS = 5_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
+
+type WorkspaceReservation =
+  | { kind: 'graph'; sideWidth: number }
+  | { kind: 'fixed'; minWidth: number; floorWidth: number }
 
 type TargetTracking =
   | { mode: 'uninitialized' }
@@ -103,7 +108,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const onCustomDeployment = computed(() => !!deploymentPick?.bootDeployment)
   const maximized = ref(false)
   const draggedWidth = ref(PANEL_MIN_WIDTH)
-  const reservedWorkspaceWidth = ref(SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH)
+  const workspaceReservation = ref<WorkspaceReservation>({
+    kind: 'graph',
+    sideWidth: SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH,
+  })
   const reportedExhaustionIdentity = ref<string | null>(null)
   const dismissedLowAllowanceIdentities = ref(new Set<string>())
   const reportedLowAllowanceIdentities = ref(new Set<string>())
@@ -322,27 +330,56 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   const { width: windowWidth } = useWindowSize()
 
-  const maxWidth = computed(() =>
-    clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH),
-  )
+  const maxWidth = computed(() => {
+    const reservation = workspaceReservation.value
+    const reserved =
+      reservation.kind === 'graph'
+        ? reservation.sideWidth
+        : reservation.floorWidth
+    return clamp(windowWidth.value - reserved, 0, PANEL_MAX_WIDTH)
+  })
 
-  /**
-   * The rendered width. Narrowing the window clamps it; widening restores the
-   * width the user asked for, so a maximized panel never leaves the viewport.
-   */
-  const width = computed(() =>
-    Math.min(
-      maxWidth.value,
-      maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value,
-    ),
+  const maxDockedWidth = computed(() => {
+    const reservation = workspaceReservation.value
+    if (reservation.kind === 'fixed') {
+      return clamp(
+        windowWidth.value - reservation.minWidth,
+        PANEL_MIN_WIDTH,
+        PANEL_MAX_WIDTH,
+      )
+    }
+    return clamp(
+      windowWidth.value - reservation.sideWidth - CENTER_PANEL_MIN_WIDTH,
+      PANEL_MIN_WIDTH,
+      PANEL_MAX_WIDTH,
+    )
+  })
+
+  const dockedRequestWidth = computed(() =>
+    maximized.value
+      ? maxDockedWidth.value
+      : Math.min(draggedWidth.value, maxDockedWidth.value),
   )
+  const isOverlay = computed(() => {
+    const reservation = workspaceReservation.value
+    const request = dockedRequestWidth.value
+    if (reservation.kind === 'fixed') {
+      return windowWidth.value < request + reservation.floorWidth
+    }
+    if (reservation.sideWidth <= SIDE_TOOLBAR_WIDTH) {
+      return (
+        windowWidth.value <
+        request + reservation.sideWidth + CENTER_PANEL_MIN_WIDTH
+      )
+    }
+    return windowWidth.value <= request + reservation.sideWidth
+  })
   const requestedWidth = computed(() =>
-    maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value,
+    maximized.value && isOverlay.value
+      ? PANEL_MAX_WIDTH
+      : dockedRequestWidth.value,
   )
-  const isOverlay = computed(
-    () =>
-      windowWidth.value <= requestedWidth.value + reservedWorkspaceWidth.value,
-  )
+  const width = computed(() => Math.min(maxWidth.value, requestedWidth.value))
 
   const isMaximized = computed(() => maximized.value)
 
@@ -408,7 +445,19 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   }
 
   function setReservedWorkspaceWidth(px: number): void {
-    reservedWorkspaceWidth.value = Math.max(0, px)
+    workspaceReservation.value = {
+      kind: 'graph',
+      sideWidth: Math.max(0, px),
+    }
+  }
+
+  /** `px` sizes a maximized panel; `floorPx` is the least it may leave docked. */
+  function setMinimumWorkspaceWidth(px: number, floorPx = px): void {
+    workspaceReservation.value = {
+      kind: 'fixed',
+      minWidth: Math.max(0, px),
+      floorWidth: Math.max(0, Math.min(px, floorPx)),
+    }
   }
 
   function setWidth(px: number): void {
@@ -661,6 +710,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     cancelFundsRechecks,
     hasPendingFundsRecheck,
     width,
+    maxDockedWidth,
     requestedWidth,
     isOverlay,
     isMaximized,
@@ -692,6 +742,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     releaseRestoredOpen,
     setWidth,
     setReservedWorkspaceWidth,
+    setMinimumWorkspaceWidth,
     toggleMaximize,
   }
 })

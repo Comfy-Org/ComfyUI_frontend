@@ -1,6 +1,7 @@
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
+  filterPreviewableResults,
   isAudioResult,
   isImageResult,
   isVideoResult,
@@ -79,11 +80,14 @@ function prefersVideo({
 }
 
 function mediaParts(sources: NodePreviewSources): NodeMediaPart[] {
-  const context = { prefersVideo: prefersVideo(sources) }
+  const previewable = filterPreviewableResults(sources.items)
+  const context = {
+    prefersVideo: prefersVideo({ ...sources, items: previewable }),
+  }
   const kindOf = (item: AugmentedResultItem) =>
     MEDIA_KINDS.find((kind) => kind.matches(item, context))?.type
   return MEDIA_KINDS.flatMap(({ type }): NodeMediaPart[] => {
-    const items = sources.items.filter((item) => kindOf(item) === type)
+    const items = previewable.filter((item) => kindOf(item) === type)
     return items.length ? [{ kind: 'media', type, items }] : []
   })
 }
@@ -222,7 +226,7 @@ function isKnownWithoutMediaPreview(node: LGraphNode): boolean {
 function hasPreviewNow(node: LGraphNode): boolean {
   return (
     !!node.widgets?.some((widget) => isMediaPreviewWidgetName(widget.name)) ||
-    !!useNodeOutputStore().getNodeOutputs(node)?.images?.length
+    nodePreview(node).length > 0
   )
 }
 

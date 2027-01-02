@@ -38,6 +38,8 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({ copyToClipboard: copyMock }),
 }))
 
+vi.mock(import('@/scripts/app'))
+
 vi.mock(import('@/utils/litegraphUtil'))
 
 interface SavedFile {

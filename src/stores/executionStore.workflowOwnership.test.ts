@@ -3,6 +3,12 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, toRaw } from 'vue'
 
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
@@ -324,6 +330,42 @@ describe('executionStore workflow ownership', () => {
     expect(uniqueWorkflow.changeTracker.nodeOutputs).toEqual({
       shared: { '1': { text: ['done'] } },
       instances: {},
+    })
+  })
+
+  it('forgets cached job outputs of a subgraph host removed from its workflow', () => {
+    const rootGraph = createTestRootGraph()
+    const definition = createTestSubgraph({ rootGraph })
+    rootGraph.subgraphs.set(definition.id, definition)
+    const interior = new LGraphNode('SaveImage')
+    definition.add(interior)
+    const host = createTestSubgraphNode(definition, { id: 5 })
+    rootGraph.add(host)
+    const hostWorkflow = createMockLoadedWorkflow({
+      path: 'workflows/host.json',
+      instanceId: 'instance-host',
+      activeState: { id: 'host-graph-id' },
+      initialState: { id: 'host-graph-id' },
+      graph: rootGraph,
+    })
+    openTabs(hostWorkflow)
+    queueJobFrom('job-host', hostWorkflow)
+    const interiorRun = `${host.id}:${interior.id}`
+    fire('executed', {
+      prompt_id: 'job-host',
+      node: '1',
+      output: { text: ['root'] },
+    })
+    fire('executed', {
+      prompt_id: 'job-host',
+      node: interiorRun,
+      output: { text: ['interior'] },
+    })
+
+    rootGraph.remove(host)
+
+    expect(store.queuedJobs['job-host']?.outputs).toEqual({
+      '1': { text: ['root'] },
     })
   })
 

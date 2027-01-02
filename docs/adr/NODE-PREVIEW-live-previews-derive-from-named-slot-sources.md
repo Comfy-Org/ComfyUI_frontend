@@ -199,15 +199,10 @@ preview function and for derivations that return nothing.
 
 `executedImages` reads the output by the slot's `NodeExecutionId` when its
 host chain reaches the root, so two hosts of one definition each show what
-ran inside them. `nodeOutputStore` keeps its locator-keyed entries, which
-`app.nodeOutputs` exposes to extensions, and records each executed output
-under its `NodeExecutionId` as well, tagged with a generation it shares with
-the locator entry written alongside it. A write without an execution ID, such
-as a legacy `app.nodeOutputs` assignment or a widget's input preview, gives
-the locator entry no generation. The store returns an instance entry only
-while the locator entry still carries that entry's generation, so such a
-write sends every host back to the locator entry, and a later execution
-cannot revive what ran before it.
+ran inside them. [Per-instance node outputs](NODE-OUTPUTS-subgraph-node-outputs-are-kept-per-instance.md)
+supersedes this ADR's generation-based invalidation proposal and its
+restore-lifetime rules. That decision defines how execution results, widget
+previews, and legacy assignments affect the shared and instance layers.
 
 `outputPreview` is cached per output slot the same way. A consumer reads
 `outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
@@ -252,14 +247,12 @@ kind it needs.
 - Recomputation follows the state each step read, without deep watchers on
   the output store.
 - Preview functions are pure and testable with plain data.
+- Per-host execution results survive workflow switches, change-tracker
+  restores, and queue history loads under the per-instance output decision.
 
 ### Negative
 
-- Executed outputs are per host only while the active workflow stays loaded.
-  Workflow switches, the change tracker, and queue history restore
-  locator-keyed outputs, so after a restore both hosts show whichever image
-  last ran. Live sampler previews and widget values stay keyed by definition
-  and by root graph and node.
+- Widget values remain shared by definition.
 - A widget driven through a link keeps its value on the linked source. A
   preview function reads nothing for that widget, so a filter that needs it
   has no preview until the node runs.

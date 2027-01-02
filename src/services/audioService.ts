@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { register } from 'extendable-media-recorder'
 import { connect } from 'extendable-media-recorder-wav-encoder'
 
@@ -44,6 +45,19 @@ export const useAudioService = () => {
         isEncoderRegistered = true
       } else {
         handleError('encoder', 'Failed to register WAV encoder', err)
+        reportError(err, {
+          surface: 'assets',
+          errorType: 'failure_registering_audio_encoder',
+          tags: {
+            failure_kind: 'caught_unexpected',
+            feature_area: 'assets',
+            operation: 'execute',
+            outcome: 'recovered',
+          },
+          level: 'error',
+          sentryMode: 'once_per_page',
+          logToConsole: false,
+        })
       }
     }
   }

@@ -5,31 +5,67 @@ import {
 import { redactTelemetryUrls } from '@comfyorg/telemetry/redactTelemetryUrls'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import type { CpuServerReading } from '@/platform/customNodes/lateLoading/cpuServerStep'
 import {
   importNoticingFetchFailure,
   loadCustomNodesWithDeadline,
 } from '@/platform/customNodes/lateLoading/lateLoading'
 import {
+  canonicalExtensionPackPath,
+  normalizeDisabledExtensionPaths,
+} from '@/platform/settings/utils/extensionPath'
+import {
   claimExtensionImportError,
   CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
   CUSTOM_NODE_LOAD_ERROR_TYPE,
 } from '@/platform/telemetry/customNodeLoadTelemetry'
 import type { CustomNodeFailureDiagnostic } from '@/platform/telemetry/customNodeLoadTelemetry'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { api } from '@/scripts/api'
 
-const INLINED_CLOUD_EXTENSIONS = new Set([
-  '/extensions/cloud/rum.js',
-  '/extensions/cloud/sentry.js',
-])
+const INLINED_CLOUD_EXTENSIONS = new Set(['rum.js', 'sentry.js'])
+
+declare const normalizedDisabledPathSet: unique symbol
+export type NormalizedDisabledExtensionPathSet = Set<string> & {
+  readonly [normalizedDisabledPathSet]: true
+}
+
+export function toNormalizedDisabledExtensionPathSet(
+  paths: readonly string[],
+): NormalizedDisabledExtensionPathSet {
+  return new Set(
+    normalizeDisabledExtensionPaths(paths),
+  ) as unknown as NormalizedDisabledExtensionPathSet
+}
 
 export function getExtensionPath(script: string): string | undefined {
   try {
     const pathname = new URL(script, window.location.href).pathname
-    return pathname.match(/^\/extensions\/[^/]+\//)?.[0]
+    return canonicalExtensionPackPath(pathname)
   } catch {
     return undefined
+  }
+}
+
+/** Returns the exact pack root advertised by the server, including any revision scope. */
+export function getExtensionSourcePath(script: string): string | undefined {
+  try {
+    const pathname = new URL(script, window.location.href).pathname
+    const packSegment = pathname.match(/^\/extensions\/([^/]+)\//)?.[1]
+    return packSegment ? `/extensions/${packSegment}/` : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function isInlinedCloudExtension(script: string): boolean {
+  try {
+    const pathname = new URL(script, window.location.href).pathname
+    if (getExtensionPath(pathname) !== '/extensions/cloud/') return false
+    const relative = pathname.replace(/^\/extensions\/[^/]+\//, '')
+    return INLINED_CLOUD_EXTENSIONS.has(relative)
+  } catch {
+    return false
   }
 }
 
@@ -41,19 +77,29 @@ export function shouldLoadCustomNodeScript(
     disableAllCustomExtensions = false,
   }: {
     isCloudBuild: boolean
-    disabledExtensionPaths?: readonly string[]
+    disabledExtensionPaths?:
+      | readonly string[]
+      | NormalizedDisabledExtensionPathSet
     disableAllCustomExtensions?: boolean
   },
 ): boolean {
   if (script.includes('extensions/core')) return false
-  if (isCloudBuild && INLINED_CLOUD_EXTENSIONS.has(script)) return false
+  if (isCloudBuild && isInlinedCloudExtension(script)) return false
   if (disableAllCustomExtensions) return false
-
-  const extensionPath = getExtensionPath(script)
-  return (
-    extensionPath === undefined ||
-    !disabledExtensionPaths.includes(extensionPath)
+  if (
+    disabledExtensionPaths instanceof Set
+      ? disabledExtensionPaths.size === 0
+      : disabledExtensionPaths.length === 0
   )
+    return true
+
+  const extensionPath =
+    getExtensionPath(script) ?? getExtensionSourcePath(script)
+  const disabledPaths =
+    disabledExtensionPaths instanceof Set
+      ? disabledExtensionPaths
+      : toNormalizedDisabledExtensionPathSet(disabledExtensionPaths)
+  return extensionPath === undefined || !disabledPaths.has(extensionPath)
 }
 
 const MAX_CUSTOM_NODE_PATH_LENGTH = 512
@@ -160,12 +206,20 @@ export async function loadCustomNodeScripts(
     disableAllCustomExtensions?: boolean
   } = {},
 ) {
+  const disabledPaths = toNormalizedDisabledExtensionPathSet(
+    disabledExtensionPaths,
+  )
   const scripts = servedScripts.filter((script) =>
     shouldLoadCustomNodeScript(script, {
       isCloudBuild: __DISTRIBUTION__ === 'cloud',
-      disabledExtensionPaths,
+      disabledExtensionPaths: disabledPaths,
       disableAllCustomExtensions,
     }),
+  )
+  bootstrapTracer.recordCustomLoad(
+    firstCpuServerReading ? 'deadline' : 'parallel',
+    scripts.length,
+    signal,
   )
   if (firstCpuServerReading) {
     await bootstrapTracer.settle('bootstrap/extensions-load-custom', () =>
