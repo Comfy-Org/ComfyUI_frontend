@@ -1,3 +1,4 @@
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { addBreadcrumb } from '@sentry/vue'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -8,24 +9,14 @@ import { useGraphMetadataStore } from '@/stores/graphMetadataStore'
 export type RootGraphIdHolder = 'other_workflow' | 'canvas_root' | 'unowned'
 
 interface RootGraphIdRefusal {
-  /** The root id the loaded payload asked for. */
   requestedId: unknown
-  /** The root graph the payload was configured into. */
   graph: LGraph
-  /** Every root graph an open workflow currently owns. */
   workflowGraphs: readonly (LGraph | null | undefined)[]
-  /** The root graph the canvas showed when the load started. */
   canvasRoot: LGraph | undefined
-  /** Whether the load re-configured a graph that already held this workflow. */
   reload: boolean
 }
 
-/**
- * Leaves a Sentry breadcrumb when a load could not keep its saved root id
- * because another live root holds it, naming that holder. Later reports of
- * work dropped for the old id (e.g. deferred Agent link edits) then say
- * whether an open duplicate of the workflow or a leaked graph caused it.
- */
+/** Leaves a Sentry breadcrumb naming who held the saved root id a load could not keep. */
 export function recordRootGraphIdRefusal({
   requestedId,
   graph,
@@ -33,10 +24,16 @@ export function recordRootGraphIdRefusal({
   canvasRoot,
   reload,
 }: RootGraphIdRefusal): RootGraphIdHolder | undefined {
-  if (typeof requestedId !== 'string' || requestedId === graph.id) return
+  if (
+    typeof requestedId !== 'string' ||
+    requestedId === '' ||
+    requestedId === zeroUuid ||
+    requestedId === graph.id
+  )
+    return
 
   const heldBy = (candidate: LGraph | null | undefined) =>
-    !!candidate && candidate !== graph && candidate.id === requestedId
+    candidate?.id === requestedId
   const holder: RootGraphIdHolder = workflowGraphs.some(heldBy)
     ? 'other_workflow'
     : heldBy(canvasRoot)

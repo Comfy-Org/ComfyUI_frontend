@@ -8,10 +8,6 @@ function payload() {
   return structuredClone(uniqueSubgraphNodeIds)
 }
 
-/**
- * A root graph only leaves its saved id when another live root already holds
- * that id. These cases pin down which loads can end up on a fresh id.
- */
 describe('root graph id across a reload', () => {
   it('keeps the saved id when the same graph is reloaded with subgraphs', () => {
     const graph = new LGraph(payload())

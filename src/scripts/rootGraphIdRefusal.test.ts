@@ -1,3 +1,4 @@
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -94,6 +95,27 @@ describe('recordRootGraphIdRefusal', () => {
     })
 
     expect(holder).toBe('unowned')
+    expect(mocks.addBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ holder: 'unowned' }),
+      }),
+    )
+  })
+
+  it.for([
+    { name: 'an empty id', requestedId: '' },
+    { name: 'the zero id', requestedId: zeroUuid },
+  ])('ignores a payload with $name', ({ requestedId }) => {
+    const holder = recordRootGraphIdRefusal({
+      requestedId,
+      graph: new LGraph(),
+      workflowGraphs: [],
+      canvasRoot: undefined,
+      reload: false,
+    })
+
+    expect(holder).toBeUndefined()
+    expect(mocks.addBreadcrumb).not.toHaveBeenCalled()
   })
 
   it('ignores a payload with no saved id', () => {
