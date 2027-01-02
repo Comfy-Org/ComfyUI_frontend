@@ -271,6 +271,51 @@ telemetryTest.describe(
         ).toEqual([])
       },
     )
+
+    telemetryTest(
+      'keeps the standing paywall hidden while a late free grant lands after the acceptance read',
+      async ({ agentBilling, agentPanel, comfyPage, consentTelemetry }) => {
+        const page = comfyPage.page
+        const paywall = agentPanel.creditsExhaustedPaywall
+        const dialog = page.getByRole('dialog', {
+          name: enMessages.agent.consent.title,
+        })
+        const billingStatusRead = () =>
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'GET' &&
+              new URL(response.url()).pathname === '/api/billing/status',
+          )
+
+        await agentBilling.waitForInitialStatusResponse()
+        agentBilling.setFundingState('exhausted')
+        const exhaustedStatus = billingStatusRead()
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await exhaustedStatus
+
+        await agentPanel.composer.fill('Build a product photo workflow')
+        await agentPanel.sendButton.click()
+        await expect(dialog).toBeVisible()
+
+        const acceptanceRead = billingStatusRead()
+        await dialog
+          .getByRole('button', { name: enMessages.agent.consent.accept })
+          .click()
+        await acceptanceRead
+        const grantRead = billingStatusRead()
+        agentBilling.setFundingState('funded')
+        await expect(paywall).toHaveCount(0)
+        await grantRead
+        await expect(paywall).toHaveCount(0)
+        expect(
+          consentTelemetry.filter(
+            ({ event, properties }) =>
+              event === 'app:agent_paywall_shown' &&
+              properties.surface === 'credits_exhausted',
+          ),
+        ).toEqual([])
+      },
+    )
   },
 )
 

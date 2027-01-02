@@ -124,24 +124,20 @@ test.describe('Manual agent consent gate', { tag: ['@cloud', '@ui'] }, () => {
         billingRequestsBeforeAccept + 1,
       )
       expect(billingReadsAfterAccept).toBe(1)
-      const duplicateBillingRead = page
-        .waitForRequest(
-          (request) => isBillingStatusRead(request.url(), request.method()),
-          { timeout: 2_000 },
-        )
-        .then(
-          () => true,
-          () => false,
-        )
       await expect(dialog).toHaveCount(0)
       await expect(panel).toBeVisible()
-      expect(await duplicateBillingRead).toBe(false)
+      await expect
+        .poll(() => billingReadsAfterAccept, { timeout: 20_000 })
+        .toBeGreaterThan(1)
 
       await agentPanel.sendMessage('Build a workflow after accepting consent')
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'Build a workflow after accepting consent',
       ])
-      await expect(agentPanel.creditsExhaustedPaywall).toBeVisible()
+      await expect(agentPanel.creditsExhaustedPaywall).toBeVisible({
+        timeout: 20_000,
+      })
+      expect(billingReadsAfterAccept).toBeLessThanOrEqual(5)
     })
 
     await test.step('Agent button closes and reopens the panel without another consent prompt', async () => {

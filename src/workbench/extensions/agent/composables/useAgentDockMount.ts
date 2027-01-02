@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component, ComputedRef } from 'vue'
-import { computed, defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, watch } from 'vue'
 
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -17,6 +17,7 @@ interface AgentDockMount {
 }
 
 const ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS = 31_000
+const ACCEPTANCE_GRANT_RETRY_DELAYS_MS = [1_000, 2_000, 3_000, 4_000] as const
 
 export function useAgentDockMount(): AgentDockMount {
   const agentPanelStore = useAgentPanelStore()
@@ -55,12 +56,86 @@ export function useAgentDockMount(): AgentDockMount {
     return fetchStatusFresh?.({ fresh: true }) ?? false
   }
 
+  let cancelGrantRetries: (() => void) | null = null
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+    cancelGrantRetries?.()
+  })
+
+  function startGrantRetries(
+    billingType: string,
+    identity: string,
+    settle: () => void,
+  ): void {
+    if (disposed) return settle()
+    cancelGrantRetries?.()
+    let live = true
+    let index = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stopWatch = watch(
+      [billingIdentity, type, () => subscription.value?.agentHasFunds],
+      () => {
+        if (
+          billingIdentity.value !== identity ||
+          type.value !== billingType ||
+          subscription.value?.agentHasFunds !== false
+        )
+          end()
+      },
+      { flush: 'sync' },
+    )
+    function end(): void {
+      if (!live) return
+      live = false
+      clearTimeout(timer)
+      stopWatch()
+      if (cancelGrantRetries === end) cancelGrantRetries = null
+      settle()
+    }
+    function next(): void {
+      if (!live) return
+      if (
+        subscription.value?.agentHasFunds !== false ||
+        index >= ACCEPTANCE_GRANT_RETRY_DELAYS_MS.length
+      )
+        return end()
+      timer = setTimeout(async () => {
+        if (!live) return
+        try {
+          await readBillingFresh()
+        } catch (error) {
+          reportBillingRefreshError(error)
+        }
+        index++
+        next()
+      }, ACCEPTANCE_GRANT_RETRY_DELAYS_MS[index])
+    }
+    cancelGrantRetries = end
+    next()
+  }
+
+  function continueAfterRead(
+    billingType: string,
+    identity: string,
+    settle: () => void,
+  ): void {
+    if (
+      billingIdentity.value === identity &&
+      type.value === billingType &&
+      subscription.value?.agentHasFunds === false
+    )
+      startGrantRetries(billingType, identity, settle)
+    else settle()
+  }
+
   watch(
     () => consentStore.confirmedAcceptances,
     (count) => {
       if (!count || count <= agentPanelStore.billingRefreshedAcceptances) return
       agentPanelStore.billingRefreshedAcceptances = count
       const identity = billingIdentity.value
+      const billingType = type.value
       if (type.value === 'unknown') {
         void fetchStatus({ fresh: true }).catch(reportBillingRefreshError)
         return
@@ -92,7 +167,8 @@ export function useAgentDockMount(): AgentDockMount {
       )
       void read.then(
         (adopted) => {
-          if (adopted) settle()
+          if (adopted || subscription.value?.agentHasFunds === false)
+            continueAfterRead(billingType, identity, settle)
         },
         (error: unknown) => {
           reportBillingRefreshError(error)
@@ -212,9 +288,13 @@ export function useAgentDockMount(): AgentDockMount {
         identity,
       )
       if (accepted) {
+        const billingType = type.value
         void accepted.read.then(
           (adopted) => {
-            if (adopted) return
+            if (adopted) {
+              continueAfterRead(billingType, identity, accepted.settle)
+              return
+            }
             const retry = refreshOnOpen(
               identity,
               epoch,
@@ -223,7 +303,8 @@ export function useAgentDockMount(): AgentDockMount {
             )
             if (!retry) return
             void retry.then((retryAdopted) => {
-              if (retryAdopted) accepted.settle()
+              if (retryAdopted)
+                continueAfterRead(billingType, identity, accepted.settle)
             }, accepted.settle)
           },
           () => {
