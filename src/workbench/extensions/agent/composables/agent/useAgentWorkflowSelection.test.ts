@@ -1548,34 +1548,64 @@ describe('historical workflow restoration', () => {
       expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
     })
 
-    it('opens the file the user saved the draft as after its tab closed', async () => {
-      const { selection, workflows, bindings, panel, serverDrafts } = setup()
-      const content = JSON.stringify(serverGraph)
-      const file = new ComfyWorkflow({
-        path: 'workflows/Portrait.json',
-        modified: 1,
-        size: content.length,
-      })
-      file.originalContent = content
-      workflows.attachWorkflow(file)
-      workflows.openWorkflowsInBackground({ right: [file.path] })
-      await nextTick()
-      bindings.bind('wf-draft', file.path)
-      await workflows.closeWorkflow(workflows.getWorkflowByPath(file.path)!)
-      await nextTick()
-      serverDrafts.set('wf-draft', serverGraph)
-      vi.spyOn(api, 'getUserData').mockImplementation(
-        async () => new Response(content),
-      )
+    describe('after the tab of the file the draft was saved as closes', () => {
+      async function setupClosedFile() {
+        const context = setup()
+        const { workflows, bindings, serverDrafts } = context
+        const content = JSON.stringify(serverGraph)
+        const file = new ComfyWorkflow({
+          path: 'workflows/Portrait.json',
+          modified: 1,
+          size: content.length,
+        })
+        file.originalContent = content
+        workflows.attachWorkflow(file)
+        workflows.openWorkflowsInBackground({ right: [file.path] })
+        await nextTick()
+        bindings.bind('wf-draft', file.path)
+        await workflows.closeWorkflow(workflows.getWorkflowByPath(file.path)!)
+        await nextTick()
+        serverDrafts.set('wf-draft', serverGraph)
+        return { ...context, content, filePath: file.path }
+      }
 
-      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
-        ready: true,
-        committedWorkflowId: 'wf-draft',
+      it('opens the file with its chat', async () => {
+        const { selection, workflows, panel, content, filePath } =
+          await setupClosedFile()
+        vi.spyOn(api, 'getUserData').mockImplementation(
+          async () => new Response(content),
+        )
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft',
+        })
+
+        expect(panel.selectedWorkflow?.path).toBe(filePath)
+        expect(panel.selectedWorkflow?.isTemporary).toBe(false)
+        expect(workflows.activeWorkflow?.path).toBe(filePath)
       })
 
-      expect(panel.selectedWorkflow?.path).toBe(file.path)
-      expect(panel.selectedWorkflow?.isTemporary).toBe(false)
-      expect(workflows.activeWorkflow?.path).toBe(file.path)
+      it('does not give the chat to a document written over the file while it opens', async () => {
+        const { selection, bindings, panel, content, filePath } =
+          await setupClosedFile()
+        const replacement = JSON.stringify({
+          ...serverGraph,
+          id: '5f0e1d2c-3b4a-4958-8677-665544332211',
+        })
+        vi.spyOn(api, 'getUserData')
+          .mockResolvedValueOnce(new Response(content))
+          .mockResolvedValue(new Response(replacement))
+
+        const { committedWorkflowId } = await selection.restoreTarget(
+          'wf-draft',
+          () => true,
+        )
+
+        expect(committedWorkflowId).toBeNull()
+        expect(bindings.workflowIdFor(filePath)).toBeUndefined()
+        expect(panel.targetUnavailable).toBe(true)
+      })
     })
 
     it('falls back to the newest saved version when the agent has no draft of it', async () => {

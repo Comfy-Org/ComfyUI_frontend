@@ -45,6 +45,7 @@ type RebuildCause = Extract<
 
 type RestorationOutcome =
   | { outcome: 'open'; target: ComfyWorkflow | null; skipExactPath?: boolean }
+  | { outcome: 'reopen'; file: ComfyWorkflow }
   | {
       outcome: 'rebuild'
       row: CloudWorkflowRecord
@@ -502,8 +503,7 @@ export function useAgentWorkflowSelection({
     if (row.latest_version < 1) {
       const file = await bindingStore.closedFileFor(workflowId)
       if (!isCurrent()) return { outcome: 'superseded' }
-      if (file !== null)
-        return { outcome: 'open', target: file, skipExactPath: true }
+      if (file !== null) return { outcome: 'reopen', file }
     }
     return {
       outcome: 'rebuild',
@@ -573,6 +573,19 @@ export function useAgentWorkflowSelection({
     return true
   }
 
+  function documentReplacedOnLoad(
+    workflowId: string,
+    file: ComfyWorkflow,
+  ): boolean {
+    if (bindingStore.holdsRecordedDocument(workflowId, file)) return false
+    panelStore.markWorkflowTargetUnavailable({
+      cause: 'restore_gone',
+      workflow_id: workflowId,
+      startup_tab_restore_settled: workflowStore.tabsRestored,
+    })
+    return true
+  }
+
   async function startupTabsRestored(
     isCurrent: () => boolean,
   ): Promise<boolean> {
@@ -612,6 +625,15 @@ export function useAgentWorkflowSelection({
       })
       return NOT_RESTORED
     }
+    if (resolved.outcome === 'reopen')
+      return openRestoredWorkflow(
+        resolved.file,
+        workflowId,
+        isCurrent,
+        'resolved',
+        true,
+        true,
+      )
     if (resolved.outcome === 'rebuild')
       return rebuildFromServer(
         resolved.row,
@@ -634,6 +656,7 @@ export function useAgentWorkflowSelection({
     isCurrent: () => boolean,
     source: RestorationSource,
     skipExactPath = false,
+    wasClosed = false,
   ): Promise<WorkflowRestoration> {
     try {
       const exactCheck = exactCheckFor(workflowId, target, skipExactPath)
@@ -668,6 +691,8 @@ export function useAgentWorkflowSelection({
         return RESTORE_ABANDONED
       }
       if (exactCheck === 'binding' && bindingLostOnLoad(workflowId, target))
+        return NOT_RESTORED
+      if (wasClosed && documentReplacedOnLoad(workflowId, target))
         return NOT_RESTORED
       commitWorkflowTarget(target, workflowId, 'restored')
       return { ready: true, committedWorkflowId: workflowId }
