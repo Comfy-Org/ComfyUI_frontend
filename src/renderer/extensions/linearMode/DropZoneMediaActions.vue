@@ -15,7 +15,7 @@ const lightboxOpen = ref(false)
 </script>
 <template>
   <div
-    class="absolute top-2 right-5 z-10 flex gap-1 text-background opacity-0 transition-opacity duration-200 group-focus-within/dropzone:opacity-100 group-hover/dropzone:opacity-100"
+    class="absolute top-2 right-5 z-10 flex gap-1 text-background opacity-0 transition-opacity duration-200 group-focus-within/dropzone:opacity-100 group-hover/dropzone:opacity-100 pointer-coarse:opacity-100"
   >
     <Button
       v-if="onMaskEdit"
