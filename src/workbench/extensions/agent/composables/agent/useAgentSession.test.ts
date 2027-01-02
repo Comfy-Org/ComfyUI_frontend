@@ -10451,6 +10451,47 @@ describe('useAgentSession (v1 composition root)', () => {
     },
   )
 
+  it.for([
+    ['store_full', 'store_full'],
+    ['/home/alice/agent.db', 'other'],
+    [undefined, undefined],
+  ] as const)(
+    'tags a local 500 with its step and the reason %s as %s',
+    async ([reason, expected]) => {
+      const body = {
+        error: 'internal server error',
+        code: 'turn_start_failed',
+        reason,
+      }
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput,
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(new AgentApiError(body.error, 500, body))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+      })
+      session.start()
+
+      expect(await session.sendMessage('boom')).toBe(false)
+
+      const call = vi
+        .mocked(reportError)
+        .mock.calls.find(
+          ([, options]) => options.errorType === 'agent_send_message_failed',
+        )
+      expect(call?.[1].tags).toMatchObject({
+        status: 500,
+        response_code: 'turn_start_failed',
+      })
+      expect(call?.[1].tags?.response_reason).toBe(expected)
+    },
+  )
+
   it.for(['no_funds', 'budget_exceeded', 'manual_block'] as const)(
     'keeps a %s payment refusal out of Sentry and reports it to Datadog',
     async (reason) => {

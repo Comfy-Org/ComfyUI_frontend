@@ -51,6 +51,7 @@ import {
   parseAgentWsEvent,
   toTurnId,
   zAgentErrorCode,
+  zAgentErrorReason,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError,
@@ -682,6 +683,29 @@ const KNOWN_SEND_RESPONSE_CODES = [
   'catalog_mismatch',
   'UNAUTHORIZED',
   'FORBIDDEN',
+  // The step a local agent's 500 failed at (cloud: local/internal/server/send_failure.go).
+  'workflow_check_failed',
+  'thread_read_failed',
+  'turn_check_failed',
+  'model_selection_failed',
+  'workflow_create_failed',
+  'thread_create_failed',
+  'canvas_seed_failed',
+  'turn_start_failed',
+] as const
+
+/** Why that step failed, from the same file; any other reason is `other`. */
+const KNOWN_SEND_FAILURE_REASONS = [
+  'canceled',
+  'timeout',
+  'store_busy',
+  'store_readonly',
+  'store_io',
+  'store_corrupt',
+  'store_full',
+  'store_cantopen',
+  'store_constraint',
+  'store_other',
 ] as const
 
 function responseCodeOf(
@@ -690,6 +714,14 @@ function responseCodeOf(
   const code = zAgentErrorCode.safeParse(error.body).data?.code
   if (code === undefined) return undefined
   return KNOWN_SEND_RESPONSE_CODES.find((known) => known === code) ?? 'other'
+}
+
+function responseReasonOf(
+  error: AgentApiError,
+): (typeof KNOWN_SEND_FAILURE_REASONS)[number] | 'other' | undefined {
+  const reason = zAgentErrorReason.safeParse(error.body).data?.reason
+  if (reason === undefined) return undefined
+  return KNOWN_SEND_FAILURE_REASONS.find((known) => known === reason) ?? 'other'
 }
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {
@@ -722,6 +754,7 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
             ...diagnosticTags,
             status: error.status,
             response_code: responseCodeOf(error),
+            response_reason: responseReasonOf(error),
             operation: error.operation,
             retryAfterSeconds: error.retryAfterSeconds,
             reattached,
