@@ -117,6 +117,7 @@ import type { NodeBadgeProps } from './NodeBadge.vue'
 interface NodeHeaderProps {
   nodeData?: NodeState
   collapsed?: boolean
+  recentPressDragged?: () => boolean
   showMissingWarning?: boolean
   titleButtons?: LGraphButton[]
 }
@@ -124,6 +125,7 @@ interface NodeHeaderProps {
 const {
   nodeData,
   collapsed,
+  recentPressDragged = () => false,
   showMissingWarning,
   titleButtons = [],
 } = defineProps<NodeHeaderProps>()
@@ -214,6 +216,7 @@ const handleCollapse = (event: MouseEvent) => {
 }
 
 const handleDoubleClick = () => {
+  if (recentPressDragged()) return
   isEditing.value = true
 }
 
