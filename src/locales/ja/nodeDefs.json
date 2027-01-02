@@ -9264,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "画像の幅、高さ、バッチサイズを返します。",
-    "display_name": "画像サイズ取得",
+    "description": "画像またはマスクの幅、高さ、バッチサイズを返します。",
+    "display_name": "画像/マスクのサイズを取得",
     "inputs": {
       "image": {
         "name": "画像"
@@ -12072,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "画像反転",
+    "display_name": "画像/マスクを反転",
     "inputs": {
       "flip_method": {
         "name": "反転方法"
@@ -12083,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "反転後",
         "tooltip": null
       }
     }
@@ -30327,7 +30328,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "モデル構造に基づいて自動的にコンポーネントの識別と生成を行います。",
+    "description": "3Dモデルのパーツを検出し、別々のオブジェクトに分割します。GLBにはパーツごとに1つのオブジェクトが含まれ、それぞれ異なる色になります。元のテクスチャとリギングは保持されません。",
     "display_name": "Hy3D：3D パーツ",
     "inputs": {
       "control_after_generate": {
@@ -30335,7 +30336,7 @@
       },
       "model_3d": {
         "name": "3Dモデル",
-        "tooltip": "FBX形式の3Dモデル。モデルの面数は30,000未満である必要があります。"
+        "tooltip": "GLBまたはFBX形式の3Dモデル。モデルの面数は30000未満である必要があります。"
       },
       "seed": {
         "name": "シード",
@@ -30344,7 +30345,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30511,6 +30512,49 @@
       },
       "5": {
         "name": "粗さ",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "クリーンなトポロジーと指定したポリゴン数で3Dモデルを再構築します。テクスチャ、UV、リギングは保持されません。入力は最大2,000,000面、150 MBまでです。",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "三角形で数えたおおよその目標値です。四角形は2つとして数えられます。非常に低い値では、複雑なモデルの小さなパーツが除外されます。"
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "入力モデルのサイズと位置を維持します。オフにすると、約1単位にスケーリングされ、地面に配置されます。オンの場合、FBXファイルの単位は無視されます。センチメートル単位のモデルは100倍大きく出力されます。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB、OBJ、またはFBX形式の3Dモデル。"
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "四角形を含むのはOBJおよびFBX出力のみで、その間に一部の三角形が含まれます。GLB出力は常に三角形です。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seedはノードを再実行するかどうかを制御します。結果はseedにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }
