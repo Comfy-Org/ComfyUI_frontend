@@ -1019,6 +1019,29 @@ interface CustomDeploymentOfferProperties {
   readonly workspace_id: string | null
 }
 
+export type McpSettingsAssistant =
+  | 'claude'
+  | 'chatgpt'
+  | 'cursor'
+  | 'claude_code'
+  | 'other'
+
+export type McpSettingsAction =
+  | 'open_add_to_assistant'
+  | 'copy_address'
+  | 'copy_config'
+  | 'copy_add_marketplace'
+  | 'copy_install_plugin'
+  | 'create_api_key'
+  | 'copy_disconnect_command'
+
+export type McpSettingsTelemetryEvent = {
+  readonly name: typeof TelemetryEvents.MCP_SETTINGS_ACTION_TAKEN
+  readonly properties: {
+    readonly assistant: McpSettingsAssistant
+    readonly action: McpSettingsAction
+  }
+}
 export type BuilderExitReason =
   | 'close_button'
   | 'page_unload'
@@ -2837,6 +2860,7 @@ export interface TelemetryProvider {
   trackLocalMcpEvent?(event: LocalMcpTelemetryEvent): void
 
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
+  trackMcpSettingsEvent?(event: McpSettingsTelemetryEvent): void
 
   trackProjectsEvent?(event: ProjectsTelemetryEvent): void
 
@@ -3193,6 +3217,7 @@ export const TelemetryEvents = {
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',
   LOCAL_MCP_PATH_SELECTED: 'app:local_mcp_path_selected',
   LOCAL_MCP_CONNECTED: 'app:local_mcp_connected',
+  MCP_SETTINGS_ACTION_TAKEN: 'app:mcp_settings_action_taken',
   LOCAL_MCP_DESKTOP_TOOLS_FAILED: 'app:local_mcp_desktop_tools_failed',
 
   CUSTOM_DEPLOYMENT_DIALOG_EXITED: 'platform:editor_deploy_exited',
@@ -3315,6 +3340,7 @@ export type TelemetryEventProperties =
   | RunOnCloudTelemetryEvent['properties']
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
+  | McpSettingsTelemetryEvent['properties']
   | Exclude<ProjectsTelemetryEvent['properties'], undefined>
   | LineageTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata

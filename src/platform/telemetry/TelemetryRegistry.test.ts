@@ -186,6 +186,22 @@ describe('TelemetryRegistry', () => {
     expect(a.trackCustomDeploymentEvent).toHaveBeenCalledExactlyOnceWith(event)
   })
 
+  it('dispatches an MCP settings event to every provider that records it', () => {
+    const a: TelemetryProvider = { trackMcpSettingsEvent: vi.fn() }
+    const b: TelemetryProvider = {}
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(a)
+    registry.registerProvider(b)
+
+    const event = {
+      name: 'app:mcp_settings_action_taken',
+      properties: { assistant: 'claude', action: 'copy_address' },
+    } as const
+    registry.trackMcpSettingsEvent(event)
+
+    expect(a.trackMcpSettingsEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
   it('dispatches a projects event to every provider that records it', () => {
     const a: TelemetryProvider = { trackProjectsEvent: vi.fn() }
     const b: TelemetryProvider = {}

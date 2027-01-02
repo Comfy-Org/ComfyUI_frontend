@@ -17,6 +17,7 @@ export type SettingTreeNode = TreeNode<SettingParams>
 interface SearchableNavItem {
   key: string
   label: string
+  terms?: readonly string[]
 }
 
 export function useSettingSearch() {
@@ -94,7 +95,7 @@ export function useSettingSearch() {
 
     if (navItems) {
       for (const item of navItems) {
-        if (matches([item.key, item.label]))
+        if (matches([item.key, item.label, ...(item.terms ?? [])]))
           matchedNavItemKeys.value.add(item.key)
       }
     }

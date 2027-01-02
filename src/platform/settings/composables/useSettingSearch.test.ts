@@ -417,6 +417,26 @@ describe('useSettingSearch', () => {
       expect(search.matchedNavItemKeys.value.has('extension')).toBe(true)
     })
 
+    it.for(['claude', 'ChatGPT', 'cursor', 'grok', 'connector'])(
+      'matches a nav item by its extra search terms (%s)',
+      (query) => {
+        const search = useSettingSearch()
+
+        search.handleSearch(query, [
+          ...navItems,
+          {
+            key: 'mcp',
+            label: 'AI assistants (MCP)',
+            terms: [
+              'Claude, ChatGPT, Grok Build, Cursor, Claude Code, connector, plugin',
+            ],
+          },
+        ])
+
+        expect([...search.matchedNavItemKeys.value]).toEqual(['mcp'])
+      },
+    )
+
     it('clears matched nav item keys on empty query', () => {
       const search = useSettingSearch()
 

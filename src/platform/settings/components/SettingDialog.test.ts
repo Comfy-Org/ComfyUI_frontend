@@ -37,6 +37,7 @@ vi.mock<unknown>(
       defaultCategory,
       settingCategories: { value: [] },
       navGroups: settingUiMocks.navGroups,
+      navSearchTerms: { value: {} },
       unifiedBillingSettingsEnabled,
       findCategoryByKey: (key: string) =>
         settingUiMocks.navGroups.value
@@ -156,7 +157,11 @@ function renderDialog({
             }),
         NavItem: { template: '<button><slot /></button>' },
         NavTitle: true,
-        SearchInput: true,
+        SearchInput: {
+          emits: ['search'],
+          template:
+            '<input aria-label="Search" @input="$emit(\'search\', $event.target.value)" />',
+        },
         WorkspaceProfilePic: { template: '<div data-testid="ws-pic" />' },
       },
     },
@@ -303,6 +308,87 @@ it('shows the workspace identity in the dialog header on workspace sections', as
     'font-bold',
   )
   expect(screen.getByTestId('ws-pic')).toBeInTheDocument()
+})
+
+const mcpNavGroup: NavGroupData = {
+  title: 'General',
+  items: [
+    { id: 'mcp', label: 'AI assistants (MCP)', icon: 'icon-[lucide--plug]' },
+  ],
+}
+
+async function searchFor(query: string) {
+  const user = userEvent.setup()
+  renderDialog()
+  searchMocks.inSearch.value = true
+  searchMocks.searchQuery.value = query
+  await user.type(screen.getByRole('textbox', { name: 'Search' }), query)
+  expect(searchMocks.handleSearch).toHaveBeenLastCalledWith(
+    query,
+    expect.anything(),
+  )
+  searchMocks.handleSearch.mockClear()
+  return user
+}
+
+it('reruns a search that found no page when a settings page appears', async () => {
+  await searchFor('grok')
+
+  settingUiMocks.navGroups.value = [
+    ...settingUiMocks.navGroups.value,
+    mcpNavGroup,
+  ]
+  await nextTick()
+
+  expect(searchMocks.handleSearch).toHaveBeenCalledExactlyOnceWith(
+    'grok',
+    expect.arrayContaining([expect.objectContaining({ key: 'mcp' })]),
+  )
+})
+
+it('keeps the page picked during a search when a settings page appears', async () => {
+  const user = await searchFor('grok')
+  await user.click(screen.getByRole('button', { name: 'Workspace' }))
+  expect(await screen.findByText('workspace panel')).toBeInTheDocument()
+
+  settingUiMocks.navGroups.value = [
+    ...settingUiMocks.navGroups.value,
+    mcpNavGroup,
+  ]
+  await nextTick()
+
+  expect(searchMocks.handleSearch).not.toHaveBeenCalled()
+  expect(screen.getByText('workspace panel')).toBeInTheDocument()
+})
+
+it('reruns a search that picked a page when a settings page appears', async () => {
+  await searchFor('a')
+  searchMocks.matchedNavItemKeys.value = new Set(['workspace-allowlist'])
+  expect(
+    await screen.findByText('workspace-allowlist panel'),
+  ).toBeInTheDocument()
+
+  settingUiMocks.navGroups.value = [
+    ...settingUiMocks.navGroups.value,
+    mcpNavGroup,
+  ]
+  await nextTick()
+
+  expect(searchMocks.handleSearch).toHaveBeenCalledExactlyOnceWith(
+    'a',
+    expect.arrayContaining([expect.objectContaining({ key: 'mcp' })]),
+  )
+})
+
+it('does not rerun search when the pages stay the same', async () => {
+  await searchFor('grok')
+
+  settingUiMocks.navGroups.value = settingUiMocks.navGroups.value.map(
+    (group) => ({ ...group, items: [...group.items] }),
+  )
+  await nextTick()
+
+  expect(searchMocks.handleSearch).not.toHaveBeenCalled()
 })
 
 it('leaves the dialog header empty outside workspace sections', async () => {

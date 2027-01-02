@@ -448,6 +448,36 @@ describe('useSettingUI', () => {
       },
     )
 
+    it('lists AI assistants (MCP) after Comfy when its flag is on', () => {
+      vi.mocked(useFeatureFlags().flags).mcpSettingsEnabled = true
+      const { findPanelByKey, navGroups } = useSettingUI()
+
+      expect(
+        navGroups.value
+          .find((group) => group.title === 'General')
+          ?.items.map(({ id }) => id)
+          .slice(0, 4),
+      ).toEqual(['user', 'root/Comfy', 'mcp', 'secrets'])
+      expect(findPanelByKey('mcp')).not.toBeNull()
+    })
+
+    it('adds and removes AI assistants (MCP) as its flag changes after Settings opens', () => {
+      const flags = vi.mocked(useFeatureFlags().flags)
+      const { findPanelByKey, navGroups } = useSettingUI()
+      const listed = () =>
+        navGroups.value.flatMap((group) => group.items.map(({ id }) => id))
+
+      expect(listed()).not.toContain('mcp')
+      expect(findPanelByKey('mcp')).toBeNull()
+
+      flags.mcpSettingsEnabled = true
+      expect(listed()).toContain('mcp')
+      expect(findPanelByKey('mcp')).not.toBeNull()
+
+      flags.mcpSettingsEnabled = false
+      expect(listed()).not.toContain('mcp')
+    })
+
     it('keeps the hidden legacy Credits panel reachable by deep link', () => {
       const { defaultCategory, navGroups } = useSettingUI('credits')
 

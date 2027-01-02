@@ -6,6 +6,7 @@ import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
 import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  McpSettingsTelemetryEvent,
   ProjectsTelemetryEvent,
   OnboardingTourStage,
   RunButtonProperties,
@@ -1217,6 +1218,22 @@ describe('PostHogTelemetryProvider', () => {
           workspace_id: 'ws-1',
           deployment_id: null,
         },
+      )
+    })
+
+    it('captures an MCP settings action with its assistant and action', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const event: McpSettingsTelemetryEvent = {
+        name: 'app:mcp_settings_action_taken',
+        properties: { assistant: 'chatgpt', action: 'open_add_to_assistant' },
+      }
+
+      provider.trackMcpSettingsEvent(event)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        'app:mcp_settings_action_taken',
+        { assistant: 'chatgpt', action: 'open_add_to_assistant' },
       )
     })
 

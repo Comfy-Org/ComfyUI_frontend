@@ -59,6 +59,7 @@ const defaultFlags: FeatureFlags = {
   assetManagementEnabled: false,
   assetFoldersEnabled: false,
   assetSearchEnabled: false,
+  mcpSettingsEnabled: false,
   lineagePanelEnabled: false,
   openLatestSavedWorkflowEnabled: false,
   agentCrdtDebugEnabled: false,

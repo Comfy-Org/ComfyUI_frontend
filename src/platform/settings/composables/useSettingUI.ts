@@ -38,6 +38,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   keybinding: 'icon-[lucide--keyboard]',
   LiteGraph: 'icon-[lucide--workflow]',
   'Mask Editor': 'icon-[lucide--pen-tool]',
+  mcp: 'icon-[lucide--plug]',
   Members: 'icon-[lucide--users]',
   Other: 'icon-[lucide--ellipsis]',
   PlanCredits: 'icon-[lucide--receipt-text]',
@@ -259,6 +260,17 @@ export function useSettingUI(
     () => flags.userSecretsEnabled && isLoggedIn.value,
   )
 
+  const mcpPanel: SettingPanelItem = {
+    node: {
+      key: 'mcp',
+      label: 'Mcp',
+      children: [],
+    },
+    component: defineAsyncComponent(
+      () => import('@/platform/mcpSettings/components/McpSettingsPanel.vue'),
+    ),
+  }
+
   const keybindingPanel: SettingPanelItem = {
     node: {
       key: 'keybinding',
@@ -297,6 +309,7 @@ export function useSettingUI(
     creditsPanel,
     userPanel,
     ...visibleWorkspacePanels.value,
+    ...(flags.mcpSettingsEnabled ? [mcpPanel] : []),
     keybindingPanel,
     extensionPanel,
     ...(isDesktop ? [serverConfigPanel] : []),
@@ -353,6 +366,7 @@ export function useSettingUI(
       children: [
         translateCategory(userPanel.node),
         ...coreSettingCategories.value.slice(0, 1).map(translateCategory),
+        ...(flags.mcpSettingsEnabled ? [translateCategory(mcpPanel.node)] : []),
         ...(shouldShowSecretsPanel.value
           ? [translateCategory(secretsPanel.node)]
           : []),
@@ -401,6 +415,10 @@ export function useSettingUI(
       })),
   )
 
+  const navSearchTerms = computed<Record<string, readonly string[]>>(() => ({
+    mcp: [t('mcpSettings.searchTerms')],
+  }))
+
   function findCategoryByKey(key: string): SettingTreeNode | null {
     for (const group of groupedMenuTreeNodes.value) {
       const found = group.children?.find((node) => node.key === key)
@@ -428,6 +446,7 @@ export function useSettingUI(
     groupedMenuTreeNodes,
     settingCategories,
     navGroups,
+    navSearchTerms,
     unifiedBillingSettingsEnabled,
     findCategoryByKey,
     findPanelByKey,
