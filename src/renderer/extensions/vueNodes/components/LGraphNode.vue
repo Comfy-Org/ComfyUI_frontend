@@ -19,6 +19,7 @@
       cn(
         'group/node lg-node absolute isolate touch-none text-xs text-node-foreground',
         'flex flex-col contain-layout contain-style',
+        'before:pointer-events-none before:absolute before:-inset-x-4 before:-top-8 before:-bottom-4',
         isTransparentHeaderless ? 'drop-shadow-lg' : ['shadow-xl', shapeClass],
         'outline-none',
         isRerouteNode

@@ -57,6 +57,18 @@ test.describe(
       })
     })
 
+    test('reveals the resize handles while the node is hovered', async ({
+      comfyPage,
+    }) => {
+      const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      const glyph = node.getResizeHandle('SE').locator('svg')
+      await comfyPage.page.mouse.move(0, 0)
+      await expect(glyph).toHaveCSS('stroke-opacity', '0')
+
+      await node.header.hover()
+      await expect(glyph).toHaveCSS('stroke-opacity', '1')
+    })
+
     test('Resizing', async ({ comfyPage }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       const box = (await node.boundingBox())!

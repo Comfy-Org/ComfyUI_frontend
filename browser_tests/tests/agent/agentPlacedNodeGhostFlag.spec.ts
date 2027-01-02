@@ -54,7 +54,7 @@ test.describe(
         const node = agentConversation.vueNodes.getNodeLocator(nodeId)
         await expect(node).toBeVisible()
         await expect(node).not.toHaveAttribute('data-ghost')
-        await expect(node).not.toHaveClass(/pointer-events-none/)
+        await expect(node).not.toHaveClass(/(^|\s)pointer-events-none(\s|$)/)
       })
 
       await test.step('the user can still select the node they placed', async () => {

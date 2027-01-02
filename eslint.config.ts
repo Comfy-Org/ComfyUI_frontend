@@ -255,6 +255,40 @@ const darkVariantRestriction = {
     'Do not use the dark: variant. Use a semantic token from the design-system theme, such as bg-node-component-surface, which already resolves per theme.',
 }
 
+const compositorUpdateUtilities = [
+  '(?:opacity|translate|scale|rotate|w|h|size|min|max|z|will-change|backdrop|mask|clip|overflow)-VALUE',
+  '(?:inset-(?!shadow|ring)|(?:top|right|bottom|left|start|end)-)VALUE',
+  '[mp][xytrblse]?-VALUE',
+  '(?:transform|inline|filter|blur)(?:-VALUE)?',
+  'visible|invisible|collapse|hidden|block|flex|grid|contents',
+  'static|relative|absolute|fixed|sticky',
+]
+  .join('|')
+  .replaceAll('VALUE', '(?:[^:\\[(]|\\[[^\\]]*\\]|\\([^)]*\\))+')
+
+const nodeHoverClassRestriction = {
+  pattern: `(?:^|:)(?:not-)?group-hover/node:(?:.*:)?!?-?(?:${compositorUpdateUtilities})!?$`,
+  message:
+    'Changing geometry, visibility or opacity on node hover forces a full compositor update. Change color or stroke-opacity instead.',
+}
+
+const classPropertySelector = {
+  kind: SelectorKind.Variable,
+  name: '.+',
+  match: [
+    {
+      type: MatcherType.ObjectValue,
+      path: '[cC]lass(?:es)?$',
+    },
+  ],
+}
+
+const classConstantSelector = {
+  kind: SelectorKind.Variable,
+  name: '.*[cC]lass(?:es)?',
+  match: [{ type: MatcherType.String }],
+}
+
 const tailwindConfigs = defineConfig([
   betterTailwindcss.configs.recommended,
   {
@@ -331,6 +365,27 @@ const tailwindConfigs = defineConfig([
                 'Generic UI components must use core semantic theme tokens instead of specialized tokens.',
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    name: 'comfy/vue-node-hover',
+    files: ['src/renderer/extensions/vueNodes/**/*.{ts,vue}'],
+    ignores: ['**/*.test.ts', '**/*.stories.ts'],
+    rules: {
+      'better-tailwindcss/no-restricted-classes': [
+        'error',
+        {
+          restrict: [
+            darkVariantRestriction,
+            layerClassRestriction,
+            nestedHasClassRestriction,
+            nodeHoverClassRestriction,
+          ],
+          selectors: {
+            extends: [classPropertySelector, classConstantSelector],
+          },
         },
       ],
     },

@@ -87,7 +87,7 @@ test.describe(
         const node = agentConversation.vueNodes.getNodeLocator(nodeId)
         await expect(node).toBeVisible()
         await expect(node).not.toHaveAttribute('data-ghost')
-        await expect(node).not.toHaveClass(/pointer-events-none/)
+        await expect(node).not.toHaveClass(/(^|\s)pointer-events-none(\s|$)/)
 
         await agentConversation.fitCanvasToGraph()
         await agentConversation.vueNodes.selectNode(nodeId)
@@ -159,7 +159,7 @@ test.describe(
         await agentConversation.attachEvidence(testInfo, 'after-agent-add')
         const node = agentConversation.vueNodes.getNodeLocator(replacementId)
         await expect(node).not.toHaveAttribute('data-ghost')
-        await expect(node).not.toHaveClass(/pointer-events-none/)
+        await expect(node).not.toHaveClass(/(^|\s)pointer-events-none(\s|$)/)
 
         await agentConversation.vueNodes.selectNode(replacementId)
         await expect(agentConversation.vueNodes.emphasizedNodes).toHaveCount(1)
