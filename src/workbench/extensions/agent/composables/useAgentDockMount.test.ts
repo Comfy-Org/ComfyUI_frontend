@@ -794,6 +794,31 @@ describe('useAgentDockMount', () => {
         }
       })
 
+      it('keeps re-reading for a late grant after one re-read fails', async () => {
+        vi.useFakeTimers()
+        try {
+          const failure = new Error('status read failed')
+          const { consent, store, fetchStatusFresh } = mountWithLateGrant(0)
+          fetchStatusFresh.mockImplementationOnce(async () => true)
+          fetchStatusFresh.mockRejectedValueOnce(failure)
+
+          consent.confirmedAcceptances += 1
+          await vi.advanceTimersByTimeAsync(1_000)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(reportError).toHaveBeenCalledWith(failure, {
+            errorType: 'error_refreshing_agent_billing_status',
+            surface: 'agent',
+          })
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          await vi.advanceTimersByTimeAsync(5_000)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(3)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
       it('releases the standing card hold once the grant re-reads run out', async () => {
         vi.useFakeTimers()
         try {

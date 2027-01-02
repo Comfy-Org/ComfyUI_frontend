@@ -124,6 +124,11 @@ test.describe('Manual agent consent gate', { tag: ['@cloud', '@ui'] }, () => {
         billingRequestsBeforeAccept + 1,
       )
       expect(billingReadsAfterAccept).toBe(1)
+      await expect(dialog).toHaveCount(0)
+      await expect(panel).toBeVisible()
+      await expect
+        .poll(() => billingReadsAfterAccept, { timeout: 20_000 })
+        .toBe(5)
       const duplicateBillingRead = page
         .waitForRequest(
           (request) => isBillingStatusRead(request.url(), request.method()),
@@ -133,8 +138,6 @@ test.describe('Manual agent consent gate', { tag: ['@cloud', '@ui'] }, () => {
           () => true,
           () => false,
         )
-      await expect(dialog).toHaveCount(0)
-      await expect(panel).toBeVisible()
       expect(await duplicateBillingRead).toBe(false)
 
       await agentPanel.sendMessage('Build a workflow after accepting consent')
