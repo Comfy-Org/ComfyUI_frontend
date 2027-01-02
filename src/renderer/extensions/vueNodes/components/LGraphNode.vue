@@ -1035,14 +1035,28 @@ const widgetIds = computed(() => {
   return widgetValueStore.getNodeWidgetIds(graphId, bareNodeId) ?? []
 })
 
+const MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE = new Map<string, NodeMediaPart['type']>([
+  ['videoedit', 'video'],
+  ['videoconcat', 'video'],
+  ['audioUI', 'audio'],
+])
+
+function isMediaPlayerWidget(type: string | undefined) {
+  return MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE.has(type ?? '')
+}
+
 const renderedWidgetIds = computed(() => {
   const node = lgraphNode.value
-  if (!node || !shouldHideLinkedCoreLoadAudioPlayer(node))
-    return widgetIds.value
-
+  const hidesLinkedPlayer = !!node && shouldHideLinkedCoreLoadAudioPlayer(node)
   return widgetIds.value.filter((id) => {
     const widget = widgetValueStore.getWidget(id)
-    return widget?.name !== 'audioUI' || widget.type !== 'audioUI'
+    if (display.value === 'hidden' && isMediaPlayerWidget(widget?.type))
+      return false
+    return (
+      !hidesLinkedPlayer ||
+      widget?.name !== 'audioUI' ||
+      widget.type !== 'audioUI'
+    )
   })
 })
 
@@ -1143,12 +1157,6 @@ const showAdvancedInputsButton = computed(() => {
   )
   return hasAdvancedWidgets && !alwaysShowAdvanced
 })
-
-const MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE = new Map<string, NodeMediaPart['type']>([
-  ['videoedit', 'video'],
-  ['videoconcat', 'video'],
-  ['audioUI', 'audio'],
-])
 
 const mediaTypesShownByWidgets = computed(
   () =>
