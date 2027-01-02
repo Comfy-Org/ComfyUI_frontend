@@ -14,6 +14,7 @@ import {
 } from '@/platform/billing/billingRefresh'
 import type { BillingRefreshScope } from '@/platform/billing/billingRefresh'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
+import { useDeploymentRunEligibility } from '@/platform/billing/composables/useDeploymentRunEligibility'
 import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
@@ -25,6 +26,7 @@ import {
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import { isCloud } from '@/platform/distribution/types'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
 
@@ -179,8 +181,36 @@ function useBillingContextInternal(): BillingContext {
         freeTierQuota.freeTierExecutionPermitted.value),
   )
 
-  const showsSubscribeToRunPrompt = computed(
-    () => isInitialized.value && !canRunWorkflows.value,
+  const deploymentRun =
+    isCloud && import.meta.env.VITE_DEPLOYMENT_RUN_ELIGIBILITY === 'true'
+      ? useDeploymentRunEligibility(() =>
+          pendingServerFact(
+            'BE-30651',
+            isInitialized.value &&
+              isFreeTier.value &&
+              canAccessSubscriptionFeatures.value &&
+              remoteConfigStore.isAuthenticatedConfigLoaded &&
+              freeTierQuota.quotaEnabled.value &&
+              freeTierQuota.available.value === 0 &&
+              !freeTierQuota.hasInvalidNodes.value,
+          ),
+        )
+      : null
+
+  const isDeploymentRunPending = computed(
+    () =>
+      !isInitialized.value ||
+      !remoteConfigStore.isAuthenticatedConfigLoaded ||
+      Boolean(deploymentRun?.pending.value),
+  )
+
+  const showsSubscribeToRunPrompt = computed<boolean>(() =>
+    pendingServerFact(
+      'BE-30651',
+      isInitialized.value &&
+        !canRunWorkflows.value &&
+        !deploymentRun?.allowed.value,
+    ),
   )
 
   const isLegacyTeamPlan = computed(
@@ -560,6 +590,7 @@ function useBillingContextInternal(): BillingContext {
     isLoading,
     error,
     balanceReadFailed,
+    isDeploymentRunPending,
     showsSubscribeToRunPrompt,
     canAccessSubscriptionFeatures,
     canRunWorkflows,

@@ -1,6 +1,7 @@
 <template>
   <ComfyQueueButton
     v-if="canRunWorkflows"
+    ref="runButton"
     :payment-recovery-lock="null"
     @payment-recovery-click="showPaymentRecoveryDialog(refreshOnReturn)"
   />
@@ -8,24 +9,33 @@
     v-else-if="
       !showsSubscribeToRunPrompt || paymentRecoveryLock || isSalesManagedPlan
     "
+    ref="fallbackButton"
     :payment-recovery-lock="paymentRecoveryLock"
     @payment-recovery-click="showPaymentRecoveryDialog(refreshOnReturn)"
   />
-  <SubscribeToRunButton v-else />
+  <SubscribeToRunButton v-else ref="subscribeButton" />
 </template>
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
+import { useAppMode } from '@/composables/useAppMode'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import SubscribeToRunButton from '@/platform/billing/subscription/components/SubscribeToRun.vue'
 import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
 import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
+import { useDeploymentRunPresentation } from '@/platform/telemetry/deploymentRun'
 
-const { showsSubscribeToRunPrompt, subscription, fetchStatus, fetchBalance } =
-  useBillingContext()
+const { isAppMode } = useAppMode()
+const {
+  isDeploymentRunPending,
+  showsSubscribeToRunPrompt,
+  subscription,
+  fetchStatus,
+  fetchBalance,
+} = useBillingContext()
 const { canRunWorkflows } = useBillingCapabilities()
 const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
   usePaymentRecoveryDialog()
@@ -35,6 +45,16 @@ const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
 const isSalesManagedPlan = computed(() =>
   isSalesManagedTier(subscription.value?.tier),
 )
+const runButton = useTemplateRef('runButton')
+const fallbackButton = useTemplateRef('fallbackButton')
+const subscribeButton = useTemplateRef('subscribeButton')
+useDeploymentRunPresentation(() => {
+  if (isAppMode.value) return
+  if (runButton.value) return 'run'
+  if (subscribeButton.value) return 'subscribe'
+  if (fallbackButton.value && !paymentRecoveryLock.value) return 'run'
+}, isDeploymentRunPending)
+
 let billingRefreshRequest: Promise<void> | null = null
 let refreshBillingOnFocus = false
 
